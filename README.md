@@ -256,7 +256,7 @@ The self-hosted version uses the exact same code base.
 
 ### Developer tools
 - **REST API** — Complete OpenAPI spec, see `docs/api/`
-- **Webhooks** — Document lifecycle events
+- **Webhooks** — Signed document lifecycle events with durable retries
 - **Real-time collaboration** — WebSocket-based: live element sync on the
   canvas, multiple cursors
 

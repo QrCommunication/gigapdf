@@ -1083,31 +1083,92 @@ GET /api/v1/storage/usage
 
 ## Webhooks
 
-### Webhook Events / Événements Webhook
+### Manage endpoints / Gérer les endpoints
 
-Configure webhooks to receive real-time notifications.
+Outgoing webhooks require a session or an API key with the `admin` scope.
+The destination must use HTTPS in production and resolve exclusively to public
+IP addresses. Redirects are not followed. The signing secret is returned only
+once by the creation endpoint and is stored encrypted.
 
-| Event | Description |
-|-------|-------------|
-| `document.created` | Document uploaded |
-| `document.updated` | Document modified |
-| `document.deleted` | Document deleted |
-| `export.completed` | Export job finished |
-| `ocr.completed` | OCR processing finished |
+Les webhooks sortants exigent une session ou une clé API avec le scope `admin`.
+Les destinations HTTPS publiques sont revérifiées avant chaque envoi. Le secret
+de signature n'est retourné qu'à la création et est chiffré au repos.
 
-### Webhook Payload / Charge utile Webhook
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/v1/webhooks/endpoints` | Create an endpoint; returns `data.secret` once |
+| `GET` | `/api/v1/webhooks/endpoints` | List the caller's endpoints |
+| `PATCH` | `/api/v1/webhooks/endpoints/{id}` | Update name, URL, events or active state |
+| `DELETE` | `/api/v1/webhooks/endpoints/{id}` | Delete the endpoint and its delivery history |
+| `GET` | `/api/v1/webhooks/deliveries` | List delivery status, attempts and sanitized errors |
+
+Creation body:
 
 ```json
 {
-  "event": "document.created",
-  "timestamp": "2025-01-15T10:30:00Z",
-  "data": {
-    "document_id": "doc_123abc",
-    "user_id": "user_456"
-  },
-  "signature": "sha256=..."
+  "name": "Accounting integration",
+  "url": "https://hooks.example.com/gigapdf",
+  "events": ["document.created", "document.updated", "ocr.completed"]
 }
 ```
+
+### Webhook Events / Événements Webhook
+
+| Event | Description |
+|-------|-------------|
+| `document.created` | Document saved or duplicated |
+| `document.updated` | Document content or metadata modified |
+| `document.deleted` | Document trashed or permanently deleted |
+| `ocr.completed` | OCR blocks successfully indexed |
+
+Exports run locally in the browser; there is no server-side `export.completed`
+event. The previous documentation row advertising that event was stale.
+
+### Payload and signature / Charge utile et signature
+
+```json
+{
+  "id": "evt_550e8400-e29b-41d4-a716-446655440000",
+  "event": "document.created",
+  "timestamp": "2026-12-02T10:30:00+00:00",
+  "data": {
+    "document_id": "doc_123abc",
+    "user_id": "user_456",
+    "name": "Contract"
+  }
+}
+```
+
+The signature is sent in headers, not in the JSON body:
+
+```http
+X-GigaPDF-Event: document.created
+X-GigaPDF-Delivery: 550e8400-e29b-41d4-a716-446655440000
+X-GigaPDF-Timestamp: 1785315600
+X-GigaPDF-Signature: sha256=<hex HMAC>
+```
+
+Verify `HMAC-SHA256(secret, "<timestamp>.<raw-body>")` using the exact bytes
+received, then compare it with `X-GigaPDF-Signature` using a constant-time
+comparison. Reject timestamps outside your tolerance (for example five minutes)
+and retain processed delivery IDs to prevent replay.
+
+```python
+import hashlib
+import hmac
+
+expected = hmac.new(
+    secret.encode(),
+    f"{timestamp}.".encode() + raw_body,
+    hashlib.sha256,
+).hexdigest()
+assert hmac.compare_digest(f"sha256={expected}", signature_header)
+```
+
+A `2xx` response acknowledges delivery. Other statuses, timeouts and connection
+failures are retried after 30 seconds, 2 minutes, 10 minutes and 30 minutes.
+After five failed attempts the delivery is marked `failed`. Pending deliveries
+survive broker outages and process restarts.
 
 ---
 

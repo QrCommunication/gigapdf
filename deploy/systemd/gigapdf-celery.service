@@ -9,7 +9,7 @@ Group=ploi
 WorkingDirectory=/home/ploi/giga-pdf.com
 Environment="PATH=/home/ploi/giga-pdf.com/.venv/bin"
 EnvironmentFile=/home/ploi/giga-pdf.com/.env
-ExecStart=/home/ploi/giga-pdf.com/.venv/bin/celery -A app.tasks.celery_app worker --loglevel=info --concurrency=4 --queues=default,export,infra
+ExecStart=/home/ploi/giga-pdf.com/.venv/bin/celery -A app.tasks.celery_app worker --loglevel=info --concurrency=4 --queues=default,export,infra,webhooks
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
 RestartSec=10

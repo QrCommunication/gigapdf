@@ -2440,10 +2440,10 @@
       "add": "Add attachment",
       "remove": "Remove attachment",
       "empty": "No attachments. Add one (PDF, Factur-X/ZUGFeRD XML, image…).",
-      "toasts.added": "{count} attachment(s) added",
-      "toasts.addFailed": "Could not add the attachment",
-      "toasts.removed": "Attachment removed",
-      "toasts.removeFailed": "Could not remove the attachment"
+      "added": "{count} attachment(s) added",
+      "addFailed": "Could not add the attachment",
+      "removed": "Attachment removed",
+      "removeFailed": "Could not remove the attachment"
     },
     "exportDialog": {
       "title": "Export Document",

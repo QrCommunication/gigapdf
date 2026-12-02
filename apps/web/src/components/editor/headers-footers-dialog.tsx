@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, Loader2, PanelTop } from "lucide-react";
@@ -40,11 +42,7 @@ function hexToRgb01(hex: string): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m || !m[1]) return [0, 0, 0];
   const int = parseInt(m[1], 16);
-  return [
-    channel01((int >> 16) & 0xff),
-    channel01((int >> 8) & 0xff),
-    channel01(int & 0xff),
-  ];
+  return [channel01((int >> 16) & 0xff), channel01((int >> 8) & 0xff), channel01(int & 0xff)];
 }
 
 /**
@@ -123,11 +121,13 @@ export function HeadersFootersDialog({
     onRemove(band);
   };
 
+  const dialogRef = useModalDialog(open, onClose);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="headers-footers-dialog-title"
@@ -135,14 +135,14 @@ export function HeadersFootersDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex w-full max-w-md flex-col rounded-xl border shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <PanelTop size={18} className="text-muted-foreground" />
-            <h2
-              id="headers-footers-dialog-title"
-              className="text-lg font-semibold text-foreground"
-            >
+            <h2 id="headers-footers-dialog-title" className="text-foreground text-lg font-semibold">
               {t("title")}
             </h2>
           </div>
@@ -150,23 +150,23 @@ export function HeadersFootersDialog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleApply} className="px-6 pb-6 pt-2 space-y-4">
+        <form onSubmit={handleApply} className="space-y-4 px-6 pt-2 pb-6">
           {/* Band switch: header vs footer */}
           <fieldset>
-            <legend className="block text-sm font-medium text-foreground mb-1">
+            <legend className="text-foreground mb-1 block text-sm font-medium">
               {t("bandLabel")}
             </legend>
             <div className="grid grid-cols-2 gap-2">
               {(["header", "footer"] as const).map((b) => (
                 <label
                   key={b}
-                  className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors text-sm ${
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                     band === b
                       ? "border-primary bg-primary/5 text-foreground"
                       : "border-input text-muted-foreground hover:bg-muted"
@@ -187,30 +187,28 @@ export function HeadersFootersDialog({
           </fieldset>
 
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1">
+            <label className="text-foreground mb-1 block text-sm font-medium">
               {t("textLabel")}
             </label>
             <input
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder={t("textPlaceholder")}
-              className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               required
             />
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("tokenHint")}
-            </p>
+            <p className="text-muted-foreground mt-1 text-xs">{t("tokenHint")}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-medium text-foreground mb-1">
+              <label className="text-foreground mb-1 block text-sm font-medium">
                 {t("alignLabel")}
               </label>
               <select
                 value={align}
                 onChange={(e) => setAlign(e.target.value as Align)}
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               >
                 {ALIGNMENTS.map((a) => (
                   <option key={a} value={a}>
@@ -220,7 +218,7 @@ export function HeadersFootersDialog({
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-foreground mb-1">
+              <label className="text-foreground mb-1 block text-sm font-medium">
                 {t("fontSizeLabel")}
               </label>
               <input
@@ -229,17 +227,15 @@ export function HeadersFootersDialog({
                 max={48}
                 value={fontSize}
                 onChange={(e) =>
-                  setFontSize(
-                    Math.min(48, Math.max(6, Number(e.target.value) || 10)),
-                  )
+                  setFontSize(Math.min(48, Math.max(6, Number(e.target.value) || 10)))
                 }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <label className="text-foreground flex items-center gap-2 text-sm font-medium">
               <input
                 type="checkbox"
                 checked={useColor}
@@ -254,24 +250,24 @@ export function HeadersFootersDialog({
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
                 aria-label={t("colorPickerLabel")}
-                className="mt-2 h-9 w-16 cursor-pointer rounded-md border border-input bg-background"
+                className="border-input bg-background mt-2 h-9 w-16 cursor-pointer rounded-md border"
               />
             )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1">
+            <label className="text-foreground mb-1 block text-sm font-medium">
               {t("pageRangeLabel")}
             </label>
             <input
               value={pageRangeInput}
               onChange={(e) => setPageRangeInput(e.target.value)}
               placeholder={t("pageRangePlaceholder")}
-              className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <label className="text-foreground flex items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={showOnFirstPage}
@@ -286,7 +282,7 @@ export function HeadersFootersDialog({
               type="button"
               onClick={handleRemove}
               disabled={busy}
-              className="px-4 py-2 text-sm rounded-md border border-input text-destructive hover:bg-destructive/10 disabled:opacity-50"
+              className="border-input text-destructive hover:bg-destructive/10 rounded-md border px-4 py-2 text-sm disabled:opacity-50"
             >
               {band === "header" ? t("removeHeader") : t("removeFooter")}
             </button>
@@ -294,14 +290,14 @@ export function HeadersFootersDialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
+                className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
               >
                 {t("cancel")}
               </button>
               <button
                 type="submit"
                 disabled={!text.trim() || busy}
-                className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50"
               >
                 {busy && <Loader2 size={14} className="animate-spin" />}
                 {t("apply")}

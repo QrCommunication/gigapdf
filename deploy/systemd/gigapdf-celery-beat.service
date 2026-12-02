@@ -1,0 +1,26 @@
+[Unit]
+Description=GigaPDF Celery Beat Scheduler
+After=network.target redis.service
+
+[Service]
+Type=simple
+User=ploi
+Group=ploi
+WorkingDirectory=/home/ploi/giga-pdf.com
+Environment="PATH=/home/ploi/giga-pdf.com/.venv/bin"
+EnvironmentFile=/home/ploi/giga-pdf.com/.env
+ExecStart=/home/ploi/giga-pdf.com/.venv/bin/celery -A app.tasks.celery_app beat --loglevel=info --schedule=/var/lib/gigapdf/celerybeat-schedule --pidfile=/var/lib/gigapdf/celerybeat.pid
+Restart=on-failure
+RestartSec=10
+StartLimitBurst=5
+StartLimitIntervalSec=300
+StandardOutput=append:/var/log/gigapdf/celery-beat.log
+StandardError=append:/var/log/gigapdf/celery-beat-error.log
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=false
+ReadWritePaths=/home/ploi/giga-pdf.com /var/lib/gigapdf /var/log/gigapdf
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState, useEffect, useCallback, useId } from "react";
 import { useTranslations } from "next-intl";
 import { downloadBlob } from "@giga-pdf/api";
@@ -86,10 +88,7 @@ async function fetchPageLabels(file: File): Promise<PageLabelsGetResult> {
 }
 
 /** POST a `set` operation and return the modified PDF as a Blob. */
-async function postPageLabelsSet(
-  file: File,
-  ranges: PageLabelRange[],
-): Promise<Blob> {
+async function postPageLabelsSet(file: File, ranges: PageLabelRange[]): Promise<Blob> {
   const form = new FormData();
   form.append("file", file);
   form.append("action", "set");
@@ -175,10 +174,7 @@ function formatNumber(style: PageLabelStyle, value: number): string {
 function resolveLabel(page: number, ranges: PageLabelRange[]): string {
   let active: PageLabelRange | null = null;
   for (const range of ranges) {
-    if (
-      range.startPage <= page &&
-      (active === null || range.startPage > active.startPage)
-    ) {
+    if (range.startPage <= page && (active === null || range.startPage > active.startPage)) {
       active = range;
     }
   }
@@ -207,18 +203,9 @@ export interface PageLabelsDialogProps {
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
-function FieldLabel({
-  htmlFor,
-  children,
-}: {
-  htmlFor: string;
-  children: React.ReactNode;
-}) {
+function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
-    <label
-      htmlFor={htmlFor}
-      className="block text-xs font-medium text-muted-foreground mb-1"
-    >
+    <label htmlFor={htmlFor} className="text-muted-foreground mb-1 block text-xs font-medium">
       {children}
     </label>
   );
@@ -228,7 +215,7 @@ function ErrorBanner({ message }: { message: string }) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+      className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
     >
       <svg
         className="mt-0.5 h-4 w-4 shrink-0"
@@ -253,12 +240,7 @@ function SuccessBanner({ message }: { message: string }) {
       role="status"
       className="flex items-center gap-2 rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2.5 text-sm text-green-700 dark:text-green-400"
     >
-      <svg
-        className="h-4 w-4 shrink-0"
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-      >
+      <svg className="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path
           fillRule="evenodd"
           d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
@@ -272,13 +254,8 @@ function SuccessBanner({ message }: { message: string }) {
 
 function Spinner({ label }: { label: string }) {
   return (
-    <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
-      <svg
-        className="h-6 w-6 animate-spin"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
+    <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-10">
+      <svg className="h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle
           className="opacity-25"
           cx="12"
@@ -321,9 +298,9 @@ function RangeRow({
   const baseId = `pl-range-${range._id}`;
 
   return (
-    <div className="rounded-md border border-border bg-muted/20 p-3">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-semibold text-foreground">
+    <div className="border-border bg-muted/20 rounded-md border p-3">
+      <div className="mb-2 flex items-center justify-between">
+        <span className="text-foreground text-xs font-semibold">
           {t("rangeN", { index: index + 1 })}
         </span>
         <button
@@ -331,7 +308,7 @@ function RangeRow({
           onClick={() => onRemove(range._id)}
           disabled={disabled}
           aria-label={t("removeRange", { index: index + 1 })}
-          className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-muted-foreground hover:bg-muted hover:text-destructive focus-visible:ring-ring rounded-md p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
           <svg
             className="h-4 w-4"
@@ -352,9 +329,7 @@ function RangeRow({
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <FieldLabel htmlFor={`${baseId}-start`}>
-            {t("fields.startPage")}
-          </FieldLabel>
+          <FieldLabel htmlFor={`${baseId}-start`}>{t("fields.startPage")}</FieldLabel>
           <input
             id={`${baseId}-start`}
             type="number"
@@ -367,22 +342,18 @@ function RangeRow({
                 startPage: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
               })
             }
-            className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
 
         <div>
-          <FieldLabel htmlFor={`${baseId}-style`}>
-            {t("fields.style")}
-          </FieldLabel>
+          <FieldLabel htmlFor={`${baseId}-style`}>{t("fields.style")}</FieldLabel>
           <select
             id={`${baseId}-style`}
             value={range.style}
             disabled={disabled}
-            onChange={(e) =>
-              onChange(range._id, { style: e.target.value as PageLabelStyle })
-            }
-            className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            onChange={(e) => onChange(range._id, { style: e.target.value as PageLabelStyle })}
+            className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           >
             {styleOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -393,9 +364,7 @@ function RangeRow({
         </div>
 
         <div>
-          <FieldLabel htmlFor={`${baseId}-prefix`}>
-            {t("fields.prefix")}
-          </FieldLabel>
+          <FieldLabel htmlFor={`${baseId}-prefix`}>{t("fields.prefix")}</FieldLabel>
           <input
             id={`${baseId}-prefix`}
             type="text"
@@ -403,14 +372,12 @@ function RangeRow({
             disabled={disabled}
             placeholder={t("placeholders.prefix")}
             onChange={(e) => onChange(range._id, { prefix: e.target.value })}
-            className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
 
         <div>
-          <FieldLabel htmlFor={`${baseId}-first`}>
-            {t("fields.startNumber")}
-          </FieldLabel>
+          <FieldLabel htmlFor={`${baseId}-first`}>{t("fields.startNumber")}</FieldLabel>
           <input
             id={`${baseId}-first`}
             type="number"
@@ -422,7 +389,7 @@ function RangeRow({
                 startNumber: Math.max(1, Math.trunc(Number(e.target.value) || 1)),
               })
             }
-            className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="border-input bg-background focus-visible:ring-ring h-9 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
       </div>
@@ -441,24 +408,22 @@ function Preview({ ranges, pageCount }: PreviewProps) {
   const remaining = pageCount - shown;
 
   return (
-    <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5">
-      <p className="text-xs font-medium text-muted-foreground mb-2">
-        {t("preview.title")}
-      </p>
+    <div className="border-border bg-muted/30 rounded-md border px-3 py-2.5">
+      <p className="text-muted-foreground mb-2 text-xs font-medium">{t("preview.title")}</p>
       <div className="flex flex-wrap gap-1.5">
         {Array.from({ length: shown }, (_, i) => {
           const page = i + 1;
           return (
             <span
               key={page}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-background border border-border text-xs"
+              className="bg-background border-border inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs"
               title={t("preview.pageTitle", { page })}
             >
               <span className="text-muted-foreground">{page}</span>
               <span aria-hidden="true" className="text-muted-foreground">
                 →
               </span>
-              <span className="font-medium text-foreground">
+              <span className="text-foreground font-medium">
                 {resolveLabel(page, ranges) || t("preview.emptyLabel")}
               </span>
             </span>
@@ -466,7 +431,7 @@ function Preview({ ranges, pageCount }: PreviewProps) {
         })}
       </div>
       {remaining > 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="text-muted-foreground mt-2 text-xs">
           {t("preview.more", { count: remaining })}
         </p>
       )}
@@ -483,11 +448,7 @@ function Preview({ ranges, pageCount }: PreviewProps) {
  * the live preview resolves each page to its viewer-visible label. Applying the
  * change downloads a PDF with the updated page labels.
  */
-export function PageLabelsDialog({
-  isOpen,
-  onClose,
-  currentFile,
-}: PageLabelsDialogProps) {
+export function PageLabelsDialog({ isOpen, onClose, currentFile }: PageLabelsDialogProps) {
   const t = useTranslations("editor.pageLabels");
   const reactId = useId();
 
@@ -520,9 +481,7 @@ export function PageLabelsDialog({
       .then((result) => {
         if (cancelled) return;
         setPageCount(result.pageCount);
-        setRanges(
-          result.ranges.map((r, i) => ({ ...r, _id: `${reactId}-${i}` })),
-        );
+        setRanges(result.ranges.map((r, i) => ({ ...r, _id: `${reactId}-${i}` })));
       })
       .catch((err) => {
         if (cancelled) return;
@@ -541,10 +500,7 @@ export function PageLabelsDialog({
   const addRange = useCallback(() => {
     setRanges((prev) => {
       const nextStart = prev.length
-        ? Math.min(
-            Math.max(...prev.map((r) => r.startPage)) + 1,
-            Math.max(pageCount, 1),
-          )
+        ? Math.min(Math.max(...prev.map((r) => r.startPage)) + 1, Math.max(pageCount, 1))
         : 1;
       return [
         ...prev,
@@ -559,14 +515,9 @@ export function PageLabelsDialog({
     });
   }, [pageCount, reactId]);
 
-  const updateRange = useCallback(
-    (id: string, patch: Partial<PageLabelRange>) => {
-      setRanges((prev) =>
-        prev.map((r) => (r._id === id ? { ...r, ...patch } : r)),
-      );
-    },
-    [],
-  );
+  const updateRange = useCallback((id: string, patch: Partial<PageLabelRange>) => {
+    setRanges((prev) => prev.map((r) => (r._id === id ? { ...r, ...patch } : r)));
+  }, []);
 
   const removeRange = useCallback((id: string) => {
     setRanges((prev) => prev.filter((r) => r._id !== id));
@@ -583,8 +534,7 @@ export function PageLabelsDialog({
       setIsSaving(true);
       try {
         const blob = await postPageLabelsSet(currentFile, payloadRanges);
-        const filename =
-          currentFile.name.replace(/\.pdf$/i, "") + "_labels.pdf";
+        const filename = currentFile.name.replace(/\.pdf$/i, "") + "_labels.pdf";
         downloadBlob(blob, filename);
         setSuccess(true);
       } catch (err) {
@@ -593,7 +543,7 @@ export function PageLabelsDialog({
         setIsSaving(false);
       }
     },
-    [currentFile, t],
+    [currentFile, t]
   );
 
   const handleApply = useCallback(
@@ -601,8 +551,10 @@ export function PageLabelsDialog({
       e.preventDefault();
       void submit(toPlainRanges(ranges));
     },
-    [ranges, submit],
+    [ranges, submit]
   );
+
+  const dialogRef = useModalDialog(isOpen, onClose);
 
   if (!isOpen) return null;
 
@@ -615,7 +567,7 @@ export function PageLabelsDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="page-labels-dialog-title"
@@ -623,25 +575,23 @@ export function PageLabelsDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-xl border shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-0">
           <div>
-            <h2
-              id="page-labels-dialog-title"
-              className="text-lg font-semibold text-foreground"
-            >
+            <h2 id="page-labels-dialog-title" className="text-foreground text-lg font-semibold">
               {t("title")}
             </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">
-              {t("subtitle")}
-            </p>
+            <p className="text-muted-foreground mt-0.5 text-sm">{t("subtitle")}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="mt-0.5 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring mt-0.5 shrink-0 rounded-md p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
           >
             <svg
               className="h-4 w-4"
@@ -661,7 +611,7 @@ export function PageLabelsDialog({
         {/* Body */}
         <div className="px-6 py-6">
           {!currentFile ? (
-            <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground">
+            <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 py-10">
               <svg
                 className="h-8 w-8 opacity-40"
                 viewBox="0 0 24 24"
@@ -683,13 +633,11 @@ export function PageLabelsDialog({
             <ErrorBanner message={loadError} />
           ) : (
             <form onSubmit={handleApply} className="space-y-4">
-              <p className="text-xs text-muted-foreground">
-                {t("intro", { count: pageCount })}
-              </p>
+              <p className="text-muted-foreground text-xs">{t("intro", { count: pageCount })}</p>
 
               {ranges.length === 0 ? (
-                <div className="rounded-md border border-dashed border-border bg-muted/20 px-3 py-6 text-center">
-                  <p className="text-sm text-muted-foreground">{t("empty")}</p>
+                <div className="border-border bg-muted/20 rounded-md border border-dashed px-3 py-6 text-center">
+                  <p className="text-muted-foreground text-sm">{t("empty")}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -712,7 +660,7 @@ export function PageLabelsDialog({
                 type="button"
                 onClick={addRange}
                 disabled={isSaving}
-                className="inline-flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                className="border-input bg-background text-foreground hover:bg-muted focus-visible:ring-ring inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg
                   className="h-4 w-4"
@@ -729,9 +677,7 @@ export function PageLabelsDialog({
                 {t("addRange")}
               </button>
 
-              {pageCount > 0 && (
-                <Preview ranges={plainRanges} pageCount={pageCount} />
-              )}
+              {pageCount > 0 && <Preview ranges={plainRanges} pageCount={pageCount} />}
 
               {error && <ErrorBanner message={error} />}
               {success && <SuccessBanner message={t("updateSuccess")} />}
@@ -741,7 +687,7 @@ export function PageLabelsDialog({
                   type="button"
                   onClick={() => void submit([])}
                   disabled={isSaving || ranges.length === 0}
-                  className="text-sm font-medium text-muted-foreground hover:text-destructive transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded disabled:cursor-not-allowed disabled:opacity-50"
+                  className="text-muted-foreground hover:text-destructive focus-visible:ring-ring rounded text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t("removeAll")}
                 </button>
@@ -749,7 +695,7 @@ export function PageLabelsDialog({
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring flex h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isSaving && (
                     <svg

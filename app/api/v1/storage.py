@@ -54,6 +54,7 @@ from app.services.sharing.access_guard import (
     authorize_folder_access,
 )
 from app.services.text_chunking import chunk_text_for_embedding
+from app.services.webhook_service import emit_document_event
 from app.utils.helpers import generate_uuid, now_utc
 
 _logger = logging.getLogger(__name__)
@@ -1003,6 +1004,19 @@ async def save_document(
             stored_doc_id,
             exc_info=True,
         )
+
+    await activity_service.log_activity(
+        user_id=user.user_id,
+        action=ActivityAction.CREATE,
+        document_id=stored_doc_id,
+        user_email=user.email,
+        extra_data={
+            "name": name,
+            "version": 1,
+            "original_format": original_format,
+        },
+        tenant_id=effective_limits.tenant_id if effective_limits.is_tenant_based else None,
+    )
 
     processing_time = int((time.time() - start_time) * 1000)
 
@@ -2450,6 +2464,17 @@ async def create_version(
         s3_key,
     )
 
+    await emit_document_event(
+        event_type="document.updated",
+        user_id=owner_id,
+        document_id=stored_document_id,
+        data={
+            "version": new_version_number,
+            "updated_fields": ["content"],
+            "actor_user_id": user.user_id,
+        },
+    )
+
     processing_time = int((time.time() - start_time) * 1000)
 
     return APIResponse(
@@ -3027,6 +3052,13 @@ async def index_ocr_blocks(
     stored_doc.updated_at = now_utc()
 
     await db.commit()
+
+    await emit_document_event(
+        event_type="ocr.completed",
+        user_id=user.user_id,
+        document_id=stored_document_id,
+        data={"blocks_indexed": indexed},
+    )
 
     processing_time = int((time.time() - start_time) * 1000)
     return APIResponse(

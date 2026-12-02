@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Shapes, Upload, X } from "lucide-react";
@@ -56,6 +58,8 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
     setWasOpen(false);
   }
 
+  const dialogRef = useModalDialog(open, onClose);
+
   if (!open) return null;
 
   const trimmed = svg.trim();
@@ -87,7 +91,7 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="insert-svg-dialog-title"
@@ -95,14 +99,14 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-lg rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex w-full max-w-lg flex-col rounded-xl border shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <Shapes size={18} className="text-muted-foreground" />
-            <h2
-              id="insert-svg-dialog-title"
-              className="text-lg font-semibold text-foreground"
-            >
+            <h2 id="insert-svg-dialog-title" className="text-foreground text-lg font-semibold">
               {t("title")}
             </h2>
           </div>
@@ -110,25 +114,25 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleApply} className="px-6 pb-6 pt-2 space-y-4">
+        <form onSubmit={handleApply} className="space-y-4 px-6 pt-2 pb-6">
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="mb-1 flex items-center justify-between">
               <label
                 htmlFor="insert-svg-code"
-                className="block text-sm font-medium text-foreground"
+                className="text-foreground block text-sm font-medium"
               >
                 {t("codeLabel")}
               </label>
               <button
                 type="button"
                 onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-input text-xs text-muted-foreground hover:bg-muted"
+                className="border-input text-muted-foreground hover:bg-muted flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs"
               >
                 <Upload size={13} />
                 {t("upload")}
@@ -148,33 +152,33 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
               placeholder={t("codePlaceholder")}
               rows={6}
               spellCheck={false}
-              className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm font-mono focus:outline-none focus:ring-2 focus:ring-ring resize-y"
+              className="border-input bg-background focus:ring-ring w-full resize-y rounded-md border px-3 py-2 font-mono text-sm focus:ring-2 focus:outline-none"
             />
             {trimmed && !svgValid ? (
-              <p className="mt-1 text-xs text-destructive">{t("codeInvalid")}</p>
+              <p className="text-destructive mt-1 text-xs">{t("codeInvalid")}</p>
             ) : null}
           </div>
 
-          <label className="flex items-center gap-2 text-sm text-foreground">
+          <label className="text-foreground flex items-center gap-2 text-sm">
             <input
               type="checkbox"
               checked={centered}
               onChange={(e) => setCentered(e.target.checked)}
-              className="h-4 w-4 rounded border-input"
+              className="border-input h-4 w-4 rounded"
             />
             {t("centered")}
           </label>
 
           {!centered ? (
             <fieldset className="grid grid-cols-2 gap-3">
-              <legend className="col-span-2 text-sm font-medium text-foreground mb-1">
+              <legend className="text-foreground col-span-2 mb-1 text-sm font-medium">
                 {t("placementLabel")}
               </legend>
               {(["x", "y", "w", "h"] as const).map((k) => (
                 <div key={k}>
                   <label
                     htmlFor={`insert-svg-${k}`}
-                    className="block text-xs text-muted-foreground mb-1"
+                    className="text-muted-foreground mb-1 block text-xs"
                   >
                     {t(`field_${k}`)}
                   </label>
@@ -183,7 +187,7 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
                     type="number"
                     value={placement[k]}
                     onChange={setNum(k)}
-                    className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                   />
                 </div>
               ))}
@@ -194,14 +198,14 @@ export function InsertSvgDialog({ open, onClose, onApply }: InsertSvgDialogProps
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
+              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
             >
               {t("cancel")}
             </button>
             <button
               type="submit"
               disabled={!canApply}
-              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm disabled:opacity-50"
             >
               {t("apply")}
             </button>

@@ -29,6 +29,7 @@ celery_app = Celery(
         "app.tasks.billing_tasks",
         "app.tasks.infra_tasks",
         "app.tasks.storage_tasks",
+        "app.tasks.webhook_tasks",
     ],
 )
 
@@ -62,6 +63,7 @@ celery_app.conf.update(
         "app.tasks.infra_tasks.*": {"queue": "infra"},
         "billing.*": {"queue": "billing"},
         "infra.*": {"queue": "infra"},
+        "webhooks.*": {"queue": "webhooks"},
     },
 
     # Default queue
@@ -94,6 +96,10 @@ celery_app.conf.update(
         "cleanup-export-files": {
             "task": "app.tasks.export_tasks.cleanup_expired_exports",
             "schedule": 3600.0,  # Every hour
+        },
+        "dispatch-pending-webhooks": {
+            "task": "webhooks.dispatch_pending",
+            "schedule": 60.0,
         },
         # Purge stored documents trashed more than 30 days ago
         "purge-trashed-documents": {

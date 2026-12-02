@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, Loader2, Droplet } from "lucide-react";
@@ -31,12 +33,7 @@ type Position =
   | "header"
   | "footer";
 
-type Anchor =
-  | "center"
-  | "top-left"
-  | "top-right"
-  | "bottom-left"
-  | "bottom-right";
+type Anchor = "center" | "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 const POSITIONS: { value: Position; label: string }[] = [
   { value: "center-diagonal", label: "Diagonale centrale" },
@@ -150,10 +147,7 @@ export function WatermarkDialog({
       // document (and gets persisted) instead of only producing a download.
       onApplied?.(blob);
     } else {
-      downloadBlob(
-        blob,
-        baseFilename.replace(/\.pdf$/i, "") + ".watermarked.pdf",
-      );
+      downloadBlob(blob, baseFilename.replace(/\.pdf$/i, "") + ".watermarked.pdf");
     }
     onClose();
   };
@@ -164,11 +158,13 @@ export function WatermarkDialog({
       ? !currentFile || !text.trim() || isPending
       : !currentFile || !imageFile || isPending;
 
+  const dialogRef = useModalDialog(open, onClose);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="watermark-dialog-title"
@@ -176,14 +172,14 @@ export function WatermarkDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex w-full max-w-md flex-col rounded-xl border shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <Droplet size={18} className="text-muted-foreground" />
-            <h2
-              id="watermark-dialog-title"
-              className="text-lg font-semibold text-foreground"
-            >
+            <h2 id="watermark-dialog-title" className="text-foreground text-lg font-semibold">
               Ajouter un filigrane
             </h2>
           </div>
@@ -191,13 +187,13 @@ export function WatermarkDialog({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={submit} className="px-6 pb-6 pt-2 space-y-4">
+        <form onSubmit={submit} className="space-y-4 px-6 pt-2 pb-6">
           {/* ── Mode toggle ── */}
           <div className="flex gap-2">
             {(["text", "image"] as const).map((m) => (
@@ -205,7 +201,7 @@ export function WatermarkDialog({
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
-                className={`flex-1 px-3 py-2 rounded-md border text-sm font-medium transition-colors ${
+                className={`flex-1 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
                   mode === m
                     ? "border-primary bg-primary/5 text-foreground"
                     : "border-input hover:bg-muted text-muted-foreground"
@@ -220,26 +216,22 @@ export function WatermarkDialog({
           {mode === "text" && (
             <>
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
-                  Texte
-                </label>
+                <label className="text-foreground mb-1 block text-sm font-medium">Texte</label>
                 <input
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                   placeholder="ex. CONFIDENTIEL"
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                   required={mode === "text"}
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
-                  Position
-                </label>
+                <label className="text-foreground mb-1 block text-sm font-medium">Position</label>
                 <select
                   value={position}
                   onChange={(e) => setPosition(e.target.value as Position)}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 >
                   {POSITIONS.map((p) => (
                     <option key={p.value} value={p.value}>
@@ -255,17 +247,13 @@ export function WatermarkDialog({
           {mode === "image" && (
             <>
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
-                  Image
-                </label>
-                <label className="flex items-center gap-2 w-full px-3 py-2 rounded-md border border-input bg-background text-sm cursor-pointer hover:bg-muted transition-colors">
+                <label className="text-foreground mb-1 block text-sm font-medium">Image</label>
+                <label className="border-input bg-background hover:bg-muted flex w-full cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors">
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/tiff,.png,.jpg,.jpeg,.webp,.gif,.avif,.tif,.tiff"
                     className="sr-only"
-                    onChange={(e) =>
-                      setImageFile(e.target.files?.[0] ?? null)
-                    }
+                    onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
                   />
                   <span className="text-muted-foreground truncate">
                     {imageFile ? imageFile.name : "Choisir une image…"}
@@ -274,14 +262,12 @@ export function WatermarkDialog({
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
-                  Ancrage
-                </label>
+                <label className="text-foreground mb-1 block text-sm font-medium">Ancrage</label>
                 <select
                   value={anchor}
                   onChange={(e) => setAnchor(e.target.value as Anchor)}
                   disabled={tile}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {ANCHORS.map((a) => (
                     <option key={a.value} value={a.value}>
@@ -292,7 +278,7 @@ export function WatermarkDialog({
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-foreground mb-1">
+                <label className="text-foreground mb-1 block text-sm font-medium">
                   Rotation : {rotation}°
                 </label>
                 <input
@@ -306,23 +292,21 @@ export function WatermarkDialog({
                 />
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+              <label className="flex cursor-pointer items-center gap-2 select-none">
                 <input
                   type="checkbox"
                   checked={tile}
                   onChange={(e) => setTile(e.target.checked)}
                   className="accent-primary"
                 />
-                <span className="text-sm text-foreground">
-                  Répéter sur toute la page
-                </span>
+                <span className="text-foreground text-sm">Répéter sur toute la page</span>
               </label>
             </>
           )}
 
           {/* ── Shared fields ── */}
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1">
+            <label className="text-foreground mb-1 block text-sm font-medium">
               Opacité : {opacity}%
             </label>
             <input
@@ -337,20 +321,20 @@ export function WatermarkDialog({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-foreground mb-1">
+            <label className="text-foreground mb-1 block text-sm font-medium">
               Pages (optionnel)
             </label>
             <input
               value={pagesInput}
               onChange={(e) => setPagesInput(e.target.value)}
               placeholder="ex. 1-3, 5, 7-9 (vide = toutes)"
-              className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+              className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
             />
           </div>
 
           {canApplyToDocument && (
             <fieldset>
-              <legend className="block text-sm font-medium text-foreground mb-1">
+              <legend className="text-foreground mb-1 block text-sm font-medium">
                 {t("modeLabel")}
               </legend>
               <div className="space-y-2">
@@ -370,7 +354,7 @@ export function WatermarkDialog({
                 ).map((option) => (
                   <label
                     key={option.value}
-                    className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
+                    className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
                       outputMode === option.value
                         ? "border-primary bg-primary/5"
                         : "border-input hover:bg-muted"
@@ -382,15 +366,13 @@ export function WatermarkDialog({
                       value={option.value}
                       checked={outputMode === option.value}
                       onChange={() => setOutputMode(option.value)}
-                      className="mt-0.5 accent-primary"
+                      className="accent-primary mt-0.5"
                     />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium text-foreground">
+                      <span className="text-foreground block text-sm font-medium">
                         {option.label}
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {option.hint}
-                      </span>
+                      <span className="text-muted-foreground block text-xs">{option.hint}</span>
                     </span>
                   </label>
                 ))}
@@ -399,13 +381,9 @@ export function WatermarkDialog({
           )}
 
           {(addWatermark.isError || addImageWatermark.isError) && (
-            <p className="text-sm text-destructive">
-              {(
-                (addWatermark.error ?? addImageWatermark.error) as
-                  | Error
-                  | null
-                  | undefined
-              )?.message ?? "Échec du filigrane."}
+            <p className="text-destructive text-sm">
+              {((addWatermark.error ?? addImageWatermark.error) as Error | null | undefined)
+                ?.message ?? "Échec du filigrane."}
             </p>
           )}
 
@@ -413,14 +391,14 @@ export function WatermarkDialog({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
+              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
             >
               Annuler
             </button>
             <button
               type="submit"
               disabled={isDisabled}
-              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50"
             >
               {isPending && <Loader2 size={14} className="animate-spin" />}
               Appliquer

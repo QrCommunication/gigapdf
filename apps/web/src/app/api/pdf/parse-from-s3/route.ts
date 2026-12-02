@@ -27,23 +27,20 @@
  *   504  — Downstream Python backend timeout
  */
 
-import 'server-only';
+import "server-only";
 
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import {
-  parseDocument,
-  flattenFormXObjects,
-} from '@giga-pdf/pdf-engine';
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { parseDocument, flattenFormXObjects } from "@giga-pdf/pdf-engine";
 import {
   PDFParseError,
   PDFCorruptedError,
   PDFEncryptedError,
   PDFInvalidPasswordError,
-} from '@giga-pdf/pdf-engine';
-import { serverLogger } from '@/lib/server-logger';
-import { attachPageBlockGroups } from '@/lib/pdf-block-groups';
-import { PYTHON_BACKEND_URL } from '@/lib/python-backend-url';
+} from "@giga-pdf/pdf-engine";
+import { serverLogger } from "@/lib/server-logger";
+import { attachPageBlockGroups } from "@/lib/pdf-block-groups";
+import { PYTHON_BACKEND_URL } from "@/lib/python-backend-url";
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -54,8 +51,8 @@ const DOWNLOAD_TIMEOUT_MS = 30_000;
 
 const RequestBodySchema = z.object({
   documentId: z
-    .string({ error: 'documentId is required and must be a string' })
-    .min(1, 'documentId cannot be empty'),
+    .string({ error: "documentId is required and must be a string" })
+    .min(1, "documentId cannot be empty"),
   /**
    * When true (the editor sets this), inline Form XObjects before parsing so
    * invoice/template text becomes editable in place. Read-only viewers (e.g.
@@ -68,12 +65,12 @@ const RequestBodySchema = z.object({
 
 export async function POST(request: NextRequest): Promise<Response> {
   // ── 1. Validate Authorization header ────────────────────────────────────────
-  const authHeader = request.headers.get('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    serverLogger.warn('[api/pdf/parse-from-s3] Missing or malformed Authorization header');
+  const authHeader = request.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    serverLogger.warn("[api/pdf/parse-from-s3] Missing or malformed Authorization header");
     return NextResponse.json(
-      { success: false, error: 'Authorization header is required (Bearer token).' },
-      { status: 401 },
+      { success: false, error: "Authorization header is required (Bearer token)." },
+      { status: 401 }
     );
   }
 
@@ -83,8 +80,8 @@ export async function POST(request: NextRequest): Promise<Response> {
     rawBody = await request.json();
   } catch {
     return NextResponse.json(
-      { success: false, error: 'Request body must be valid JSON.' },
-      { status: 400 },
+      { success: false, error: "Request body must be valid JSON." },
+      { status: 400 }
     );
   }
 
@@ -92,17 +89,17 @@ export async function POST(request: NextRequest): Promise<Response> {
   if (!parsed.success) {
     const fieldErrors = parsed.error.flatten().fieldErrors;
     return NextResponse.json(
-      { success: false, error: 'Invalid request body.', details: fieldErrors },
-      { status: 400 },
+      { success: false, error: "Invalid request body.", details: fieldErrors },
+      { status: 400 }
     );
   }
 
   const { documentId, flatten } = parsed.data;
 
   // ── 3. Fetch PDF bytes from Python backend ───────────────────────────────────
-  const downloadUrl = `${PYTHON_BACKEND_URL}/api/v1/documents/${documentId}/download`;
+  const downloadUrl = `${PYTHON_BACKEND_URL}/api/v1/documents/${encodeURIComponent(documentId)}/download`;
 
-  serverLogger.info('[api/pdf/parse-from-s3] Fetching PDF bytes from Python', {
+  serverLogger.info("[api/pdf/parse-from-s3] Fetching PDF bytes from Python", {
     documentId,
     url: downloadUrl,
   });
@@ -115,7 +112,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     let pythonResponse: globalThis.Response;
     try {
       pythonResponse = await fetch(downloadUrl, {
-        method: 'GET',
+        method: "GET",
         headers: {
           // Forward the incoming JWT — Python validates it
           Authorization: authHeader,
@@ -128,7 +125,7 @@ export async function POST(request: NextRequest): Promise<Response> {
 
     // Session not found or expired
     if (pythonResponse.status === 404) {
-      serverLogger.warn('[api/pdf/parse-from-s3] Document session not found in Python', {
+      serverLogger.warn("[api/pdf/parse-from-s3] Document session not found in Python", {
         documentId,
       });
       return NextResponse.json(
@@ -136,61 +133,61 @@ export async function POST(request: NextRequest): Promise<Response> {
           success: false,
           error: `Document session '${documentId}' not found. It may have expired or never existed.`,
         },
-        { status: 404 },
+        { status: 404 }
       );
     }
 
     // Auth rejected by Python (token expired, invalid, etc.)
     if (pythonResponse.status === 401 || pythonResponse.status === 403) {
-      serverLogger.warn('[api/pdf/parse-from-s3] Python rejected auth token', {
+      serverLogger.warn("[api/pdf/parse-from-s3] Python rejected auth token", {
         documentId,
         status: pythonResponse.status,
       });
       return NextResponse.json(
-        { success: false, error: 'Authentication rejected by backend.' },
-        { status: 401 },
+        { success: false, error: "Authentication rejected by backend." },
+        { status: 401 }
       );
     }
 
     if (!pythonResponse.ok) {
-      const body = await pythonResponse.text().catch(() => '');
-      serverLogger.error('[api/pdf/parse-from-s3] Unexpected error from Python backend', {
+      const body = await pythonResponse.text().catch(() => "");
+      serverLogger.error("[api/pdf/parse-from-s3] Unexpected error from Python backend", {
         documentId,
         status: pythonResponse.status,
         body: body.slice(0, 500),
       });
       return NextResponse.json(
-        { success: false, error: 'Failed to retrieve PDF from backend.' },
-        { status: 502 },
+        { success: false, error: "Failed to retrieve PDF from backend." },
+        { status: 502 }
       );
     }
 
     const arrayBuffer = await pythonResponse.arrayBuffer();
     pdfBuffer = Buffer.from(arrayBuffer);
 
-    serverLogger.info('[api/pdf/parse-from-s3] PDF bytes received', {
+    serverLogger.info("[api/pdf/parse-from-s3] PDF bytes received", {
       documentId,
       sizeBytes: pdfBuffer.byteLength,
     });
   } catch (err: unknown) {
-    if (err instanceof Error && err.name === 'AbortError') {
-      serverLogger.error('[api/pdf/parse-from-s3] Python backend timeout', {
+    if (err instanceof Error && err.name === "AbortError") {
+      serverLogger.error("[api/pdf/parse-from-s3] Python backend timeout", {
         documentId,
         timeoutMs: DOWNLOAD_TIMEOUT_MS,
       });
       return NextResponse.json(
-        { success: false, error: 'Backend timed out while retrieving PDF.' },
-        { status: 504 },
+        { success: false, error: "Backend timed out while retrieving PDF." },
+        { status: 504 }
       );
     }
 
-    serverLogger.error('[api/pdf/parse-from-s3] Network error contacting Python backend', {
+    serverLogger.error("[api/pdf/parse-from-s3] Network error contacting Python backend", {
       documentId,
       error: err instanceof Error ? err.message : String(err),
     });
     return NextResponse.json(
-      { success: false, error: 'Failed to connect to backend.' },
-      { status: 502 },
+      { success: false, error: "Failed to connect to backend." },
+      { status: 502 }
     );
   }
 
@@ -216,8 +213,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       flattenCount = count;
       if (count > 0) {
         bytesToParse = Buffer.from(bytes);
-        flattenedPdfBase64 = bytesToParse.toString('base64');
-        serverLogger.info('[api/pdf/parse-from-s3] Flattened form XObjects', {
+        flattenedPdfBase64 = bytesToParse.toString("base64");
+        serverLogger.info("[api/pdf/parse-from-s3] Flattened form XObjects", {
           documentId,
           flattenCount: count,
         });
@@ -225,7 +222,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     } catch (err) {
       // Flatten is an optimisation, never a hard requirement: on failure we
       // fall back to parsing the original bytes (legacy overlay-edit behaviour).
-      serverLogger.warn('[api/pdf/parse-from-s3] flattenFormXObjects failed — parsing original', {
+      serverLogger.warn("[api/pdf/parse-from-s3] flattenFormXObjects failed — parsing original", {
         documentId,
         error: err instanceof Error ? err.message : String(err),
       });
@@ -233,7 +230,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   // ── 5. Parse PDF bytes via TS pdf-engine ─────────────────────────────────────
-  serverLogger.info('[api/pdf/parse-from-s3] Parsing PDF with pdf-engine', { documentId });
+  serverLogger.info("[api/pdf/parse-from-s3] Parsing PDF with pdf-engine", { documentId });
 
   try {
     const documentObject = await parseDocument(bytesToParse, {
@@ -245,7 +242,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       documentId,
     });
 
-    serverLogger.info('[api/pdf/parse-from-s3] Parse complete', {
+    serverLogger.info("[api/pdf/parse-from-s3] Parse complete", {
       documentId,
       pageCount: documentObject.pages?.length ?? 0,
     });
@@ -260,7 +257,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     // Read-only viewers omit `flatten`, so their response shape is
     // byte-identical to before.
     if (flatten && Array.isArray(documentObject.pages)) {
-      await attachPageBlockGroups(documentObject.pages, bytesToParse, '[api/pdf/parse-from-s3]', {
+      await attachPageBlockGroups(documentObject.pages, bytesToParse, "[api/pdf/parse-from-s3]", {
         documentId,
       });
     }
@@ -268,45 +265,43 @@ export async function POST(request: NextRequest): Promise<Response> {
     // Only attach flatten fields when something was actually inlined, so the
     // form-less response shape is unchanged from before.
     const responseBody =
-      flattenCount > 0
-        ? { ...documentObject, flattenCount, flattenedPdfBase64 }
-        : documentObject;
+      flattenCount > 0 ? { ...documentObject, flattenCount, flattenedPdfBase64 } : documentObject;
 
     return NextResponse.json(responseBody, { status: 200 });
   } catch (error: unknown) {
     if (error instanceof PDFEncryptedError || error instanceof PDFInvalidPasswordError) {
       return NextResponse.json(
-        { success: false, error: 'PDF is encrypted and cannot be parsed without a password.' },
-        { status: 422 },
+        { success: false, error: "PDF is encrypted and cannot be parsed without a password." },
+        { status: 422 }
       );
     }
 
     if (error instanceof PDFCorruptedError) {
-      serverLogger.warn('[api/pdf/parse-from-s3] PDF is corrupted', { documentId });
+      serverLogger.warn("[api/pdf/parse-from-s3] PDF is corrupted", { documentId });
       return NextResponse.json(
-        { success: false, error: 'PDF file is corrupted and cannot be parsed.' },
-        { status: 422 },
+        { success: false, error: "PDF file is corrupted and cannot be parsed." },
+        { status: 422 }
       );
     }
 
     if (error instanceof PDFParseError) {
-      serverLogger.warn('[api/pdf/parse-from-s3] PDF parse error', {
+      serverLogger.warn("[api/pdf/parse-from-s3] PDF parse error", {
         documentId,
         error: (error as Error).message,
       });
       return NextResponse.json(
-        { success: false, error: 'Failed to parse PDF document.' },
-        { status: 422 },
+        { success: false, error: "Failed to parse PDF document." },
+        { status: 422 }
       );
     }
 
-    serverLogger.error('[api/pdf/parse-from-s3] Unexpected parse error', {
+    serverLogger.error("[api/pdf/parse-from-s3] Unexpected parse error", {
       documentId,
       error: error instanceof Error ? error.message : String(error),
     });
     return NextResponse.json(
-      { success: false, error: 'An unexpected error occurred while parsing the PDF.' },
-      { status: 500 },
+      { success: false, error: "An unexpected error occurred while parsing the PDF." },
+      { status: 500 }
     );
   }
 }

@@ -1,13 +1,11 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { X, Loader2, Palette, Upload } from "lucide-react";
-import {
-  useApplyPrepressColor,
-  type PrepressColor,
-  type PrepressOverprint,
-} from "@giga-pdf/api";
+import { useApplyPrepressColor, type PrepressColor, type PrepressOverprint } from "@giga-pdf/api";
 import {
   Button,
   Input,
@@ -55,7 +53,7 @@ function buildColor(
   gray: number,
   spotName: string,
   spotTint: number,
-  spotCmyk: [number, number, number, number],
+  spotCmyk: [number, number, number, number]
 ): PrepressColor | null {
   switch (space) {
     case "rgb":
@@ -176,6 +174,8 @@ export function PrepressColorDialog({
     }
   };
 
+  const dialogRef = useModalDialog(open, handleClose);
+
   if (!open) return null;
 
   const isApplying = applyColor.isPending;
@@ -183,7 +183,7 @@ export function PrepressColorDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="prepress-color-title"
@@ -191,7 +191,10 @@ export function PrepressColorDialog({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="relative w-full max-w-lg rounded-xl border border-border bg-background shadow-2xl flex flex-col max-h-[90vh]">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl border shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
@@ -202,29 +205,31 @@ export function PrepressColorDialog({
           </div>
           <button
             onClick={handleClose}
-            className="rounded-md p-1 text-muted-foreground hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground rounded-md p-1"
             aria-label="Close"
           >
             <X size={18} />
           </button>
         </div>
 
-        <p className="px-6 text-sm text-muted-foreground pb-2">
-          {t("description")}
-        </p>
+        <p className="text-muted-foreground px-6 pb-2 text-sm">{t("description")}</p>
 
         {/* Tabs: Colour vs Output Intent */}
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "color" | "output-intent")} className="px-6">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "color" | "output-intent")}
+          className="px-6"
+        >
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="color">{t("title")}</TabsTrigger>
             <TabsTrigger value="output-intent">{t("outputIntent")}</TabsTrigger>
           </TabsList>
 
           {/* ===== COLOUR TAB ===== */}
-          <TabsContent value="color" className="space-y-4 mt-4 overflow-y-auto max-h-[60vh] pr-1">
+          <TabsContent value="color" className="mt-4 max-h-[60vh] space-y-4 overflow-y-auto pr-1">
             {/* Colour space selector */}
             <div>
-              <Label className="text-xs text-muted-foreground mb-1 block">{t("space")}</Label>
+              <Label className="text-muted-foreground mb-1 block text-xs">{t("space")}</Label>
               <Tabs value={space} onValueChange={(v) => setSpace(v as ColorSpace)}>
                 <TabsList className="grid w-full grid-cols-4">
                   <TabsTrigger value="rgb">{t("spaceRgb")}</TabsTrigger>
@@ -240,7 +245,7 @@ export function PrepressColorDialog({
                       type="color"
                       value={rgbHex}
                       onChange={(e) => setRgbHex(e.target.value)}
-                      className="h-10 w-10 cursor-pointer rounded border border-input"
+                      className="border-input h-10 w-10 cursor-pointer rounded border"
                       aria-label={t("color")}
                     />
                     <Input
@@ -256,7 +261,17 @@ export function PrepressColorDialog({
                 <TabsContent value="cmyk" className="mt-3 space-y-2">
                   {(["c", "m", "y", "k"] as const).map((ch, i) => (
                     <div key={ch} className="flex items-center gap-2">
-                      <Label className="w-16 text-xs uppercase">{t(ch === "c" ? "cyan" : ch === "m" ? "magenta" : ch === "y" ? "yellow" : "black")}</Label>
+                      <Label className="w-16 text-xs uppercase">
+                        {t(
+                          ch === "c"
+                            ? "cyan"
+                            : ch === "m"
+                              ? "magenta"
+                              : ch === "y"
+                                ? "yellow"
+                                : "black"
+                        )}
+                      </Label>
                       <Slider
                         value={[(cmyk[i] ?? 0) * 100]}
                         onValueChange={(vals: number[]) => {
@@ -271,7 +286,9 @@ export function PrepressColorDialog({
                         step={1}
                         className="flex-1"
                       />
-                      <span className="w-10 text-right text-xs tabular-nums">{Math.round((cmyk[i] ?? 0) * 100)}%</span>
+                      <span className="w-10 text-right text-xs tabular-nums">
+                        {Math.round((cmyk[i] ?? 0) * 100)}%
+                      </span>
                     </div>
                   ))}
                 </TabsContent>
@@ -291,14 +308,18 @@ export function PrepressColorDialog({
                       step={1}
                       className="flex-1"
                     />
-                    <span className="w-10 text-right text-xs tabular-nums">{Math.round(gray * 100)}%</span>
+                    <span className="w-10 text-right text-xs tabular-nums">
+                      {Math.round(gray * 100)}%
+                    </span>
                   </div>
                 </TabsContent>
 
                 {/* Spot / Separation */}
                 <TabsContent value="separation" className="mt-3 space-y-3">
                   <div>
-                    <Label className="text-xs text-muted-foreground block mb-1">{t("spotName")}</Label>
+                    <Label className="text-muted-foreground mb-1 block text-xs">
+                      {t("spotName")}
+                    </Label>
                     <Input
                       value={spotName}
                       onChange={(e) => setSpotName(e.target.value)}
@@ -318,10 +339,14 @@ export function PrepressColorDialog({
                       step={1}
                       className="flex-1"
                     />
-                    <span className="w-10 text-right text-xs tabular-nums">{Math.round(spotTint * 100)}%</span>
+                    <span className="w-10 text-right text-xs tabular-nums">
+                      {Math.round(spotTint * 100)}%
+                    </span>
                   </div>
                   <div>
-                    <Label className="text-xs text-muted-foreground block mb-1">{t("approxCmyk")}</Label>
+                    <Label className="text-muted-foreground mb-1 block text-xs">
+                      {t("approxCmyk")}
+                    </Label>
                     <div className="grid grid-cols-4 gap-1">
                       {(["C", "M", "Y", "K"] as const).map((ch, i) => (
                         <div key={ch}>
@@ -349,7 +374,7 @@ export function PrepressColorDialog({
 
             {/* Rectangle (paint area) */}
             <div>
-              <Label className="text-xs text-muted-foreground block mb-1">{t("rect")}</Label>
+              <Label className="text-muted-foreground mb-1 block text-xs">{t("rect")}</Label>
               <div className="grid grid-cols-4 gap-2">
                 {[
                   { label: t("x"), value: rectX, set: setRectX },
@@ -384,35 +409,37 @@ export function PrepressColorDialog({
                 step={1}
                 className="flex-1"
               />
-              <span className="w-10 text-right text-xs tabular-nums">{Math.round(opacity * 100)}%</span>
+              <span className="w-10 text-right text-xs tabular-nums">
+                {Math.round(opacity * 100)}%
+              </span>
             </div>
 
             {/* Overprint (only relevant for CMYK / Spot) */}
             {(space === "cmyk" || space === "separation") && (
-              <div className="space-y-1.5 border-t border-border pt-3">
+              <div className="border-border space-y-1.5 border-t pt-3">
                 <Label className="text-xs font-medium">{t("overprint")}</Label>
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+                <label className="flex cursor-pointer items-center gap-2 select-none">
                   <Switch checked={overprintFill} onCheckedChange={setOverprintFill} />
-                  <span className="text-xs text-muted-foreground">{t("overprintFill")}</span>
+                  <span className="text-muted-foreground text-xs">{t("overprintFill")}</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+                <label className="flex cursor-pointer items-center gap-2 select-none">
                   <Switch checked={overprintStroke} onCheckedChange={setOverprintStroke} />
-                  <span className="text-xs text-muted-foreground">{t("overprintStroke")}</span>
+                  <span className="text-muted-foreground text-xs">{t("overprintStroke")}</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+                <label className="flex cursor-pointer items-center gap-2 select-none">
                   <Switch checked={overprintMode} onCheckedChange={setOverprintMode} />
-                  <span className="text-xs text-muted-foreground">{t("overprintMode")}</span>
+                  <span className="text-muted-foreground text-xs">{t("overprintMode")}</span>
                 </label>
               </div>
             )}
           </TabsContent>
 
           {/* ===== OUTPUT INTENT TAB ===== */}
-          <TabsContent value="output-intent" className="space-y-4 mt-4">
-            <p className="text-sm text-muted-foreground">{t("outputIntentDescription")}</p>
+          <TabsContent value="output-intent" className="mt-4 space-y-4">
+            <p className="text-muted-foreground text-sm">{t("outputIntentDescription")}</p>
 
             <div>
-              <Label className="text-xs text-muted-foreground block mb-1">{t("iccProfile")}</Label>
+              <Label className="text-muted-foreground mb-1 block text-xs">{t("iccProfile")}</Label>
               <div className="flex items-center gap-2">
                 <Input
                   type="file"
@@ -425,7 +452,7 @@ export function PrepressColorDialog({
             </div>
 
             <div>
-              <Label className="text-xs text-muted-foreground block mb-1">{t("condition")}</Label>
+              <Label className="text-muted-foreground mb-1 block text-xs">{t("condition")}</Label>
               <Input
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
@@ -437,13 +464,13 @@ export function PrepressColorDialog({
 
         {/* Error message */}
         {error && (
-          <div className="mx-6 mt-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div className="border-destructive/50 bg-destructive/10 text-destructive mx-6 mt-2 rounded-md border px-3 py-2 text-xs">
             {activeTab === "color" ? t("error") : t("embedError")}
           </div>
         )}
 
         {/* Footer actions */}
-        <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border">
+        <div className="border-border flex items-center justify-end gap-2 border-t px-6 py-4">
           <Button variant="outline" onClick={handleClose} disabled={isApplying}>
             Close
           </Button>

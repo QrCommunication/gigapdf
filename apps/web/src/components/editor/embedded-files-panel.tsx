@@ -46,7 +46,13 @@ function getFileIcon(mimeType: string) {
   if (mimeType.startsWith("video/")) return FileVideo;
   if (mimeType.startsWith("text/")) return FileText;
   if (mimeType.includes("pdf")) return FileText;
-  if (mimeType.includes("zip") || mimeType.includes("rar") || mimeType.includes("tar") || mimeType.includes("gz")) return FileArchive;
+  if (
+    mimeType.includes("zip") ||
+    mimeType.includes("rar") ||
+    mimeType.includes("tar") ||
+    mimeType.includes("gz")
+  )
+    return FileArchive;
   return FileIcon;
 }
 
@@ -69,19 +75,22 @@ export function EmbeddedFilesPanel({
 
   const canManage = Boolean(onAddFiles);
 
-  const handleDownload = useCallback((file: EmbeddedFileObject) => {
-    if (onDownload) {
-      onDownload(file);
-    } else if (file.dataUrl) {
-      // Default download behavior
-      const link = document.createElement("a");
-      link.href = file.dataUrl;
-      link.download = file.name;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-    }
-  }, [onDownload]);
+  const handleDownload = useCallback(
+    (file: EmbeddedFileObject) => {
+      if (onDownload) {
+        onDownload(file);
+      } else if (file.dataUrl) {
+        // Default download behavior
+        const link = document.createElement("a");
+        link.href = file.dataUrl;
+        link.download = file.name;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    },
+    [onDownload]
+  );
 
   const handleAddClick = useCallback(() => {
     if (busy) return;
@@ -97,7 +106,7 @@ export function EmbeddedFilesPanel({
         void onAddFiles(picked);
       }
     },
-    [onAddFiles],
+    [onAddFiles]
   );
 
   // Read-only with no attachments: render nothing (legacy behaviour). When the
@@ -112,26 +121,22 @@ export function EmbeddedFilesPanel({
 
   return (
     <div className={cn("border-b", className)}>
-      <div className="flex items-center justify-between w-full pr-1">
+      <div className="flex w-full items-center justify-between pr-1">
         <button
           onClick={() => setExpanded(!expanded)}
-          className="flex items-center justify-between flex-1 px-3 py-2 text-sm font-medium hover:bg-accent transition-colors"
+          className="hover:bg-accent flex flex-1 items-center justify-between px-3 py-2 text-sm font-medium transition-colors"
         >
           <div className="flex items-center gap-2">
             <Paperclip className="h-4 w-4" />
             <span>{t("title")}</span>
             {files.length > 0 && (
-              <span className="text-xs text-muted-foreground">
+              <span className="text-muted-foreground text-xs">
                 ({files.length} - {formatBytes(totalSize, locale)})
               </span>
             )}
-            {busy && <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />}
+            {busy && <Loader2 className="text-muted-foreground h-3.5 w-3.5 animate-spin" />}
           </div>
-          {expanded ? (
-            <ChevronDown className="h-4 w-4" />
-          ) : (
-            <ChevronRight className="h-4 w-4" />
-          )}
+          {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
 
         {canManage && (
@@ -160,9 +165,9 @@ export function EmbeddedFilesPanel({
       )}
 
       {expanded && (
-        <div className="px-2 pb-2 space-y-1 max-h-64 overflow-y-auto">
+        <div className="max-h-64 space-y-1 overflow-y-auto px-2 pb-2">
           {files.length === 0 && canManage && (
-            <p className="px-2 py-3 text-xs text-muted-foreground">{t("empty")}</p>
+            <p className="text-muted-foreground px-2 py-3 text-xs">{t("empty")}</p>
           )}
 
           {files.map((file) => {
@@ -171,17 +176,17 @@ export function EmbeddedFilesPanel({
               <div
                 key={file.fileId}
                 className={cn(
-                  "flex items-center gap-2 px-2 py-2 rounded-md",
-                  "hover:bg-accent transition-colors group"
+                  "flex items-center gap-2 rounded-md px-2 py-2",
+                  "hover:bg-accent group transition-colors"
                 )}
               >
-                <Icon className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+                <Icon className="text-muted-foreground h-5 w-5 flex-shrink-0" />
 
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium truncate" title={file.name}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium" title={file.name}>
                     {file.name}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-muted-foreground text-xs">
                     {formatBytes(file.sizeBytes, locale)}
                     {file.description && ` • ${file.description}`}
                   </p>
@@ -190,7 +195,7 @@ export function EmbeddedFilesPanel({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                  className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
                   onClick={() => handleDownload(file)}
                   title={t("download")}
                   aria-label={t("download")}
@@ -202,7 +207,7 @@ export function EmbeddedFilesPanel({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                    className="text-destructive h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
                     onClick={() => void onRemoveFile(file)}
                     disabled={busy}
                     title={t("remove")}

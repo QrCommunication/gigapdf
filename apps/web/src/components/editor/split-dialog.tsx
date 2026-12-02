@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import { useState, useRef, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { X, Scissors, Download, Loader2, FileUp, AlertCircle } from "lucide-react";
@@ -71,7 +73,7 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
       setResult(null);
       reset();
     },
-    [reset],
+    [reset]
   );
 
   const handleModeChange = useCallback(
@@ -81,7 +83,7 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
       setResult(null);
       reset();
     },
-    [reset],
+    [reset]
   );
 
   const handleSubmit = useCallback(
@@ -106,7 +108,7 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
           { file: activeFile, options: { splitPoints: points } },
           {
             onSuccess: (data) => setResult(data),
-          },
+          }
         );
       } else {
         const ranges = parseRanges(rangesInput);
@@ -118,11 +120,11 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
           { file: activeFile, options: { ranges } },
           {
             onSuccess: (data) => setResult(data),
-          },
+          }
         );
       }
     },
-    [activeFile, mode, splitPointsInput, rangesInput, splitPdf, reset, t],
+    [activeFile, mode, splitPointsInput, rangesInput, splitPdf, reset, t]
   );
 
   const handleDownloadPart = useCallback((base64: string, filename: string) => {
@@ -148,11 +150,12 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
     onClose();
   }, [onClose, reset]);
 
+  const dialogRef = useModalDialog(open, handleClose);
+
   if (!open) return null;
 
   const errorMessage =
-    validationError ??
-    (mutationError instanceof Error ? mutationError.message : null);
+    validationError ?? (mutationError instanceof Error ? mutationError.message : null);
 
   return (
     <div
@@ -161,15 +164,15 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
       aria-modal="true"
       aria-labelledby="split-dialog-title"
     >
-      <div className="relative w-full max-w-lg rounded-xl bg-background shadow-2xl border border-border flex flex-col max-h-[90vh]">
+      <div
+        ref={dialogRef}
+        className="bg-background border-border relative flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl border shadow-2xl"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
+        <div className="border-border flex shrink-0 items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-2">
             <Scissors size={20} className="text-primary" />
-            <h2
-              id="split-dialog-title"
-              className="text-base font-semibold text-foreground"
-            >
+            <h2 id="split-dialog-title" className="text-foreground text-base font-semibold">
               {t("title")}
             </h2>
           </div>
@@ -177,23 +180,20 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
             type="button"
             onClick={handleClose}
             aria-label={t("closeDialog")}
-            className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-1 transition-colors"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto flex-1 px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5">
           <form id="split-form" onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-5">
               {/* File input — only shown when no currentFile prop */}
               {!currentFile && (
                 <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="split-file-input"
-                    className="text-sm font-medium text-foreground"
-                  >
+                  <label htmlFor="split-file-input" className="text-foreground text-sm font-medium">
                     {t("fileLabel")}
                   </label>
                   <div
@@ -205,10 +205,10 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                         fileInputRef.current?.click();
                       }
                     }}
-                    className="flex items-center gap-3 rounded-lg border-2 border-dashed border-border px-4 py-3 cursor-pointer hover:border-primary hover:bg-muted/50 transition-colors"
+                    className="border-border hover:border-primary hover:bg-muted/50 flex cursor-pointer items-center gap-3 rounded-lg border-2 border-dashed px-4 py-3 transition-colors"
                   >
                     <FileUp size={18} className="text-muted-foreground shrink-0" />
-                    <span className="text-sm text-muted-foreground truncate">
+                    <span className="text-muted-foreground truncate text-sm">
                       {selectedFile ? selectedFile.name : t("filePlaceholder")}
                     </span>
                   </div>
@@ -226,21 +226,17 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
 
               {/* Active file indicator when currentFile is provided */}
               {currentFile && (
-                <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2">
+                <div className="bg-muted flex items-center gap-2 rounded-lg px-3 py-2">
                   <FileUp size={15} className="text-muted-foreground shrink-0" />
-                  <span className="text-sm text-muted-foreground truncate">
-                    {currentFile.name}
-                  </span>
+                  <span className="text-muted-foreground truncate text-sm">{currentFile.name}</span>
                 </div>
               )}
 
               {/* Mode toggle */}
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-foreground">
-                  {t("modeLabel")}
-                </span>
+                <span className="text-foreground text-sm font-medium">{t("modeLabel")}</span>
                 <div className="flex gap-4">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <label className="flex cursor-pointer items-center gap-2 select-none">
                     <input
                       type="radio"
                       name="split-mode"
@@ -249,9 +245,9 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                       onChange={() => handleModeChange("splitPoints")}
                       className="accent-primary"
                     />
-                    <span className="text-sm text-foreground">{t("modeByPages")}</span>
+                    <span className="text-foreground text-sm">{t("modeByPages")}</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <label className="flex cursor-pointer items-center gap-2 select-none">
                     <input
                       type="radio"
                       name="split-mode"
@@ -260,7 +256,7 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                       onChange={() => handleModeChange("ranges")}
                       className="accent-primary"
                     />
-                    <span className="text-sm text-foreground">{t("modeByRanges")}</span>
+                    <span className="text-foreground text-sm">{t("modeByRanges")}</span>
                   </label>
                 </div>
               </div>
@@ -270,7 +266,7 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="split-points-input"
-                    className="text-sm font-medium text-foreground"
+                    className="text-foreground text-sm font-medium"
                   >
                     {t("splitPointsLabel")}
                   </label>
@@ -283,22 +279,16 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                       setValidationError(null);
                     }}
                     placeholder={t("splitPointsPlaceholder")}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors"
+                    className="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:ring-2 focus:outline-none"
                     aria-describedby="split-points-hint"
                   />
-                  <p
-                    id="split-points-hint"
-                    className="text-xs text-muted-foreground"
-                  >
+                  <p id="split-points-hint" className="text-muted-foreground text-xs">
                     {t("splitPointsHint")}
                   </p>
                 </div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor="ranges-input"
-                    className="text-sm font-medium text-foreground"
-                  >
+                  <label htmlFor="ranges-input" className="text-foreground text-sm font-medium">
                     {t("rangesLabel")}
                   </label>
                   <input
@@ -310,13 +300,10 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                       setValidationError(null);
                     }}
                     placeholder={t("rangesPlaceholder")}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors"
+                    className="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:ring-2 focus:outline-none"
                     aria-describedby="ranges-hint"
                   />
-                  <p
-                    id="ranges-hint"
-                    className="text-xs text-muted-foreground"
-                  >
+                  <p id="ranges-hint" className="text-muted-foreground text-xs">
                     {t("rangesHint")}
                   </p>
                 </div>
@@ -326,13 +313,10 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
               {errorMessage && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2.5"
+                  className="bg-destructive/10 border-destructive/20 flex items-start gap-2 rounded-lg border px-3 py-2.5"
                 >
-                  <AlertCircle
-                    size={16}
-                    className="text-destructive shrink-0 mt-0.5"
-                  />
-                  <p className="text-sm text-destructive">{errorMessage}</p>
+                  <AlertCircle size={16} className="text-destructive mt-0.5 shrink-0" />
+                  <p className="text-destructive text-sm">{errorMessage}</p>
                 </div>
               )}
 
@@ -340,14 +324,14 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
               {result && result.parts.length > 0 && (
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium text-foreground">
+                    <span className="text-foreground text-sm font-medium">
                       {t("partsCreated", { count: result.partsCount })}
                     </span>
                     {result.parts.length > 1 && (
                       <button
                         type="button"
                         onClick={handleDownloadAll}
-                        className="flex items-center gap-1.5 text-xs text-primary hover:underline"
+                        className="text-primary flex items-center gap-1.5 text-xs hover:underline"
                       >
                         <Download size={13} />
                         {t("downloadAll")}
@@ -358,23 +342,21 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
                     {result.parts.map((part, index) => (
                       <li
                         key={`${part.filename}-${index}`}
-                        className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2"
+                        className="border-border bg-muted/30 flex items-center justify-between rounded-lg border px-3 py-2"
                       >
-                        <span className="text-sm text-foreground truncate mr-3">
+                        <span className="text-foreground mr-3 truncate text-sm">
                           {part.filename}
                           {part.pageCount !== null && (
-                            <span className="ml-1.5 text-xs text-muted-foreground">
+                            <span className="text-muted-foreground ml-1.5 text-xs">
                               {t("pageCount", { count: part.pageCount })}
                             </span>
                           )}
                         </span>
                         <button
                           type="button"
-                          onClick={() =>
-                            handleDownloadPart(part.data, part.filename)
-                          }
+                          onClick={() => handleDownloadPart(part.data, part.filename)}
                           aria-label={t("downloadPart", { filename: part.filename })}
-                          className="flex items-center gap-1.5 shrink-0 rounded-md px-2.5 py-1 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                          className="bg-primary text-primary-foreground hover:bg-primary/90 flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
                         >
                           <Download size={13} />
                           {t("download")}
@@ -389,11 +371,11 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border shrink-0">
+        <div className="border-border flex shrink-0 items-center justify-end gap-3 border-t px-6 py-4">
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg px-4 py-2 text-sm font-medium transition-colors"
           >
             {result ? t("closeButton") : t("cancel")}
           </button>
@@ -402,7 +384,7 @@ export function SplitDialog({ open, onClose, currentFile }: SplitDialogProps) {
               type="submit"
               form="split-form"
               disabled={isPending || !activeFile}
-              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isPending ? (
                 <>
