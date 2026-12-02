@@ -41,6 +41,9 @@ from app.middleware.error_handler import AuthInvalidError, AuthRequiredError
         ("DELETE", "/api/v1/api-keys/some-id", "admin"),
         ("GET", "/api/v1/billing/subscription", "admin"),
         ("POST", "/api/v1/billing", "admin"),
+        ("GET", "/api/v1/webhooks/endpoints", "admin"),
+        ("POST", "/api/v1/webhooks/endpoints", "admin"),
+        ("DELETE", "/api/v1/webhooks/endpoints/some-id", "admin"),
         # Public billing is not billing management
         ("GET", "/api/v1/public/billing/plans", "read"),
         # Prefix matching is segment-aware

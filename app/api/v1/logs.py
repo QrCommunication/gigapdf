@@ -24,8 +24,9 @@ with a dedicated "logs" bucket so log bursts cannot starve other API calls.
 When an Authorization header IS present (custom transport headers), the
 user is resolved via OptionalUser and attached to the log records.
 
-PII policy: messages and free-form fields are truncated (2000 chars) and
-only whitelisted context keys are forwarded — never the raw payload.
+PII policy: messages and free-form fields are truncated (2000 chars), line
+breaks are escaped to prevent forged entries, and only whitelisted context keys
+are forwarded — never the raw payload.
 """
 
 import json
@@ -73,9 +74,10 @@ _CONTEXT_WHITELIST = ("requestId", "userId", "documentId")
 
 
 def _truncate(value: str | None, limit: int) -> str | None:
-    """Truncate a string to *limit* characters, marking the cut."""
+    """Escape line breaks and truncate a string to *limit* characters."""
     if value is None:
         return None
+    value = value.replace("\r", "\\r").replace("\n", "\\n")
     if len(value) <= limit:
         return value
     return value[: limit - 1] + "…"  # ellipsis marks truncation
@@ -120,9 +122,7 @@ class FrontendLogEntry(BaseModel):
     context: dict[str, Any] | None = Field(
         default=None, description="Tracing context (requestId, userId, documentId...)"
     )
-    data: dict[str, Any] | None = Field(
-        default=None, description="Additional structured data"
-    )
+    data: dict[str, Any] | None = Field(default=None, description="Additional structured data")
     error: dict[str, Any] | None = Field(
         default=None, description="Serialized error (name, message, stack...)"
     )
@@ -289,9 +289,7 @@ async def ingest_frontend_logs(
             }
             extra_parts.append(f"error={_compact_json(error_summary, MAX_MESSAGE_LENGTH)}")
         if entry.performance:
-            extra_parts.append(
-                f"performance={_compact_json(entry.performance, MAX_FIELD_LENGTH)}"
-            )
+            extra_parts.append(f"performance={_compact_json(entry.performance, MAX_FIELD_LENGTH)}")
         if entry.data:
             extra_parts.append(f"data={_compact_json(entry.data, MAX_MESSAGE_LENGTH)}")
         if client_info and client_info.url:

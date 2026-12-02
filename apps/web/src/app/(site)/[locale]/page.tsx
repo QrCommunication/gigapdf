@@ -43,11 +43,41 @@ const CONTACT_EMAIL = "contact@giga-pdf.com";
 
 /** Les 5 sections numérotées du cahier (zigzag 2 colonnes alternées). */
 const NOTEBOOK_SECTIONS = [
-  { id: "features", number: "01", key: "editing", points: ["wysiwyg", "fonts", "formatting", "shapeStyling", "tables", "opacity", "stacking", "layers", "multiselect"] },
-  { id: "collaboration", number: "02", key: "collaboration", points: ["live", "sharing", "versions", "activity"] },
-  { id: "confiance", number: "03", key: "trust", points: ["signature", "encryption", "pdfa", "ocr"] },
+  {
+    id: "features",
+    number: "01",
+    key: "editing",
+    points: [
+      "wysiwyg",
+      "fonts",
+      "formatting",
+      "shapeStyling",
+      "tables",
+      "opacity",
+      "stacking",
+      "layers",
+      "multiselect",
+    ],
+  },
+  {
+    id: "collaboration",
+    number: "02",
+    key: "collaboration",
+    points: ["live", "sharing", "versions", "activity"],
+  },
+  {
+    id: "confiance",
+    number: "03",
+    key: "trust",
+    points: ["signature", "encryption", "pdfa", "ocr"],
+  },
   { id: "formats", number: "04", key: "formats", points: ["imports", "exports", "compression"] },
-  { id: "ged", number: "05", key: "ged", points: ["folders", "tags", "search", "trash", "thumbnails"] },
+  {
+    id: "ged",
+    number: "05",
+    key: "ged",
+    points: ["folders", "tags", "search", "trash", "thumbnails"],
+  },
 ] as const;
 
 const INCLUDED_EVERYWHERE = [
@@ -58,11 +88,7 @@ const INCLUDED_EVERYWHERE = [
   { key: "office", icon: FileInput },
 ] as const;
 
-export default async function HomePage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   // Opt-in au rendu statique : sans setRequestLocale, getTranslations bascule
   // la page en dynamique (lecture de la locale hors contexte de params).
   const { locale } = await params;
@@ -100,7 +126,16 @@ export default async function HomePage({
       id: "enterprise",
       price: null,
       popular: false,
-      features: ["storage", "apiCalls", "documents", "branding", "sla", "accountManager", "support", "integrations"],
+      features: [
+        "storage",
+        "apiCalls",
+        "documents",
+        "branding",
+        "sla",
+        "accountManager",
+        "support",
+        "integrations",
+      ],
     },
   ] as const;
 
@@ -115,7 +150,7 @@ export default async function HomePage({
   };
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-background">
+    <div className="bg-background flex min-h-screen flex-col overflow-x-clip">
       <ScrollRuler />
       <Header />
 
@@ -123,20 +158,19 @@ export default async function HomePage({
         {/* ════════════════════════════════════════════════════════════════
             HERO — split asymétrique 55/45, texte gauche, épreuve à droite
             ════════════════════════════════════════════════════════════════ */}
-        <section className="border-b border-border">
+        <section className="border-border border-b">
           <div className="container mx-auto flex min-h-[calc(100dvh-4rem)] items-center px-4 py-16 lg:py-20">
             <div className="grid w-full items-center gap-16 lg:grid-cols-[55fr_45fr] lg:gap-12">
               <Reveal>
                 <div className="max-w-2xl">
                   <p className="lp-label mb-6 flex items-center gap-3">
-                    <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary" />
+                    <span aria-hidden="true" className="bg-primary h-1.5 w-1.5" />
                     {t("hero.kicker")}
                   </p>
-                  <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                    {t("hero.title")}{" "}
-                    <span className="text-primary">{t("hero.titleAccent")}</span>
+                  <h1 className="font-display text-4xl leading-[1.05] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                    {t("hero.title")} <span className="text-primary">{t("hero.titleAccent")}</span>
                   </h1>
-                  <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground">
+                  <p className="text-muted-foreground mt-6 max-w-xl text-lg leading-relaxed">
                     {t("hero.description")}
                   </p>
                   <div className="mt-10 flex flex-col gap-3 sm:flex-row">
@@ -172,13 +206,17 @@ export default async function HomePage({
         {/* ════════════════════════════════════════════════════════════════
             BANDEAU CONFIANCE — AGPL · auto-hébergeable · AES-256 · RGPD
             ════════════════════════════════════════════════════════════════ */}
-        <section id="open-source" aria-label={t("trust.label")} className="border-b border-border bg-muted/30">
+        <section
+          id="open-source"
+          aria-label={t("trust.label")}
+          className="border-border bg-muted/30 border-b"
+        >
           <div className="container mx-auto px-4 py-5">
             <ul className="flex flex-wrap items-center justify-center gap-x-10 gap-y-3">
               {trustItems.map(({ key, icon: Icon }) => (
                 <li key={key} className="flex items-center gap-2.5">
-                  <Icon aria-hidden="true" className="h-4 w-4 text-primary" />
-                  <span className="font-mono text-xs uppercase tracking-[0.14em] text-muted-foreground">
+                  <Icon aria-hidden="true" className="text-primary h-4 w-4" />
+                  <span className="text-muted-foreground font-mono text-xs tracking-[0.14em] uppercase">
                     {t(`trust.${key}`)}
                   </span>
                 </li>
@@ -193,7 +231,7 @@ export default async function HomePage({
         {NOTEBOOK_SECTIONS.map(({ id, number, key, points }, index) => {
           const flip = index % 2 === 1;
           return (
-            <section key={key} id={id} className="border-b border-border">
+            <section key={key} id={id} className="border-border border-b">
               <div className="container mx-auto grid items-center gap-12 px-4 py-20 md:py-28 lg:grid-cols-2 lg:gap-20">
                 <Reveal className={flip ? "lg:order-2" : undefined}>
                   <SectionHeading
@@ -210,7 +248,7 @@ export default async function HomePage({
                       >
                         <span
                           aria-hidden="true"
-                          className="mt-[0.6em] h-px w-4 shrink-0 bg-primary"
+                          className="bg-primary mt-[0.6em] h-px w-4 shrink-0"
                         />
                         <span>{t(`sections.${key}.points.${point}`)}</span>
                       </li>
@@ -228,7 +266,7 @@ export default async function HomePage({
         {/* ════════════════════════════════════════════════════════════════
             BENTO — 5 capacités phares, grid asymétrique 2fr/1fr animée
             ════════════════════════════════════════════════════════════════ */}
-        <section id="capabilities" className="border-b border-border bg-muted/20">
+        <section id="capabilities" className="border-border bg-muted/20 border-b">
           <div className="container mx-auto px-4 py-20 md:py-28">
             <Reveal>
               <div className="mb-14 max-w-xl">
@@ -239,7 +277,7 @@ export default async function HomePage({
                 <h2 className="font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl">
                   {t("bento.title")}
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-muted-foreground md:text-lg">
+                <p className="text-muted-foreground mt-4 text-base leading-relaxed md:text-lg">
                   {t("bento.description")}
                 </p>
               </div>
@@ -250,11 +288,11 @@ export default async function HomePage({
               <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
                 {/* Collaboration live — grande cellule */}
                 <Reveal className="h-full lg:row-span-2">
-                  <article className="flex h-full flex-col rounded-md border border-border bg-card p-5 sm:p-6">
+                  <article className="border-border bg-card flex h-full min-w-0 flex-col rounded-md border p-5 sm:p-6">
                     <h3 className="font-display text-lg font-semibold">
                       {t("bento.collaboration.title")}
                     </h3>
-                    <p className="mb-5 mt-1.5 text-sm text-muted-foreground">
+                    <p className="text-muted-foreground mt-1.5 mb-5 text-sm">
                       {t("bento.collaboration.description")}
                     </p>
                     <div className="flex-1">
@@ -268,11 +306,11 @@ export default async function HomePage({
 
                 {/* Signature PKCS#7 */}
                 <Reveal delay={50} className="h-full">
-                  <article className="flex h-full flex-col rounded-md border border-border bg-card p-5 sm:p-6">
+                  <article className="border-border bg-card flex h-full min-w-0 flex-col rounded-md border p-5 sm:p-6">
                     <h3 className="font-display text-lg font-semibold">
                       {t("bento.signature.title")}
                     </h3>
-                    <p className="mb-5 mt-1.5 text-sm text-muted-foreground">
+                    <p className="text-muted-foreground mt-1.5 mb-5 text-sm">
                       {t("bento.signature.description")}
                     </p>
                     <div className="flex-1">
@@ -283,11 +321,9 @@ export default async function HomePage({
 
                 {/* OCR cherchable */}
                 <Reveal delay={100} className="h-full">
-                  <article className="flex h-full flex-col rounded-md border border-border bg-card p-5 sm:p-6">
-                    <h3 className="font-display text-lg font-semibold">
-                      {t("bento.ocr.title")}
-                    </h3>
-                    <p className="mb-5 mt-1.5 text-sm text-muted-foreground">
+                  <article className="border-border bg-card flex h-full min-w-0 flex-col rounded-md border p-5 sm:p-6">
+                    <h3 className="font-display text-lg font-semibold">{t("bento.ocr.title")}</h3>
+                    <p className="text-muted-foreground mt-1.5 mb-5 text-sm">
                       {t("bento.ocr.description")}
                     </p>
                     <div className="flex-1">
@@ -298,12 +334,12 @@ export default async function HomePage({
 
                 {/* Formats — bande marquee */}
                 <Reveal delay={150} className="h-full">
-                  <article className="flex h-full flex-col justify-between rounded-md border border-border bg-card p-5 sm:p-6">
+                  <article className="border-border bg-card flex h-full min-w-0 flex-col justify-between rounded-md border p-5 sm:p-6">
                     <div>
                       <h3 className="font-display text-lg font-semibold">
                         {t("bento.formats.title")}
                       </h3>
-                      <p className="mb-5 mt-1.5 text-sm text-muted-foreground">
+                      <p className="text-muted-foreground mt-1.5 mb-5 text-sm">
                         {t("bento.formats.description")}
                       </p>
                     </div>
@@ -313,12 +349,12 @@ export default async function HomePage({
 
                 {/* Compression */}
                 <Reveal delay={200} className="h-full">
-                  <article className="flex h-full flex-col justify-between rounded-md border border-border bg-card p-5 sm:p-6">
+                  <article className="border-border bg-card flex h-full min-w-0 flex-col justify-between rounded-md border p-5 sm:p-6">
                     <div>
                       <h3 className="font-display text-lg font-semibold">
                         {t("bento.compression.title")}
                       </h3>
-                      <p className="mb-5 mt-1.5 text-sm text-muted-foreground">
+                      <p className="text-muted-foreground mt-1.5 mb-5 text-sm">
                         {t("bento.compression.description")}
                       </p>
                     </div>
@@ -336,7 +372,7 @@ export default async function HomePage({
         {/* ════════════════════════════════════════════════════════════════
             TARIFS — l'éditeur complet partout, on paie les volumes
             ════════════════════════════════════════════════════════════════ */}
-        <section id="pricing" className="border-b border-border">
+        <section id="pricing" className="border-border border-b">
           <div className="container mx-auto px-4 py-20 md:py-28">
             <Reveal>
               <div className="max-w-xl">
@@ -347,7 +383,7 @@ export default async function HomePage({
                 <h2 className="font-display text-3xl font-bold tracking-tight text-balance sm:text-4xl">
                   {t("pricing.title")}
                 </h2>
-                <p className="mt-4 text-base leading-relaxed text-muted-foreground md:text-lg">
+                <p className="text-muted-foreground mt-4 text-base leading-relaxed md:text-lg">
                   {t("pricing.description")}
                 </p>
               </div>
@@ -355,19 +391,19 @@ export default async function HomePage({
 
             {/* Bandeau règle produit : toutes les fonctions, partout */}
             <Reveal>
-              <div className="relative mb-10 mt-14">
+              <div className="relative mt-14 mb-10">
                 <CropMarks />
-                <div className="rounded-md border border-primary/40 bg-primary/5 px-6 py-6">
+                <div className="border-primary/40 bg-primary/5 rounded-md border px-6 py-6">
                   <p className="font-display text-lg font-bold tracking-tight md:text-xl">
                     {t("pricing.banner.title")}
                   </p>
-                  <p className="mt-1 text-sm text-muted-foreground md:text-base">
+                  <p className="text-muted-foreground mt-1 text-sm md:text-base">
                     {t("pricing.banner.subtitle")}
                   </p>
                   <ul className="mt-5 flex flex-wrap gap-x-7 gap-y-2.5">
                     {INCLUDED_EVERYWHERE.map(({ key, icon: Icon }) => (
                       <li key={key} className="flex items-center gap-2 text-sm">
-                        <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-primary" />
+                        <Icon aria-hidden="true" className="text-primary h-4 w-4 shrink-0" />
                         <span>{t(`pricing.included.${key}`)}</span>
                       </li>
                     ))}
@@ -381,15 +417,15 @@ export default async function HomePage({
               {plans.map((plan, planIndex) => {
                 const isComingSoon = plan.id !== "free";
                 const mailtoHref = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(
-                  `GigaPDF — ${t(`pricing.plans.${plan.id}.name`)}`,
+                  `GigaPDF — ${t(`pricing.plans.${plan.id}.name`)}`
                 )}`;
 
                 return (
                   <Reveal key={plan.id} delay={50 * planIndex} className="h-full">
                     <article
                       className={cn(
-                        "relative flex h-full flex-col rounded-md border bg-card p-6",
-                        plan.popular ? "border-primary" : "border-border",
+                        "bg-card relative flex h-full min-w-0 flex-col rounded-md border p-6",
+                        plan.popular ? "border-primary" : "border-border"
                       )}
                     >
                       {/* Étiquette d'angle façon cahier */}
@@ -398,16 +434,16 @@ export default async function HomePage({
                           <h3 className="font-display text-xl font-bold">
                             {t(`pricing.plans.${plan.id}.name`)}
                           </h3>
-                          <p className="mt-1 text-sm text-muted-foreground">
+                          <p className="text-muted-foreground mt-1 text-sm">
                             {t(`pricing.plans.${plan.id}.description`)}
                           </p>
                         </div>
                         {isComingSoon ? (
-                          <span className="shrink-0 rounded-sm border border-border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                          <span className="border-border text-muted-foreground shrink-0 rounded-sm border px-2 py-0.5 font-mono text-[10px] tracking-wide uppercase">
                             {t("pricing.comingSoonBadge")}
                           </span>
                         ) : plan.popular ? (
-                          <span className="shrink-0 rounded-sm border border-primary px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-primary">
+                          <span className="border-primary text-primary shrink-0 rounded-sm border px-2 py-0.5 font-mono text-[10px] tracking-wide uppercase">
                             {t("pricing.mostPopular")}
                           </span>
                         ) : null}
@@ -415,9 +451,7 @@ export default async function HomePage({
 
                       <div className="mb-6 flex items-baseline gap-1">
                         {plan.id === "free" ? (
-                          <span className="font-mono text-4xl font-bold">
-                            {t("pricing.free")}
-                          </span>
+                          <span className="font-mono text-4xl font-bold">{t("pricing.free")}</span>
                         ) : plan.price === null ? (
                           <span className="font-display text-2xl font-bold">
                             {t("pricing.contactUs")}
@@ -427,9 +461,7 @@ export default async function HomePage({
                             <span className="font-mono text-4xl font-bold tabular-nums">
                               {plan.price}
                             </span>
-                            <span className="text-muted-foreground">
-                              €{t("pricing.perMonth")}
-                            </span>
+                            <span className="text-muted-foreground">€{t("pricing.perMonth")}</span>
                           </>
                         )}
                       </div>
@@ -439,7 +471,7 @@ export default async function HomePage({
                           <li key={feature} className="flex items-start gap-2.5 text-sm">
                             <Check
                               aria-hidden="true"
-                              className="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                              className="text-primary mt-0.5 h-4 w-4 shrink-0"
                             />
                             <span>{t(`pricing.plans.${plan.id}.features.${feature}`)}</span>
                           </li>
@@ -458,7 +490,7 @@ export default async function HomePage({
                           </Button>
                           <a
                             href={mailtoHref}
-                            className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground underline underline-offset-4 transition-colors duration-150 hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 text-xs underline underline-offset-4 transition-colors duration-150"
                           >
                             <Mail aria-hidden="true" className="h-3.5 w-3.5" />
                             {t("pricing.notifyMe")}
@@ -480,16 +512,14 @@ export default async function HomePage({
 
             <Reveal>
               <div className="mt-10 space-y-2">
-                <p className="text-sm text-muted-foreground">
-                  {t("pricing.comingSoonNote")}
-                </p>
-                <p className="text-sm text-muted-foreground">
+                <p className="text-muted-foreground text-sm">{t("pricing.comingSoonNote")}</p>
+                <p className="text-muted-foreground text-sm">
                   {t("pricing.selfHostNote")}{" "}
                   <a
                     href={`${GITHUB_URL}#self-hosting`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-primary underline underline-offset-4 transition-colors duration-150 hover:text-primary/80"
+                    className="text-primary hover:text-primary/80 underline underline-offset-4 transition-colors duration-150"
                   >
                     {t("pricing.selfHostLink")}
                   </a>{" "}
@@ -508,12 +538,12 @@ export default async function HomePage({
             <Reveal>
               <div className="relative mx-auto max-w-3xl py-4 text-center">
                 <CropMarks />
-                <div className="border-y border-border px-4 py-14">
+                <div className="border-border border-y px-4 py-14">
                   <p className="lp-label mb-5">{t("finalCta.label")}</p>
                   <h2 className="font-display text-3xl font-extrabold tracking-tight text-balance sm:text-4xl md:text-5xl">
                     {t("finalCta.title")}
                   </h2>
-                  <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">
+                  <p className="text-muted-foreground mx-auto mt-5 max-w-xl text-base leading-relaxed md:text-lg">
                     {t("finalCta.description")}
                   </p>
                   <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">

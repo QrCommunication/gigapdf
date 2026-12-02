@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState, useEffect, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -93,7 +95,7 @@ function postImposition(file: File, fields: Record<string, string>): Promise<Res
 
 function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="block text-xs font-medium text-muted-foreground mb-1">
+    <label htmlFor={htmlFor} className="text-muted-foreground mb-1 block text-xs font-medium">
       {children}
     </label>
   );
@@ -228,7 +230,7 @@ export function ImpositionDialog({
       }
       setSuccess(true);
     },
-    [onApplied, baseFilename],
+    [onApplied, baseFilename]
   );
 
   /** Run a PDF-producing action; resolves false on failure (error already set). */
@@ -256,8 +258,10 @@ export function ImpositionDialog({
         setBusy(false);
       }
     },
-    [currentFile, deliver, t],
+    [currentFile, deliver, t]
   );
+
+  const dialogRef = useModalDialog(open, handleClose);
 
   if (!open) return null;
 
@@ -274,7 +278,7 @@ export function ImpositionDialog({
         margin: String(margin),
         gutter: String(gutter),
       },
-      "_imposed.pdf",
+      "_imposed.pdf"
     );
   };
 
@@ -290,24 +294,26 @@ export function ImpositionDialog({
         scaleX: String(ppScaleX),
         scaleY: String(ppScaleY),
       },
-      "_placed.pdf",
+      "_placed.pdf"
     );
   };
 
   const submitJsAdd = (e: React.FormEvent) => {
     e.preventDefault();
-    void runBinary({ action: "jsAdd", name: jsName.trim(), script: jsScript }, "_js.pdf").then((ok) => {
-      if (ok) {
-        // Reflect the addition optimistically in the read-only list.
-        setScripts((prev) => {
-          const next = prev.filter((s) => s.name !== jsName.trim());
-          next.push({ name: jsName.trim(), script: jsScript });
-          return next.sort((a, b) => a.name.localeCompare(b.name));
-        });
-        setJsName("");
-        setJsScript("");
+    void runBinary({ action: "jsAdd", name: jsName.trim(), script: jsScript }, "_js.pdf").then(
+      (ok) => {
+        if (ok) {
+          // Reflect the addition optimistically in the read-only list.
+          setScripts((prev) => {
+            const next = prev.filter((s) => s.name !== jsName.trim());
+            next.push({ name: jsName.trim(), script: jsScript });
+            return next.sort((a, b) => a.name.localeCompare(b.name));
+          });
+          setJsName("");
+          setJsScript("");
+        }
       }
-    });
+    );
   };
 
   const removeScript = (name: string) => {
@@ -341,7 +347,7 @@ export function ImpositionDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="imposition-dialog-title"
@@ -349,20 +355,23 @@ export function ImpositionDialog({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-xl border shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div>
-            <h2 id="imposition-dialog-title" className="text-lg font-semibold text-foreground">
+            <h2 id="imposition-dialog-title" className="text-foreground text-lg font-semibold">
               {t("headerTitle")}
             </h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">{t("subtitle")}</p>
+            <p className="text-muted-foreground mt-0.5 text-sm">{t("subtitle")}</p>
           </div>
           <button
             type="button"
             onClick={handleClose}
             aria-label={t("close")}
-            className="mt-0.5 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground shrink-0"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground mt-0.5 shrink-0 rounded-md p-1.5"
           >
             <X size={16} />
           </button>
@@ -372,7 +381,7 @@ export function ImpositionDialog({
         <div
           role="tablist"
           aria-label={t("headerTitle")}
-          className="mx-6 mt-1 mb-2 grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/40 p-1"
+          className="border-border bg-muted/40 mx-6 mt-1 mb-2 grid grid-cols-3 gap-1 rounded-lg border p-1"
         >
           {tabs.map((tab) => (
             <button
@@ -397,9 +406,9 @@ export function ImpositionDialog({
           ))}
         </div>
 
-        <div className="px-6 pb-6 pt-2 space-y-4">
+        <div className="space-y-4 px-6 pt-2 pb-6">
           {!currentFile ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">{t("noFile")}</p>
+            <p className="text-muted-foreground py-8 text-center text-sm">{t("noFile")}</p>
           ) : (
             <>
               {/* ── N-up tab ───────────────────────────────────────────────── */}
@@ -407,8 +416,8 @@ export function ImpositionDialog({
                 <>
                   <form onSubmit={submitNup} className="space-y-4">
                     <div>
-                      <h3 className="text-sm font-semibold text-foreground">{t("nup.title")}</h3>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{t("nup.intro")}</p>
+                      <h3 className="text-foreground text-sm font-semibold">{t("nup.title")}</h3>
+                      <p className="text-muted-foreground mt-0.5 text-xs">{t("nup.intro")}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
@@ -419,7 +428,9 @@ export function ImpositionDialog({
                           min={1}
                           value={cols}
                           disabled={busy}
-                          onChange={(e) => setCols(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+                          onChange={(e) =>
+                            setCols(Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                          }
                           className={numberInputClass}
                         />
                       </div>
@@ -431,7 +442,9 @@ export function ImpositionDialog({
                           min={1}
                           value={rows}
                           disabled={busy}
-                          onChange={(e) => setRows(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+                          onChange={(e) =>
+                            setRows(Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                          }
                           className={numberInputClass}
                         />
                       </div>
@@ -479,7 +492,7 @@ export function ImpositionDialog({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="w-full h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium disabled:opacity-50"
                     >
                       {busy && <Loader2 size={14} className="animate-spin" />}
                       <Grid2x2 size={14} />
@@ -491,11 +504,11 @@ export function ImpositionDialog({
 
                   <form onSubmit={submitPlacePage} className="space-y-4">
                     <div>
-                      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <h3 className="text-foreground flex items-center gap-1.5 text-sm font-semibold">
                         <StampIcon size={14} className="text-muted-foreground" />
                         {t("placePage.title")}
                       </h3>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{t("placePage.intro")}</p>
+                      <p className="text-muted-foreground mt-0.5 text-xs">{t("placePage.intro")}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
@@ -506,7 +519,9 @@ export function ImpositionDialog({
                           min={1}
                           value={ppTarget}
                           disabled={busy}
-                          onChange={(e) => setPpTarget(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+                          onChange={(e) =>
+                            setPpTarget(Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                          }
                           className={numberInputClass}
                         />
                       </div>
@@ -518,7 +533,9 @@ export function ImpositionDialog({
                           min={1}
                           value={ppSource}
                           disabled={busy}
-                          onChange={(e) => setPpSource(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+                          onChange={(e) =>
+                            setPpSource(Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                          }
                           className={numberInputClass}
                         />
                       </div>
@@ -576,7 +593,7 @@ export function ImpositionDialog({
                     <button
                       type="submit"
                       disabled={busy}
-                      className="w-full h-10 rounded-md border border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="border-input bg-background text-foreground hover:bg-muted flex h-10 w-full items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium disabled:opacity-50"
                     >
                       {busy && <Loader2 size={14} className="animate-spin" />}
                       <StampIcon size={14} />
@@ -590,21 +607,23 @@ export function ImpositionDialog({
               {mode === "js" && (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">{t("js.title")}</h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{t("js.intro")}</p>
+                    <h3 className="text-foreground text-sm font-semibold">{t("js.title")}</h3>
+                    <p className="text-muted-foreground mt-0.5 text-xs">{t("js.intro")}</p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-1">{t("js.listTitle")}</p>
+                    <p className="text-muted-foreground mb-1 text-xs font-medium">
+                      {t("js.listTitle")}
+                    </p>
                     {scriptsLoading ? (
-                      <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+                      <div className="text-muted-foreground flex items-center gap-2 py-3 text-sm">
                         <Loader2 size={14} className="animate-spin" />
                         {t("loading")}
                       </div>
                     ) : scriptsError ? (
-                      <p className="text-sm text-destructive">{scriptsError}</p>
+                      <p className="text-destructive text-sm">{scriptsError}</p>
                     ) : scripts.length === 0 ? (
-                      <div className="rounded-md border border-dashed border-border bg-muted/20 px-3 py-4 text-center text-sm text-muted-foreground">
+                      <div className="border-border bg-muted/20 text-muted-foreground rounded-md border border-dashed px-3 py-4 text-center text-sm">
                         {t("js.empty")}
                       </div>
                     ) : (
@@ -612,15 +631,17 @@ export function ImpositionDialog({
                         {scripts.map((s) => (
                           <li
                             key={s.name}
-                            className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2"
+                            className="border-border bg-muted/30 flex items-center justify-between gap-2 rounded-md border px-3 py-2"
                           >
-                            <span className="truncate text-sm font-medium text-foreground">{s.name}</span>
+                            <span className="text-foreground truncate text-sm font-medium">
+                              {s.name}
+                            </span>
                             <button
                               type="button"
                               onClick={() => removeScript(s.name)}
                               disabled={busy}
                               aria-label={t("js.remove", { name: s.name })}
-                              className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive disabled:opacity-50"
+                              className="text-muted-foreground hover:bg-muted hover:text-destructive rounded-md p-1 disabled:opacity-50"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -651,13 +672,13 @@ export function ImpositionDialog({
                         rows={4}
                         placeholder={t("js.scriptPlaceholder")}
                         onChange={(e) => setJsScript(e.target.value)}
-                        className="w-full px-3 py-2 rounded-md border border-input bg-background font-mono text-xs focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                        className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 font-mono text-xs focus:ring-2 focus:outline-none disabled:opacity-50"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={busy || jsName.trim() === "" || jsScript.trim() === ""}
-                      className="w-full h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium disabled:opacity-50"
                     >
                       {busy && <Loader2 size={14} className="animate-spin" />}
                       <Plus size={14} />
@@ -671,21 +692,23 @@ export function ImpositionDialog({
               {mode === "ocg" && (
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-sm font-semibold text-foreground">{t("ocg.title")}</h3>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{t("ocg.intro")}</p>
+                    <h3 className="text-foreground text-sm font-semibold">{t("ocg.title")}</h3>
+                    <p className="text-muted-foreground mt-0.5 text-xs">{t("ocg.intro")}</p>
                   </div>
 
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground mb-1">{t("ocg.layersTitle")}</p>
+                    <p className="text-muted-foreground mb-1 text-xs font-medium">
+                      {t("ocg.layersTitle")}
+                    </p>
                     {layersLoading ? (
-                      <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
+                      <div className="text-muted-foreground flex items-center gap-2 py-3 text-sm">
                         <Loader2 size={14} className="animate-spin" />
                         {t("loading")}
                       </div>
                     ) : layersError ? (
-                      <p className="text-sm text-destructive">{layersError}</p>
+                      <p className="text-destructive text-sm">{layersError}</p>
                     ) : layers.length === 0 ? (
-                      <div className="rounded-md border border-dashed border-border bg-muted/20 px-3 py-4 text-center text-sm text-muted-foreground">
+                      <div className="border-border bg-muted/20 text-muted-foreground rounded-md border border-dashed px-3 py-4 text-center text-sm">
                         {t("ocg.emptyLayers")}
                       </div>
                     ) : (
@@ -693,10 +716,12 @@ export function ImpositionDialog({
                         {layers.map((layer) => (
                           <li
                             key={layer.id}
-                            className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/30 px-3 py-2"
+                            className="border-border bg-muted/30 flex items-center justify-between gap-2 rounded-md border px-3 py-2"
                           >
-                            <span className="truncate text-sm font-medium text-foreground">{layer.name}</span>
-                            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <span className="text-foreground truncate text-sm font-medium">
+                              {layer.name}
+                            </span>
+                            <span className="text-muted-foreground flex items-center gap-2 text-xs">
                               {layer.visible ? (
                                 <span className="inline-flex items-center gap-1">
                                   <Eye size={12} />
@@ -731,7 +756,9 @@ export function ImpositionDialog({
                           min={1}
                           value={ocgPage}
                           disabled={busy}
-                          onChange={(e) => setOcgPage(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+                          onChange={(e) =>
+                            setOcgPage(Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                          }
                           className={numberInputClass}
                         />
                       </div>
@@ -766,11 +793,11 @@ export function ImpositionDialog({
                         />
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground">{t("ocg.beginHint")}</p>
+                    <p className="text-muted-foreground text-xs">{t("ocg.beginHint")}</p>
                     <button
                       type="submit"
                       disabled={busy || ocgBeginInvalid}
-                      className="w-full h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90 flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium disabled:opacity-50"
                     >
                       {busy && <Loader2 size={14} className="animate-spin" />}
                       <Layers size={14} />
@@ -781,7 +808,7 @@ export function ImpositionDialog({
                   <hr className="border-border" />
 
                   <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-3 items-end">
+                    <div className="grid grid-cols-2 items-end gap-3">
                       <div>
                         <FieldLabel htmlFor="imp-ocg-endpage">{t("ocg.page")}</FieldLabel>
                         <input
@@ -790,7 +817,9 @@ export function ImpositionDialog({
                           min={1}
                           value={ocgEndPage}
                           disabled={busy}
-                          onChange={(e) => setOcgEndPage(Math.max(1, Math.trunc(Number(e.target.value) || 1)))}
+                          onChange={(e) =>
+                            setOcgEndPage(Math.max(1, Math.trunc(Number(e.target.value) || 1)))
+                          }
                           className={numberInputClass}
                         />
                       </div>
@@ -798,18 +827,18 @@ export function ImpositionDialog({
                         type="button"
                         onClick={submitOcgEnd}
                         disabled={busy}
-                        className="h-9 rounded-md border border-input bg-background px-4 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50 flex items-center justify-center gap-2"
+                        className="border-input bg-background text-foreground hover:bg-muted flex h-9 items-center justify-center gap-2 rounded-md border px-4 text-sm font-medium disabled:opacity-50"
                       >
                         {busy && <Loader2 size={14} className="animate-spin" />}
                         {t("ocg.end")}
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground">{t("ocg.endHint")}</p>
+                    <p className="text-muted-foreground text-xs">{t("ocg.endHint")}</p>
                   </div>
                 </div>
               )}
 
-              {error && <p className="text-sm text-destructive">{error}</p>}
+              {error && <p className="text-destructive text-sm">{error}</p>}
               {success && (
                 <p className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 size={14} />

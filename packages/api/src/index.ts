@@ -4,8 +4,8 @@
  */
 
 // Configuration
-export { getApiConfig, setApiConfig, resetApiConfig } from './config';
-export type { ApiConfig } from './config';
+export { getApiConfig, setApiConfig, resetApiConfig } from "./config";
+export type { ApiConfig } from "./config";
 
 // Client
 export {
@@ -15,8 +15,8 @@ export {
   getTokenStorage,
   ApiError,
   defaultTokenStorage,
-} from './client';
-export type { TokenStorage } from './client';
+} from "./client";
+export type { TokenStorage } from "./client";
 
 // Services
 export {
@@ -29,9 +29,15 @@ export {
   storageService,
   documentLayersService,
   billingService,
+  webhookService,
   pdfService,
-} from './services';
-export type { DocumentLayersData } from './services';
+} from "./services";
+export type {
+  DocumentLayersData,
+  WebhookEvent,
+  WebhookEndpoint,
+  WebhookDelivery,
+} from "./services";
 export type {
   OpenPdfOptions,
   OpenPdfResult,
@@ -66,7 +72,7 @@ export type {
   CompressPdfResult,
   SearchablePdfResult,
   EditableOcrPdfResult,
-} from './services';
+} from "./services";
 
 // Hooks
 export {
@@ -224,9 +230,9 @@ export {
   useApplyPrepressColor,
   downloadBlob,
   pdfKeys,
-} from './hooks';
-export type { OcgLayerOp } from './hooks';
-export type { PrepressColor, PrepressOverprint, ApplyPrepressColorOptions } from './services/pdf';
+} from "./hooks";
+export type { OcgLayerOp } from "./hooks";
+export type { PrepressColor, PrepressOverprint, ApplyPrepressColorOptions } from "./services/pdf";
 
 // WebSocket
 export {
@@ -240,8 +246,8 @@ export {
   useElementUpdates,
   useElementLocks,
   useJobStatus,
-} from './websocket';
-export type { SocketEvent, SocketEventData, AuthTokenProvider } from './websocket';
+} from "./websocket";
+export type { SocketEvent, SocketEventData, AuthTokenProvider } from "./websocket";
 
 // Providers
-export { QueryProvider, SocketProvider, useSocketContext } from './providers';
+export { QueryProvider, SocketProvider, useSocketContext } from "./providers";

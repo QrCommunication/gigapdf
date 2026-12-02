@@ -208,7 +208,7 @@ log_step "10/14 Installing systemd service units..."
 sudo cp "$APP_DIR/deploy/systemd/"*.service /etc/systemd/system/
 sudo systemctl daemon-reload
 
-for svc in gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-ocr; do
+for svc in gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr; do
   sudo systemctl enable "$svc" 2>/dev/null || true
 done
 
@@ -286,7 +286,8 @@ wait_healthy "gigapdf-api" "http://localhost:8000/health" 12 5 || \
 if ! $WEB_ONLY; then
   sudo systemctl restart gigapdf-celery
   sudo systemctl restart gigapdf-celery-billing
-  log_info "Celery workers restarted."
+  sudo systemctl restart gigapdf-celery-beat
+  log_info "Celery workers and scheduler restarted."
 fi
 
 # --- 13b-bis. OCR engine ---
@@ -337,6 +338,7 @@ check_service gigapdf-web
 check_service gigapdf-admin
 check_service gigapdf-celery
 check_service gigapdf-celery-billing
+check_service gigapdf-celery-beat
 check_service gigapdf-ocr
 
 echo ""

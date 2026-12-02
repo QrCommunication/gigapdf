@@ -440,7 +440,7 @@ EnvironmentFile=$ENV_FILE
 # Next.js TS engine via NEXTJS_INTERNAL_URL). Written by write_active_ports
 # at every switch, BEFORE this unit is restarted. Later file wins in systemd.
 EnvironmentFile=-$STATE/active-ports.env
-ExecStart=$VENV/bin/celery -A app.tasks.celery_app worker --loglevel=info --concurrency=4 --queues=default,export,infra
+ExecStart=$VENV/bin/celery -A app.tasks.celery_app worker --loglevel=info --concurrency=4 --queues=default,export,infra,webhooks
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=300
@@ -482,6 +482,35 @@ StandardOutput=append:/var/log/gigapdf/celery-billing.log
 StandardError=append:/var/log/gigapdf/celery-billing-error.log
 MemoryHigh=768M
 MemoryMax=1G
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=$ROOT /var/lib/gigapdf /var/log/gigapdf
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+  write_unit "gigapdf-celery-beat.service" <<EOF
+[Unit]
+Description=GigaPDF Celery Beat Scheduler
+After=network.target redis.service
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+[Service]
+Type=simple
+User=$APP_USER
+Group=$APP_GROUP
+WorkingDirectory=$ROOT/current
+Environment="PATH=$VENV/bin:/usr/bin:/bin"
+EnvironmentFile=$ENV_FILE
+ExecStart=$VENV/bin/celery -A app.tasks.celery_app beat --loglevel=info --schedule=/var/lib/gigapdf/celerybeat-schedule --pidfile=/var/lib/gigapdf/celerybeat.pid
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/var/log/gigapdf/celery-beat.log
+StandardError=append:/var/log/gigapdf/celery-beat-error.log
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
@@ -753,7 +782,7 @@ restart_workers() { # $1=skip_celery(true/false)
   section "Restarting background workers"
   if [ "$1" != "true" ]; then
     # SIGTERM → celery warm shutdown: waits for in-flight tasks (TimeoutStopSec=300)
-    sudo systemctl restart gigapdf-celery gigapdf-celery-billing
+    sudo systemctl restart gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
     ok "celery workers restarted (warm shutdown honored)"
   else
     warn "celery restart skipped (--skip-celery)"
@@ -764,7 +793,7 @@ restart_workers() { # $1=skip_celery(true/false)
   else
     ok "OCR unchanged — not restarted (avoids ~250MB model reload)"
   fi
-  sudo systemctl enable gigapdf-celery gigapdf-celery-billing gigapdf-ocr >/dev/null 2>&1 || true
+  sudo systemctl enable gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr >/dev/null 2>&1 || true
 }
 
 record_state() { # $1=color $2=release $3=sha
@@ -809,7 +838,7 @@ report() {
   section "Final state"
   local svc
   for svc in gigapdf-api-blue gigapdf-api-green gigapdf-web-blue gigapdf-web-green \
-             gigapdf-admin-blue gigapdf-admin-green gigapdf-celery gigapdf-celery-billing gigapdf-ocr; do
+             gigapdf-admin-blue gigapdf-admin-green gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr; do
     printf "  %-28s %s\n" "$svc" "$(sudo systemctl is-active "$svc" 2>&1 || true)"
   done
   echo "  active color : $(active_color)"

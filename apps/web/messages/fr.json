@@ -2440,10 +2440,10 @@
       "add": "Ajouter une pièce jointe",
       "remove": "Supprimer la pièce jointe",
       "empty": "Aucune pièce jointe. Ajoutez-en une (PDF, XML Factur-X/ZUGFeRD, image…).",
-      "toasts.added": "{count} pièce(s) jointe(s) ajoutée(s)",
-      "toasts.addFailed": "Échec de l'ajout de la pièce jointe",
-      "toasts.removed": "Pièce jointe supprimée",
-      "toasts.removeFailed": "Échec de la suppression de la pièce jointe"
+      "added": "{count} pièce(s) jointe(s) ajoutée(s)",
+      "addFailed": "Échec de l'ajout de la pièce jointe",
+      "removed": "Pièce jointe supprimée",
+      "removeFailed": "Échec de la suppression de la pièce jointe"
     },
     "exportDialog": {
       "title": "Exporter le document",

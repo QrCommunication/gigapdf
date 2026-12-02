@@ -30,6 +30,11 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
       return;
     }
 
+    if (typeof IntersectionObserver !== "function") {
+      element.classList.add("lp-visible");
+      return;
+    }
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
@@ -39,7 +44,7 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
           }
         }
       },
-      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" },
+      { threshold: 0.15, rootMargin: "0px 0px -40px 0px" }
     );
 
     observer.observe(element);
@@ -49,7 +54,7 @@ export function Reveal({ children, delay = 0, className }: RevealProps) {
   return (
     <div
       ref={ref}
-      className={cn("lp-reveal", className)}
+      className={cn("lp-reveal max-w-full min-w-0", className)}
       style={delay > 0 ? { transitionDelay: `${delay}ms` } : undefined}
     >
       {children}
