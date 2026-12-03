@@ -1,6 +1,8 @@
 [Unit]
 Description=GigaPDF Celery Beat Scheduler
 After=network.target redis.service
+StartLimitBurst=5
+StartLimitIntervalSec=300
 
 [Service]
 Type=simple
@@ -12,8 +14,6 @@ EnvironmentFile=/home/ploi/giga-pdf.com/.env
 ExecStart=/home/ploi/giga-pdf.com/.venv/bin/celery -A app.tasks.celery_app beat --loglevel=info --schedule=/var/lib/gigapdf/celerybeat-schedule --pidfile=/var/lib/gigapdf/celerybeat.pid
 Restart=on-failure
 RestartSec=10
-StartLimitBurst=5
-StartLimitIntervalSec=300
 StandardOutput=append:/var/log/gigapdf/celery-beat.log
 StandardError=append:/var/log/gigapdf/celery-beat-error.log
 NoNewPrivileges=true
