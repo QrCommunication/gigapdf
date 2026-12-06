@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Two-circle radial gradients keep both radii.** PDF type-3 shadings now retain
+  nonzero inner radii alongside the outer radius, centre and focal point, with
+  SVG-compatible normalization. Existing conversion flows preserve the full
+  geometry automatically. (lib 0.125.8)
 - **Radial PDF gradients survive conversion.** Type-3 shadings with a zero-radius
   inner circle now retain their centre, focal point, radius, colour stops and
   extension instead of becoming a flat fill. The existing conversion and export
