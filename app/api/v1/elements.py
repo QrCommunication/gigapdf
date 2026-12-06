@@ -7,9 +7,9 @@ annotations, form fields).
 
 import time
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 
-from app.dependencies import authorize_document_session_access, preload_document_session
+from app.dependencies import preload_document_session
 from app.middleware.auth import OptionalUser
 from app.middleware.request_id import get_request_id
 from app.models.elements import ElementType
@@ -24,7 +24,7 @@ from app.schemas.responses.common import APIResponse, MetaInfo, PaginationInfo
 from app.services.element_service import element_service
 from app.utils.helpers import now_utc
 
-router = APIRouter(dependencies=[Depends(authorize_document_session_access)])
+router = APIRouter()
 
 
 @router.get(
@@ -87,8 +87,12 @@ The response includes an array of elements and pagination metadata:
 - **form_field**: Interactive form fields (inputs, checkboxes, dropdowns)
 """,
     responses={
-        200: {"description": "Elements retrieved successfully with pagination info"},
-        400: {"description": "Invalid query parameters (e.g., invalid element type)"},
+        200: {
+            "description": "Elements retrieved successfully with pagination info"
+        },
+        400: {
+            "description": "Invalid query parameters (e.g., invalid element type)"
+        },
         401: {"description": "Authentication required or invalid token"},
         404: {"description": "Document or page not found"},
     },
@@ -511,7 +515,9 @@ For `form_field` elements: `text_input`, `checkbox`, `radio`, `dropdown`, `signa
 """,
     responses={
         201: {"description": "Element created successfully"},
-        400: {"description": "Invalid element data or missing required fields"},
+        400: {
+            "description": "Invalid element data or missing required fields"
+        },
         401: {"description": "Authentication required or invalid token"},
         404: {"description": "Document or page not found"},
         413: {"description": "Element data too large"},
@@ -1140,7 +1146,9 @@ all its properties. Optionally, you can specify new position coordinates.
 """,
     responses={
         200: {"description": "Element moved successfully"},
-        400: {"description": "Invalid target page number or bounds"},
+        400: {
+            "description": "Invalid target page number or bounds"
+        },
         401: {"description": "Authentication required or invalid token"},
         403: {"description": "Element is locked and cannot be moved"},
         404: {"description": "Document, element, or target page not found"},
@@ -1624,7 +1632,9 @@ atomically, reducing API calls and improving performance for bulk operations.
         200: {
             "description": "Batch operations completed (check individual results for success/failure)"
         },
-        400: {"description": "Invalid request format or exceeded operation limit"},
+        400: {
+            "description": "Invalid request format or exceeded operation limit"
+        },
         401: {"description": "Authentication required or invalid token"},
         404: {"description": "Document not found"},
         413: {"description": "Request payload too large"},

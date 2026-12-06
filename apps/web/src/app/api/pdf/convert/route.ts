@@ -31,17 +31,17 @@
  *   - URL fetch timeout capped at 15 s to limit resource abuse
  */
 
-import { NextResponse } from "next/server";
-import { htmlToPDF, urlToPDFSafe } from "@giga-pdf/pdf-engine";
-import type { ConvertOptions } from "@giga-pdf/pdf-engine";
+import { NextResponse } from 'next/server';
+import { htmlToPDF, urlToPDFSafe } from '@giga-pdf/pdf-engine';
+import type { ConvertOptions } from '@giga-pdf/pdf-engine';
 import {
   validateUrlForPdfConversion,
   shouldBlockFetchRequest,
   SsrfBlockedError,
-} from "@/lib/security/url-validation";
-import { serverLogger } from "@/lib/server-logger";
-import { requireSession } from "@/lib/auth-helpers";
-import { sanitizeContentDisposition } from "@/lib/content-disposition";
+} from '@/lib/security/url-validation';
+import { serverLogger } from '@/lib/server-logger';
+import { requireSession } from '@/lib/auth-helpers';
+import { sanitizeContentDisposition } from '@/lib/content-disposition';
 
 // Maximum fetch timeout for URL-to-PDF conversions.
 // A generous per-user timeout is fine for HTML (no external fetch), but for
@@ -58,41 +58,41 @@ export async function POST(request: Request): Promise<Response> {
       body = (await request.json()) as Record<string, unknown>;
     } catch {
       return NextResponse.json(
-        { success: false, error: "Request body must be valid JSON." },
-        { status: 400 }
+        { success: false, error: 'Request body must be valid JSON.' },
+        { status: 400 },
       );
     }
 
     const source = body.source as string | undefined;
-    if (source !== "html" && source !== "url") {
+    if (source !== 'html' && source !== 'url') {
       return NextResponse.json(
         { success: false, error: 'source must be "html" or "url".' },
-        { status: 400 }
+        { status: 400 },
       );
     }
 
-    const outputFilename = (body.outputFilename as string | undefined) ?? "converted.pdf";
+    const outputFilename = (body.outputFilename as string | undefined) ?? 'converted.pdf';
 
     const options: ConvertOptions = {
-      format: (body.format as ConvertOptions["format"]) ?? "A4",
+      format: (body.format as ConvertOptions['format']) ?? 'A4',
       landscape: Boolean(body.landscape),
-      margin: body.margin as ConvertOptions["margin"],
+      margin: body.margin as ConvertOptions['margin'],
       printBackground: body.printBackground !== false,
-      scale: typeof body.scale === "number" ? body.scale : 1,
+      scale: typeof body.scale === 'number' ? body.scale : 1,
       waitForNetworkIdle: body.waitForNetworkIdle !== false,
-      timeout: typeof body.timeout === "number" ? body.timeout : 30000,
+      timeout: typeof body.timeout === 'number' ? body.timeout : 30000,
       customCSS: body.customCSS as string | undefined,
       headers: body.headers as Record<string, string> | undefined,
     };
 
     let pdfBuffer: Buffer;
 
-    if (source === "html") {
+    if (source === 'html') {
       const html = body.html as string | undefined;
-      if (!html || typeof html !== "string" || html.trim() === "") {
+      if (!html || typeof html !== 'string' || html.trim() === '') {
         return NextResponse.json(
           { success: false, error: 'html is required when source is "html".' },
-          { status: 400 }
+          { status: 400 },
         );
       }
       pdfBuffer = await htmlToPDF(html, options);
@@ -101,10 +101,10 @@ export async function POST(request: Request): Promise<Response> {
       // URL → PDF: full SSRF prevention pipeline
       // -----------------------------------------------------------------------
       const url = body.url as string | undefined;
-      if (!url || typeof url !== "string") {
+      if (!url || typeof url !== 'string') {
         return NextResponse.json(
           { success: false, error: 'url is required when source is "url".' },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -114,21 +114,21 @@ export async function POST(request: Request): Promise<Response> {
         await validateUrlForPdfConversion(url);
       } catch (err) {
         if (err instanceof SsrfBlockedError) {
-          serverLogger.warn("[SSRF-BLOCKED] Request rejected before fetch", {
+          serverLogger.warn('[SSRF-BLOCKED] Request rejected before fetch', {
             ip: err.blockedIp,
           });
           return NextResponse.json(
-            { success: false, error: "The provided URL is not permitted." },
-            { status: 422 }
+            { success: false, error: 'The provided URL is not permitted.' },
+            { status: 422 },
           );
         }
         // Bad URL or DNS failure — surface as 400.
         return NextResponse.json(
           {
             success: false,
-            error: err instanceof Error ? err.message : "Invalid URL.",
+            error: err instanceof Error ? err.message : 'Invalid URL.',
           },
-          { status: 400 }
+          { status: 400 },
         );
       }
 
@@ -140,23 +140,19 @@ export async function POST(request: Request): Promise<Response> {
         ...options,
         // Cap timeout regardless of what the caller requested.
         timeout: Math.min(
-          typeof options.timeout === "number" ? options.timeout : URL_TO_PDF_TIMEOUT_MS,
-          URL_TO_PDF_TIMEOUT_MS
+          typeof options.timeout === 'number' ? options.timeout : URL_TO_PDF_TIMEOUT_MS,
+          URL_TO_PDF_TIMEOUT_MS,
         ),
         // Block any request (including redirect targets) that resolve to a
         // private/reserved address — defence-in-depth against SSRF via redirects.
-        shouldBlockRequest: async (requestUrl: string): Promise<boolean> => {
-          if (shouldBlockFetchRequest(requestUrl)) return true;
-          try {
-            await validateUrlForPdfConversion(requestUrl);
-            return false;
-          } catch (error) {
-            serverLogger.warn("[SSRF-BLOCKED] Host fetch intercepted", {
+        shouldBlockRequest: (requestUrl: string): boolean => {
+          const blocked = shouldBlockFetchRequest(requestUrl);
+          if (blocked) {
+            serverLogger.warn('[SSRF-BLOCKED] Host fetch intercepted', {
               requestUrl,
-              reason: error instanceof Error ? error.message : "Unknown validation error",
             });
-            return true;
           }
+          return blocked;
         },
       };
 
@@ -166,18 +162,18 @@ export async function POST(request: Request): Promise<Response> {
     return new Response(new Uint8Array(pdfBuffer), {
       status: 200,
       headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": sanitizeContentDisposition(outputFilename),
-        "Content-Length": String(pdfBuffer.byteLength),
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': sanitizeContentDisposition(outputFilename),
+        'Content-Length': String(pdfBuffer.byteLength),
       },
     });
   } catch (error: unknown) {
-    serverLogger.error("[api/pdf/convert] Unhandled error", {
+    serverLogger.error('[api/pdf/convert] Unhandled error', {
       error: error instanceof Error ? error.message : String(error),
     });
     return NextResponse.json(
-      { success: false, error: "Failed to convert to PDF." },
-      { status: 500 }
+      { success: false, error: 'Failed to convert to PDF.' },
+      { status: 500 },
     );
   }
 }

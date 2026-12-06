@@ -4,9 +4,6 @@ A comprehensive guide for developing and contributing to GigaPDF.
 
 Un guide complet pour développer et contribuer à GigaPDF.
 
-Pour les formats supportés, la fidélité de conversion et l'édition du texte
-alternatif des images, voir [Conversion fidelity and accessible images](conversion-fidelity.md).
-
 ---
 
 ## Table of Contents / Table des matières
@@ -126,13 +123,13 @@ celery -A app.tasks.celery_app beat --loglevel=debug
 
 ### Development URLs / URLs de développement
 
-| Service     | URL                             |
-| ----------- | ------------------------------- |
-| Backend API | http://localhost:8000           |
-| Swagger UI  | http://localhost:8000/api/docs  |
-| ReDoc       | http://localhost:8000/api/redoc |
-| Web App     | http://localhost:3000           |
-| Admin Panel | http://localhost:3001           |
+| Service | URL |
+|---------|-----|
+| Backend API | http://localhost:8000 |
+| Swagger UI | http://localhost:8000/api/docs |
+| ReDoc | http://localhost:8000/api/redoc |
+| Web App | http://localhost:3000 |
+| Admin Panel | http://localhost:3001 |
 
 ### Monorepo Commands / Commandes monorepo
 
@@ -327,7 +324,7 @@ import { ExampleList } from "@/components/examples/example-list";
 export default function ExamplesPage() {
   return (
     <div className="container py-6">
-      <h1 className="mb-6 text-2xl font-bold">Examples</h1>
+      <h1 className="text-2xl font-bold mb-6">Examples</h1>
       <ExampleList />
     </div>
   );
@@ -381,7 +378,15 @@ export function useExamples() {
 Import from `@giga-pdf/ui`:
 
 ```tsx
-import { Button, Card, CardContent, CardHeader, Dialog, Input, Label } from "@giga-pdf/ui";
+import {
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  Dialog,
+  Input,
+  Label,
+} from "@giga-pdf/ui";
 ```
 
 ### Internationalization (i18n) / Internationalisation
@@ -454,7 +459,11 @@ interface BadgeProps extends React.HTMLAttributes<HTMLDivElement> {
   variant?: "default" | "success" | "warning" | "error";
 }
 
-export function Badge({ className, variant = "default", ...props }: BadgeProps) {
+export function Badge({
+  className,
+  variant = "default",
+  ...props
+}: BadgeProps) {
   return (
     <div
       className={cn(
@@ -601,7 +610,6 @@ pnpm prepare
 ```
 
 On commit, the following runs automatically:
-
 - ESLint for TypeScript files
 - Prettier for formatting
 - Type checking
@@ -612,12 +620,12 @@ On commit, the following runs automatically:
 
 ### Branch Naming / Nommage des branches
 
-| Type    | Pattern               | Example                   |
-| ------- | --------------------- | ------------------------- |
+| Type | Pattern | Example |
+|------|---------|---------|
 | Feature | `feature/description` | `feature/add-ocr-support` |
-| Bug fix | `fix/description`     | `fix/upload-timeout`      |
-| Hotfix  | `hotfix/description`  | `hotfix/security-patch`   |
-| Docs    | `docs/description`    | `docs/api-reference`      |
+| Bug fix | `fix/description` | `fix/upload-timeout` |
+| Hotfix | `hotfix/description` | `hotfix/security-patch` |
+| Docs | `docs/description` | `docs/api-reference` |
 
 ### Commit Messages / Messages de commit
 
@@ -632,7 +640,6 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/):
 ```
 
 Types:
-
 - `feat`: New feature
 - `fix`: Bug fix
 - `docs`: Documentation
@@ -642,7 +649,6 @@ Types:
 - `chore`: Maintenance
 
 Examples:
-
 ```
 feat(api): add OCR endpoint for scanned documents
 fix(editor): resolve canvas rendering on Safari

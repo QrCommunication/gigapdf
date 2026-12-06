@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { X, Loader2, Minimize2 } from "lucide-react";
@@ -80,7 +78,10 @@ export function CompressDialog({
       // document (and gets persisted) instead of only producing a download.
       onApplied?.(result.blob);
     } else {
-      downloadBlob(result.blob, baseFilename.replace(/\.pdf$/i, "") + ".compressed.pdf");
+      downloadBlob(
+        result.blob,
+        baseFilename.replace(/\.pdf$/i, "") + ".compressed.pdf",
+      );
     }
     // Keep the dialog open: the before→after summary below tells the user
     // what the compression actually gained.
@@ -91,19 +92,20 @@ export function CompressDialog({
     onClose();
   };
 
-  const dialogRef = useModalDialog(open, handleClose);
-
   if (!open) return null;
 
   const result = compress.data;
   const percent =
     result && result.originalSize > 0
-      ? Math.round(((result.originalSize - result.compressedSize) / result.originalSize) * 100)
+      ? Math.round(
+          ((result.originalSize - result.compressedSize) / result.originalSize) *
+            100,
+        )
       : 0;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="compress-dialog-title"
@@ -111,14 +113,14 @@ export function CompressDialog({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex w-full max-w-md flex-col rounded-xl border shadow-2xl"
-      >
+      <div className="relative w-full max-w-md rounded-xl border border-border bg-background shadow-2xl flex flex-col">
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <Minimize2 size={18} className="text-muted-foreground" />
-            <h2 id="compress-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="compress-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               {t("title")}
             </h2>
           </div>
@@ -126,21 +128,21 @@ export function CompressDialog({
             type="button"
             onClick={handleClose}
             aria-label={t("close")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={submit} className="space-y-4 px-6 pt-2 pb-6">
-          <p className="text-muted-foreground text-sm">
+        <form onSubmit={submit} className="px-6 pb-6 pt-2 space-y-4">
+          <p className="text-sm text-muted-foreground">
             {t("currentSize", {
               size: currentFile ? formatBytes(currentFile.size, locale) : "—",
             })}
           </p>
 
           <fieldset>
-            <legend className="text-foreground mb-1 block text-sm font-medium">
+            <legend className="block text-sm font-medium text-foreground mb-1">
               {t("structureLabel")}
             </legend>
             <div className="space-y-2">
@@ -165,7 +167,7 @@ export function CompressDialog({
               ).map((option) => (
                 <label
                   key={option.value}
-                  className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
+                  className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
                     structure === option.value
                       ? "border-primary bg-primary/5"
                       : "border-input hover:bg-muted"
@@ -177,13 +179,15 @@ export function CompressDialog({
                     value={option.value}
                     checked={structure === option.value}
                     onChange={() => setStructure(option.value)}
-                    className="accent-primary mt-0.5"
+                    className="mt-0.5 accent-primary"
                   />
                   <span className="min-w-0">
-                    <span className="text-foreground block text-sm font-medium">
+                    <span className="block text-sm font-medium text-foreground">
                       {option.label}
                     </span>
-                    <span className="text-muted-foreground block text-xs">{option.hint}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {option.hint}
+                    </span>
                   </span>
                 </label>
               ))}
@@ -194,7 +198,7 @@ export function CompressDialog({
             <div>
               <label
                 htmlFor="compress-version"
-                className="text-foreground mb-1 block text-sm font-medium"
+                className="block text-sm font-medium text-foreground mb-1"
               >
                 {t("versionLabel")}
               </label>
@@ -202,18 +206,20 @@ export function CompressDialog({
                 id="compress-version"
                 value={version}
                 onChange={(e) => setVersion(e.target.value as PdfVersion)}
-                className="border-input bg-background focus:border-primary w-full rounded-md border px-3 py-2 text-sm focus:outline-none"
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:border-primary focus:outline-none"
               >
                 <option value="1.7">PDF 1.7</option>
                 <option value="2.0">PDF 2.0</option>
               </select>
-              <p className="text-muted-foreground mt-1 text-xs">{t("versionHint")}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t("versionHint")}
+              </p>
             </div>
           )}
 
           {canApplyToDocument && (
             <fieldset>
-              <legend className="text-foreground mb-1 block text-sm font-medium">
+              <legend className="block text-sm font-medium text-foreground mb-1">
                 {t("modeLabel")}
               </legend>
               <div className="space-y-2">
@@ -233,7 +239,7 @@ export function CompressDialog({
                 ).map((option) => (
                   <label
                     key={option.value}
-                    className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
+                    className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
                       outputMode === option.value
                         ? "border-primary bg-primary/5"
                         : "border-input hover:bg-muted"
@@ -245,13 +251,15 @@ export function CompressDialog({
                       value={option.value}
                       checked={outputMode === option.value}
                       onChange={() => setOutputMode(option.value)}
-                      className="accent-primary mt-0.5"
+                      className="mt-0.5 accent-primary"
                     />
                     <span className="min-w-0">
-                      <span className="text-foreground block text-sm font-medium">
+                      <span className="block text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <span className="text-muted-foreground block text-xs">{option.hint}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {option.hint}
+                      </span>
                     </span>
                   </label>
                 ))}
@@ -260,7 +268,7 @@ export function CompressDialog({
           )}
 
           {result && (
-            <div className="border-input bg-muted/30 rounded-md border px-3 py-2 text-sm">
+            <div className="rounded-md border border-input bg-muted/30 px-3 py-2 text-sm">
               {result.compressedSize < result.originalSize ? (
                 <p className="text-foreground">
                   {t("resultSmaller", {
@@ -281,7 +289,7 @@ export function CompressDialog({
           )}
 
           {compress.isError && (
-            <p className="text-destructive text-sm">
+            <p className="text-sm text-destructive">
               {(compress.error as Error)?.message ?? t("failed")}
             </p>
           )}
@@ -290,16 +298,18 @@ export function CompressDialog({
             <button
               type="button"
               onClick={handleClose}
-              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
+              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
             >
               {result ? t("close") : t("cancel")}
             </button>
             <button
               type="submit"
               disabled={!currentFile || compress.isPending}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50"
+              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
             >
-              {compress.isPending && <Loader2 size={14} className="animate-spin" />}
+              {compress.isPending && (
+                <Loader2 size={14} className="animate-spin" />
+              )}
               {t("compressButton")}
             </button>
           </div>

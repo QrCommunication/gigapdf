@@ -8,7 +8,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import column, func, or_, select, table
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
@@ -16,7 +16,6 @@ from app.models.database import StoredDocument, UserQuota
 from app.services.account_erasure_service import account_erasure_service
 
 router = APIRouter()
-auth_users = table("users", column("id"), column("email"), column("name"), column("emailVerified"))
 
 
 class UserResponse(BaseModel):
@@ -33,7 +32,6 @@ class UserResponse(BaseModel):
     api_calls_used: int
     api_calls_limit: int
     status: str  # active, suspended, pending
-    email_verified: bool = False
     created_at: datetime | None = None
     updated_at: datetime
 
@@ -176,20 +174,11 @@ async def list_users(
     Supports filtering by plan type and search by user ID.
     """
     # Build query
-    query = select(UserQuota, auth_users.c.email, auth_users.c.name, auth_users.c.emailVerified).outerjoin(
-        auth_users, auth_users.c.id == UserQuota.user_id
-    )
+    query = select(UserQuota)
 
     # Apply filters
     if search:
-        pattern = f"%{search}%"
-        query = query.where(
-            or_(
-                UserQuota.user_id.ilike(pattern),
-                auth_users.c.email.ilike(pattern),
-                auth_users.c.name.ilike(pattern),
-            )
-        )
+        query = query.where(UserQuota.user_id.ilike(f"%{search}%"))
 
     if plan_type:
         query = query.where(UserQuota.plan_type == plan_type)
@@ -205,10 +194,11 @@ async def list_users(
 
     # Execute query
     result = await db.execute(query)
+    quotas = result.scalars().all()
 
     # Build response
     users = []
-    for quota, email, name, email_verified in result.all():
+    for quota in quotas:
         # Determine status based on plan expiry
         user_status = "active"
         if quota.plan_expires_at and quota.plan_expires_at < datetime.now():
@@ -216,8 +206,6 @@ async def list_users(
 
         users.append(UserResponse(
             id=quota.user_id,
-            email=email or quota.email,
-            name=name,
             plan_type=quota.plan_type,
             storage_used_bytes=quota.storage_used_bytes,
             storage_limit_bytes=quota.storage_limit_bytes,
@@ -227,7 +215,6 @@ async def list_users(
             api_calls_used=quota.api_calls_used,
             api_calls_limit=quota.api_calls_limit,
             status=user_status,
-            email_verified=email_verified,
             updated_at=quota.updated_at,
         ))
 
@@ -334,16 +321,12 @@ async def get_user(
     Get a specific user's details.
     """
     result = await db.execute(
-        select(UserQuota, auth_users.c.email, auth_users.c.name, auth_users.c.emailVerified)
-        .outerjoin(auth_users, auth_users.c.id == UserQuota.user_id)
-        .where(UserQuota.user_id == user_id)
+        select(UserQuota).where(UserQuota.user_id == user_id)
     )
-    row = result.first()
+    quota = result.scalar_one_or_none()
 
-    if not row:
+    if not quota:
         raise HTTPException(status_code=404, detail="User not found")
-
-    quota, email, name, email_verified = row
 
     user_status = "active"
     if quota.plan_expires_at and quota.plan_expires_at < datetime.now():
@@ -351,8 +334,6 @@ async def get_user(
 
     return UserResponse(
         id=quota.user_id,
-        email=email or quota.email,
-        name=name,
         plan_type=quota.plan_type,
         storage_used_bytes=quota.storage_used_bytes,
         storage_limit_bytes=quota.storage_limit_bytes,
@@ -495,13 +476,6 @@ async def update_user(
 
     await db.commit()
     await db.refresh(quota)
-    identity_result = await db.execute(
-        select(auth_users.c.email, auth_users.c.name, auth_users.c.emailVerified).where(
-            auth_users.c.id == user_id
-        )
-    )
-    identity = identity_result.first()
-    email, name, email_verified = identity or (None, None, False)
 
     user_status = "active"
     if quota.plan_expires_at and quota.plan_expires_at < datetime.now():
@@ -509,8 +483,6 @@ async def update_user(
 
     return UserResponse(
         id=quota.user_id,
-        email=email or quota.email,
-        name=name,
         plan_type=quota.plan_type,
         storage_used_bytes=quota.storage_used_bytes,
         storage_limit_bytes=quota.storage_limit_bytes,

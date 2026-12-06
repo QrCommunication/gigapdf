@@ -10,7 +10,6 @@ from sqlalchemy import and_, select
 
 from app.core.database import get_db_session
 from app.models.database import ActivityLog, StoredDocument
-from app.services.webhook_service import emit_document_event
 from app.utils.helpers import generate_uuid
 
 logger = logging.getLogger(__name__)
@@ -95,28 +94,6 @@ class ActivityService:
                     f"Activity logged: {action} on {resource_type} "
                     f"by user {user_id}"
                 )
-
-                if resource_type == "document":
-                    event_type = {
-                        ActivityAction.CREATE: "document.created",
-                        ActivityAction.UPLOAD: "document.created",
-                        ActivityAction.COPY: "document.created",
-                        ActivityAction.EDIT: "document.updated",
-                        ActivityAction.RENAME: "document.updated",
-                        ActivityAction.RESTORE: "document.updated",
-                        ActivityAction.MOVE: "document.updated",
-                        ActivityAction.DELETE: "document.deleted",
-                    }.get(action)
-                    if event_type is not None:
-                        event_document_id = document_id or (extra_data or {}).get(
-                            "stored_document_id"
-                        )
-                        await emit_document_event(
-                            event_type=event_type,
-                            user_id=user_id,
-                            document_id=event_document_id,
-                            data=extra_data,
-                        )
 
                 return activity_id
 

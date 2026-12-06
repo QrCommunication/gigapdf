@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, Ruler } from "lucide-react";
@@ -49,13 +47,11 @@ export function ResizePageDialog({
   const [preset, setPreset] = useState<PresetId>("a4");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
   const [customWidth, setCustomWidth] = useState<string>(
-    currentWidth ? String(Math.round(currentWidth)) : "595"
+    currentWidth ? String(Math.round(currentWidth)) : "595",
   );
   const [customHeight, setCustomHeight] = useState<string>(
-    currentHeight ? String(Math.round(currentHeight)) : "842"
+    currentHeight ? String(Math.round(currentHeight)) : "842",
   );
-
-  const dialogRef = useModalDialog(open, onClose);
 
   if (!open) return null;
 
@@ -84,7 +80,7 @@ export function ResizePageDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="resize-page-dialog-title"
@@ -92,14 +88,14 @@ export function ResizePageDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex w-full max-w-md flex-col rounded-xl border shadow-2xl"
-      >
+      <div className="relative w-full max-w-md rounded-xl border border-border bg-background shadow-2xl flex flex-col">
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <Ruler size={18} className="text-muted-foreground" />
-            <h2 id="resize-page-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="resize-page-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               {t("title", { page: pageIndex + 1 })}
             </h2>
           </div>
@@ -107,17 +103,17 @@ export function ResizePageDialog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 px-6 pt-2 pb-6">
+        <form onSubmit={handleSubmit} className="px-6 pb-6 pt-2 space-y-4">
           <div>
             <label
               htmlFor="resize-page-preset"
-              className="text-foreground mb-1 block text-sm font-medium"
+              className="block text-sm font-medium text-foreground mb-1"
             >
               {t("sizeLabel")}
             </label>
@@ -125,7 +121,7 @@ export function ResizePageDialog({
               id="resize-page-preset"
               value={preset}
               onChange={(e) => setPreset(e.target.value as PresetId)}
-              className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             >
               {PRESET_ORDER.map((id) => (
                 <option key={id} value={id}>
@@ -137,14 +133,14 @@ export function ResizePageDialog({
 
           {preset !== "custom" ? (
             <fieldset>
-              <legend className="text-foreground mb-1 block text-sm font-medium">
+              <legend className="block text-sm font-medium text-foreground mb-1">
                 {t("orientationLabel")}
               </legend>
               <div className="flex gap-2">
                 {(["portrait", "landscape"] as const).map((o) => (
                   <label
                     key={o}
-                    className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border cursor-pointer text-sm transition-colors ${
                       orientation === o
                         ? "border-primary bg-primary/5"
                         : "border-input hover:bg-muted"
@@ -168,7 +164,7 @@ export function ResizePageDialog({
               <div>
                 <label
                   htmlFor="resize-page-width"
-                  className="text-foreground mb-1 block text-sm font-medium"
+                  className="block text-sm font-medium text-foreground mb-1"
                 >
                   {t("widthLabel")}
                 </label>
@@ -178,13 +174,13 @@ export function ResizePageDialog({
                   min={1}
                   value={customWidth}
                   onChange={(e) => setCustomWidth(e.target.value)}
-                  className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
               <div>
                 <label
                   htmlFor="resize-page-height"
-                  className="text-foreground mb-1 block text-sm font-medium"
+                  className="block text-sm font-medium text-foreground mb-1"
                 >
                   {t("heightLabel")}
                 </label>
@@ -194,14 +190,14 @@ export function ResizePageDialog({
                   min={1}
                   value={customHeight}
                   onChange={(e) => setCustomHeight(e.target.value)}
-                  className="border-input bg-background w-full rounded-md border px-3 py-2 text-sm"
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 />
               </div>
             </div>
           )}
 
           {size && (
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               {t("summary", { width: size.width, height: size.height })}
             </p>
           )}
@@ -210,14 +206,14 @@ export function ResizePageDialog({
             <button
               type="button"
               onClick={onClose}
-              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
+              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
             >
               {t("cancel")}
             </button>
             <button
               type="submit"
               disabled={!size}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm disabled:opacity-50"
+              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {t("apply")}
             </button>

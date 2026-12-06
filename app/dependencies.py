@@ -97,22 +97,6 @@ async def preload_document_session(document_id: str) -> bool:
     return await document_sessions.preload_session(document_id)
 
 
-async def authorize_document_session_access(
-    document_id: str,
-    user: OptionalUser = None,
-) -> None:
-    """Reject callers trying to access another user's active document session."""
-    session = await document_sessions.get_session_async(document_id)
-    if session and session.owner_id is not None:
-        if user is None or user.user_id != session.owner_id:
-            from fastapi import HTTPException, status
-
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Document not found",
-            )
-
-
 DocumentSessionDep = Annotated[DocumentSession, Depends(get_document_session)]
 
 

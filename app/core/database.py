@@ -28,17 +28,11 @@ logger = logging.getLogger(__name__)
 
 def _register_pgvector_sync(engine: Engine) -> None:
     """Register the pgvector codec on every new psycopg2 connection (Celery)."""
+    from pgvector.psycopg2 import register_vector
+
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_connection, _connection_record):  # noqa: ANN001
-        from pgvector.psycopg2.vector import register_vector_info
-
-        cursor = dbapi_connection.cursor()
-        cursor.execute(
-            "SELECT typname, oid FROM pg_type WHERE oid IN "
-            "(to_regtype('vector'), to_regtype('_vector'))"
-        )
-        type_info = dict(cursor.fetchall())
-        register_vector_info(type_info["vector"], type_info["_vector"], None)
+        register_vector(dbapi_connection)
 
 # Global async engine and session factory
 _engine: AsyncEngine | None = None

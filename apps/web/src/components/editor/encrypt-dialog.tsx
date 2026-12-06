@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useState, useRef, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -30,7 +28,8 @@ const CERTIFICATE_ACCEPT =
 /**
  * `accept` filter for a PKCS#1 RSA private key (DER or PEM).
  */
-const PRIVATE_KEY_ACCEPT = ".key,.pem,.der,application/x-pem-file,application/pkcs8";
+const PRIVATE_KEY_ACCEPT =
+  ".key,.pem,.der,application/x-pem-file,application/pkcs8";
 
 interface DocumentPermissions {
   print: boolean;
@@ -93,10 +92,10 @@ function TabButton({ id, label, activeTab, onClick }: TabButtonProps) {
       type="button"
       onClick={() => onClick(id)}
       className={[
-        "focus-visible:ring-ring flex-1 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "flex-1 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isActive
           ? "border-primary text-primary"
-          : "text-muted-foreground hover:text-foreground hover:border-muted-foreground/40 border-transparent",
+          : "border-transparent text-muted-foreground hover:text-foreground hover:border-muted-foreground/40",
       ].join(" ")}
       aria-selected={isActive}
       role="tab"
@@ -113,7 +112,10 @@ interface FieldLabelProps {
 
 function FieldLabel({ htmlFor, children }: FieldLabelProps) {
   return (
-    <label htmlFor={htmlFor} className="text-foreground mb-1.5 block text-sm font-medium">
+    <label
+      htmlFor={htmlFor}
+      className="block text-sm font-medium text-foreground mb-1.5"
+    >
       {children}
     </label>
   );
@@ -128,7 +130,14 @@ interface TextInputProps {
   disabled?: boolean;
 }
 
-function TextInput({ id, type = "text", value, onChange, placeholder, disabled }: TextInputProps) {
+function TextInput({
+  id,
+  type = "text",
+  value,
+  onChange,
+  placeholder,
+  disabled,
+}: TextInputProps) {
   return (
     <input
       id={id}
@@ -137,7 +146,7 @@ function TextInput({ id, type = "text", value, onChange, placeholder, disabled }
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       disabled={disabled}
-      className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
     />
   );
 }
@@ -150,18 +159,29 @@ interface CheckboxFieldProps {
   disabled?: boolean;
 }
 
-function CheckboxField({ id, label, checked, onChange, disabled }: CheckboxFieldProps) {
+function CheckboxField({
+  id,
+  label,
+  checked,
+  onChange,
+  disabled,
+}: CheckboxFieldProps) {
   return (
-    <label htmlFor={id} className="group flex cursor-pointer items-center gap-2.5 select-none">
+    <label
+      htmlFor={id}
+      className="flex items-center gap-2.5 cursor-pointer select-none group"
+    >
       <input
         id={id}
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         disabled={disabled}
-        className="border-input accent-primary h-4 w-4 rounded disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-4 w-4 rounded border-input accent-primary disabled:cursor-not-allowed disabled:opacity-50"
       />
-      <span className="text-foreground group-hover:text-foreground/80 text-sm">{label}</span>
+      <span className="text-sm text-foreground group-hover:text-foreground/80">
+        {label}
+      </span>
     </label>
   );
 }
@@ -194,11 +214,11 @@ function FilePicker({ file, onFileChange, disabled }: FilePickerProps) {
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
-          className="border-input bg-background text-muted-foreground hover:bg-muted focus-visible:ring-ring h-10 rounded-md border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-10 px-3 rounded-md border border-input bg-background text-sm text-muted-foreground hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("chooseFile")}
         </button>
-        <span className="text-muted-foreground max-w-[240px] truncate text-sm">
+        <span className="text-sm text-muted-foreground truncate max-w-[240px]">
           {file ? file.name : t("noFileSelected")}
         </span>
       </div>
@@ -240,7 +260,7 @@ function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={ariaLabel}
-      className="border-input bg-background inline-flex rounded-md border p-0.5"
+      className="inline-flex rounded-md border border-input bg-background p-0.5"
     >
       {options.map((option) => {
         const isActive = option.id === value;
@@ -253,7 +273,7 @@ function SegmentedControl<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.id)}
             className={[
-              "focus-visible:ring-ring rounded px-3 py-1.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+              "px-3 py-1.5 text-sm font-medium rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
               isActive
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -306,11 +326,11 @@ function SingleFilePicker({
           type="button"
           onClick={() => inputRef.current?.click()}
           disabled={disabled}
-          className="border-input bg-background text-muted-foreground hover:bg-muted focus-visible:ring-ring h-10 rounded-md border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-10 px-3 rounded-md border border-input bg-background text-sm text-muted-foreground hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("chooseFile")}
         </button>
-        <span className="text-muted-foreground max-w-[240px] truncate text-sm">
+        <span className="text-sm text-muted-foreground truncate max-w-[240px]">
           {file ? file.name : t("noFileSelected")}
         </span>
       </div>
@@ -323,7 +343,7 @@ function SingleFilePicker({
         className="sr-only"
         aria-label={label}
       />
-      {hint && <p className="text-muted-foreground mt-1 text-xs">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -374,7 +394,7 @@ function MultiFilePicker({
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={disabled}
-        className="border-input bg-background text-muted-foreground hover:bg-muted focus-visible:ring-ring h-10 rounded-md border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-10 px-3 rounded-md border border-input bg-background text-sm text-muted-foreground hover:bg-muted transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {t("addCertificates")}
       </button>
@@ -393,15 +413,15 @@ function MultiFilePicker({
           {files.map((f, i) => (
             <li
               key={`${f.name}-${i}`}
-              className="border-input bg-muted/40 flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-sm"
+              className="flex items-center justify-between gap-2 rounded-md border border-input bg-muted/40 px-2.5 py-1.5 text-sm"
             >
-              <span className="text-foreground truncate">{f.name}</span>
+              <span className="truncate text-foreground">{f.name}</span>
               <button
                 type="button"
                 onClick={() => removeAt(i)}
                 disabled={disabled}
                 aria-label={t("removeFileAria", { name: f.name })}
-                className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring shrink-0 rounded p-1 transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg
                   className="h-3.5 w-3.5"
@@ -420,7 +440,7 @@ function MultiFilePicker({
           ))}
         </ul>
       )}
-      {hint && <p className="text-muted-foreground mt-1 text-xs">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -433,7 +453,7 @@ function ErrorBanner({ message }: ErrorBannerProps) {
   return (
     <div
       role="alert"
-      className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
+      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
     >
       <svg
         className="mt-0.5 h-4 w-4 shrink-0"
@@ -462,7 +482,12 @@ function SuccessBanner({ message }: SuccessBannerProps) {
       role="status"
       className="flex items-center gap-2 rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2.5 text-sm text-green-700 dark:text-green-400"
     >
-      <svg className="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <svg
+        className="h-4 w-4 shrink-0"
+        viewBox="0 0 20 20"
+        fill="currentColor"
+        aria-hidden="true"
+      >
         <path
           fillRule="evenodd"
           d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
@@ -485,10 +510,15 @@ function SubmitButton({ loading, disabled, children }: SubmitButtonProps) {
     <button
       type="submit"
       disabled={loading || disabled}
-      className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
     >
       {loading && (
-        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg
+          className="h-4 w-4 animate-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
           <circle
             className="opacity-25"
             cx="12"
@@ -524,7 +554,8 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
   const [ownerPassword, setOwnerPassword] = useState("");
   const [recipientCerts, setRecipientCerts] = useState<File[]>([]);
   const [algorithm, setAlgorithm] = useState<Algorithm>("AES-256");
-  const [permissions, setPermissions] = useState<DocumentPermissions>(ALL_PERMISSIONS);
+  const [permissions, setPermissions] =
+    useState<DocumentPermissions>(ALL_PERMISSIONS);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
@@ -532,9 +563,12 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
 
   const activeFile = file;
 
-  const togglePermission = useCallback((key: keyof DocumentPermissions, checked: boolean) => {
-    setPermissions((prev) => ({ ...prev, [key]: checked }));
-  }, []);
+  const togglePermission = useCallback(
+    (key: keyof DocumentPermissions, checked: boolean) => {
+      setPermissions((prev) => ({ ...prev, [key]: checked }));
+    },
+    []
+  );
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -547,7 +581,11 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
         return;
       }
 
-      if (method === "password" && !userPassword.trim() && !ownerPassword.trim()) {
+      if (
+        method === "password" &&
+        !userPassword.trim() &&
+        !ownerPassword.trim()
+      ) {
         setError(t("errorPasswordRequired"));
         return;
       }
@@ -582,7 +620,8 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
         setOwnerPassword("");
         setRecipientCerts([]);
       } catch (err) {
-        const message = err instanceof Error ? err.message : t("errorEncryptFailed");
+        const message =
+          err instanceof Error ? err.message : t("errorEncryptFailed");
         setError(message);
       }
     },
@@ -602,7 +641,11 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {showFilePicker && (
-        <FilePicker file={file} onFileChange={onFileChange} disabled={encryptPdf.isPending} />
+        <FilePicker
+          file={file}
+          onFileChange={onFileChange}
+          disabled={encryptPdf.isPending}
+        />
       )}
 
       <div>
@@ -624,7 +667,9 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
           <div>
             <FieldLabel htmlFor="encrypt-user-password">
               {t("userPassword")}{" "}
-              <span className="text-muted-foreground font-normal">{t("optional")}</span>
+              <span className="text-muted-foreground font-normal">
+                {t("optional")}
+              </span>
             </FieldLabel>
             <TextInput
               id="encrypt-user-password"
@@ -634,13 +679,17 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
               placeholder={t("userPasswordPlaceholder")}
               disabled={encryptPdf.isPending}
             />
-            <p className="text-muted-foreground mt-1 text-xs">{t("userPasswordHint")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("userPasswordHint")}
+            </p>
           </div>
 
           <div>
             <FieldLabel htmlFor="encrypt-owner-password">
               {t("ownerPassword")}{" "}
-              <span className="text-muted-foreground font-normal">{t("optional")}</span>
+              <span className="text-muted-foreground font-normal">
+                {t("optional")}
+              </span>
             </FieldLabel>
             <TextInput
               id="encrypt-owner-password"
@@ -650,7 +699,9 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
               placeholder={t("ownerPasswordPlaceholder")}
               disabled={encryptPdf.isPending}
             />
-            <p className="text-muted-foreground mt-1 text-xs">{t("ownerPasswordHint")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("ownerPasswordHint")}
+            </p>
           </div>
         </>
       ) : (
@@ -666,13 +717,15 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
       )}
 
       <div>
-        <FieldLabel htmlFor="encrypt-algorithm">{t("encryptionAlgorithm")}</FieldLabel>
+        <FieldLabel htmlFor="encrypt-algorithm">
+          {t("encryptionAlgorithm")}
+        </FieldLabel>
         <select
           id="encrypt-algorithm"
           value={algorithm}
           onChange={(e) => setAlgorithm(e.target.value as Algorithm)}
           disabled={encryptPdf.isPending}
-          className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
           <option value="AES-256">{t("algorithmAes256")}</option>
           <option value="AES-128">{t("algorithmAes128")}</option>
@@ -680,10 +733,10 @@ function EncryptPanel({ file, onFileChange, showFilePicker }: EncryptPanelProps)
       </div>
 
       <fieldset>
-        <legend className="text-foreground mb-3 text-sm font-medium">
+        <legend className="text-sm font-medium text-foreground mb-3">
           {t("permissionsLegend")}
         </legend>
-        <div className="grid grid-cols-1 gap-2.5 pl-0.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-0.5">
           {PERMISSION_KEYS.map((key) => (
             <CheckboxField
               key={key}
@@ -762,19 +815,25 @@ function DecryptPanel({ file, onFileChange, showFilePicker }: DecryptPanelProps)
         setCertFile(null);
         setKeyFile(null);
       } catch (err) {
-        const message = err instanceof Error ? err.message : t("errorDecryptFailed");
+        const message =
+          err instanceof Error ? err.message : t("errorDecryptFailed");
         setError(message);
       }
     },
     [file, method, password, certFile, keyFile, decryptPdf, t]
   );
 
-  const submitDisabled = method === "password" ? !password.trim() : !certFile || !keyFile;
+  const submitDisabled =
+    method === "password" ? !password.trim() : !certFile || !keyFile;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {showFilePicker && (
-        <FilePicker file={file} onFileChange={onFileChange} disabled={decryptPdf.isPending} />
+        <FilePicker
+          file={file}
+          onFileChange={onFileChange}
+          disabled={decryptPdf.isPending}
+        />
       )}
 
       <div>
@@ -842,10 +901,15 @@ interface PermissionsPanelProps {
   showFilePicker: boolean;
 }
 
-function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPanelProps) {
+function PermissionsPanel({
+  file,
+  onFileChange,
+  showFilePicker,
+}: PermissionsPanelProps) {
   const t = useTranslations("editor.encrypt");
   const [ownerPassword, setOwnerPassword] = useState("");
-  const [permissions, setPermissions] = useState<DocumentPermissions>(ALL_PERMISSIONS);
+  const [permissions, setPermissions] =
+    useState<DocumentPermissions>(ALL_PERMISSIONS);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [fetchedInfo, setFetchedInfo] = useState<{
@@ -855,7 +919,8 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
   const getPermissions = useGetPermissions();
   const setPermissionsMutation = useSetPermissions();
 
-  const isPending = getPermissions.isPending || setPermissionsMutation.isPending;
+  const isPending =
+    getPermissions.isPending || setPermissionsMutation.isPending;
 
   const handleLoadPermissions = useCallback(async () => {
     if (!file) {
@@ -883,14 +948,18 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
         printHighQuality: fetched.printHighQuality ?? true,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : t("errorReadPermissions");
+      const message =
+        err instanceof Error ? err.message : t("errorReadPermissions");
       setError(message);
     }
   }, [file, getPermissions, t]);
 
-  const togglePermission = useCallback((key: keyof DocumentPermissions, checked: boolean) => {
-    setPermissions((prev) => ({ ...prev, [key]: checked }));
-  }, []);
+  const togglePermission = useCallback(
+    (key: keyof DocumentPermissions, checked: boolean) => {
+      setPermissions((prev) => ({ ...prev, [key]: checked }));
+    },
+    []
+  );
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -915,11 +984,13 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
           permissions: { ...permissions },
         });
 
-        const filename = file.name.replace(/\.pdf$/i, "") + "_permissions.pdf";
+        const filename =
+          file.name.replace(/\.pdf$/i, "") + "_permissions.pdf";
         downloadBlob(blob, filename);
         setSuccess(true);
       } catch (err) {
-        const message = err instanceof Error ? err.message : t("errorSetPermissions");
+        const message =
+          err instanceof Error ? err.message : t("errorSetPermissions");
         setError(message);
       }
     },
@@ -929,7 +1000,11 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {showFilePicker && (
-        <FilePicker file={file} onFileChange={onFileChange} disabled={isPending} />
+        <FilePicker
+          file={file}
+          onFileChange={onFileChange}
+          disabled={isPending}
+        />
       )}
 
       {/* Load current permissions */}
@@ -938,7 +1013,7 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
           type="button"
           onClick={handleLoadPermissions}
           disabled={isPending || !file}
-          className="border-input bg-background hover:bg-muted focus-visible:ring-ring flex h-9 items-center gap-2 rounded-md border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="h-9 px-3 rounded-md border border-input bg-background text-sm hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex items-center gap-2"
         >
           {getPermissions.isPending && (
             <svg
@@ -968,7 +1043,7 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
         {fetchedInfo !== null && (
           <span
             className={[
-              "rounded-full px-2 py-1 text-xs font-medium",
+              "text-xs font-medium px-2 py-1 rounded-full",
               fetchedInfo.isEncrypted
                 ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
                 : "bg-muted text-muted-foreground",
@@ -980,10 +1055,10 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
       </div>
 
       <fieldset>
-        <legend className="text-foreground mb-3 text-sm font-medium">
+        <legend className="text-sm font-medium text-foreground mb-3">
           {t("permissionsToSet")}
         </legend>
-        <div className="grid grid-cols-1 gap-2.5 pl-0.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-0.5">
           {PERMISSION_KEYS.map((key) => (
             <CheckboxField
               key={key}
@@ -998,7 +1073,9 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
       </fieldset>
 
       <div>
-        <FieldLabel htmlFor="perms-owner-password">{t("ownerPassword")}</FieldLabel>
+        <FieldLabel htmlFor="perms-owner-password">
+          {t("ownerPassword")}
+        </FieldLabel>
         <TextInput
           id="perms-owner-password"
           type="password"
@@ -1012,8 +1089,13 @@ function PermissionsPanel({ file, onFileChange, showFilePicker }: PermissionsPan
       {error && <ErrorBanner message={error} />}
       {success && <SuccessBanner message={t("successPermissions")} />}
 
-      <SubmitButton loading={setPermissionsMutation.isPending} disabled={!ownerPassword.trim()}>
-        {setPermissionsMutation.isPending ? t("applying") : t("applyPermissionsDownload")}
+      <SubmitButton
+        loading={setPermissionsMutation.isPending}
+        disabled={!ownerPassword.trim()}
+      >
+        {setPermissionsMutation.isPending
+          ? t("applying")
+          : t("applyPermissionsDownload")}
       </SubmitButton>
     </form>
   );
@@ -1042,8 +1124,6 @@ export function EncryptDialog({ open, onClose, currentFile }: EncryptDialogProps
     setLocalFile(picked);
   }, []);
 
-  const dialogRef = useModalDialog(open, onClose);
-
   if (!open) return null;
 
   const tabs: Array<{ id: TabId; label: string }> = [
@@ -1055,7 +1135,7 @@ export function EncryptDialog({ open, onClose, currentFile }: EncryptDialogProps
   return (
     // Backdrop
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="encrypt-dialog-title"
@@ -1064,23 +1144,25 @@ export function EncryptDialog({ open, onClose, currentFile }: EncryptDialogProps
       }}
     >
       {/* Panel */}
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-xl border shadow-2xl"
-      >
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background shadow-2xl flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-0">
           <div>
-            <h2 id="encrypt-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="encrypt-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               {t("title")}
             </h2>
-            <p className="text-muted-foreground mt-0.5 text-sm">{t("subtitle")}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {t("subtitle")}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring mt-0.5 shrink-0 rounded-md p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="mt-0.5 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
           >
             <svg
               className="h-4 w-4"
@@ -1099,7 +1181,7 @@ export function EncryptDialog({ open, onClose, currentFile }: EncryptDialogProps
 
         {/* Tabs */}
         <div
-          className="border-border mt-5 flex border-b px-6"
+          className="flex mt-5 px-6 border-b border-border"
           role="tablist"
           aria-label={t("tablistLabel")}
         >

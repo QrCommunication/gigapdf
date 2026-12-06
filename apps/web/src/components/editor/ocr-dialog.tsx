@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { X, Loader2, ScanText, Download, AlertCircle } from "lucide-react";
@@ -60,7 +58,9 @@ type OcrScope = "document" | "currentPage";
  * single choice (e.g. `"cjk"`/`"other"` are ambiguous), so the caller keeps the
  * Latin default. `lang` refines CJK to Japanese/Korean when available.
  */
-function scriptToChoice(info: DocumentLanguageInfo | undefined): ScriptChoice | null {
+function scriptToChoice(
+  info: DocumentLanguageInfo | undefined,
+): ScriptChoice | null {
   if (!info) return null;
   switch (info.script) {
     case "latin":
@@ -107,7 +107,7 @@ export function OcrDialog({
   // Pre-select the detected writing system (falls back to Latin when the script
   // is absent/ambiguous). Lazy init so the detection drives the very first render.
   const [script, setScript] = useState<ScriptChoice>(
-    () => scriptToChoice(documentLanguage) ?? "latin"
+    () => scriptToChoice(documentLanguage) ?? "latin",
   );
   const [dpi, setDpi] = useState<Dpi>(144);
   const [pagesInput, setPagesInput] = useState("");
@@ -189,7 +189,10 @@ export function OcrDialog({
       const useHandwriting = handwriting && script === "latin";
       // "Current page only" scope → a single-page range; "document" → undefined
       // (whole document, historical default). The page is clamped to ≥ 1.
-      const pageRange = scope === "currentPage" ? { from: targetPage, to: targetPage } : undefined;
+      const pageRange =
+        scope === "currentPage"
+          ? { from: targetPage, to: targetPage }
+          : undefined;
       const result =
         outputMode === "editable"
           ? await makeEditable.mutateAsync({
@@ -232,13 +235,11 @@ export function OcrDialog({
     downloadBlob(blob, baseFilename.replace(/\.pdf$/i, "") + ".ocr.txt");
   };
 
-  const dialogRef = useModalDialog(open, onClose);
-
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ocr-dialog-title"
@@ -246,14 +247,14 @@ export function OcrDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-xl border shadow-2xl"
-      >
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5 pb-2">
+      <div className="relative w-full max-w-2xl max-h-[90vh] rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2 shrink-0">
           <div className="flex items-center gap-2">
             <ScanText size={18} className="text-muted-foreground" />
-            <h2 id="ocr-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="ocr-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               Reconnaissance de texte (OCR)
             </h2>
           </div>
@@ -261,26 +262,27 @@ export function OcrDialog({
             type="button"
             onClick={onClose}
             aria-label="Fermer"
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
         </div>
 
         {available === false ? (
-          <div className="flex items-start gap-3 px-6 py-6 text-sm">
-            <AlertCircle size={18} className="text-destructive mt-0.5 shrink-0" />
+          <div className="px-6 py-6 flex items-start gap-3 text-sm">
+            <AlertCircle size={18} className="text-destructive shrink-0 mt-0.5" />
             <p className="text-muted-foreground">
-              Le moteur OCR n'est pas disponible. Réessayez plus tard ou contactez l'administrateur.
+              Le moteur OCR n'est pas disponible. Réessayez plus tard ou
+              contactez l'administrateur.
             </p>
           </div>
         ) : (
           <form
             onSubmit={submit}
-            className="grid shrink-0 grid-cols-3 gap-3 space-y-3 px-6 pt-2 pb-4"
+            className="px-6 pb-4 pt-2 space-y-3 shrink-0 grid grid-cols-3 gap-3"
           >
             <fieldset className="col-span-3">
-              <legend className="text-foreground mb-1 block text-xs font-medium">
+              <legend className="block text-xs font-medium text-foreground mb-1">
                 {t("modeLabel")}
               </legend>
               <div className="space-y-2">
@@ -305,7 +307,7 @@ export function OcrDialog({
                 ).map((option) => (
                   <label
                     key={option.value}
-                    className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
+                    className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
                       outputMode === option.value
                         ? "border-primary bg-primary/5"
                         : "border-input hover:bg-muted"
@@ -317,13 +319,15 @@ export function OcrDialog({
                       value={option.value}
                       checked={outputMode === option.value}
                       onChange={() => setOutputMode(option.value)}
-                      className="accent-primary mt-0.5"
+                      className="mt-0.5 accent-primary"
                     />
                     <span className="min-w-0">
-                      <span className="text-foreground block text-sm font-medium">
+                      <span className="block text-sm font-medium text-foreground">
                         {option.label}
                       </span>
-                      <span className="text-muted-foreground block text-xs">{option.hint}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {option.hint}
+                      </span>
                     </span>
                   </label>
                 ))}
@@ -332,7 +336,7 @@ export function OcrDialog({
 
             {/* OCR scope (binary modes only): whole document or current page. */}
             <fieldset className="col-span-3">
-              <legend className="text-foreground mb-1 block text-xs font-medium">
+              <legend className="block text-xs font-medium text-foreground mb-1">
                 {t("scopeLabel")}
               </legend>
               <div className="flex flex-wrap gap-2">
@@ -347,9 +351,9 @@ export function OcrDialog({
                 ).map((option) => (
                   <label
                     key={option.value}
-                    className={`flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm transition-colors ${
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-sm transition-colors ${
                       !isBinaryMode
-                        ? "border-input cursor-not-allowed opacity-60"
+                        ? "border-input opacity-60 cursor-not-allowed"
                         : scope === option.value
                           ? "border-primary bg-primary/5 cursor-pointer"
                           : "border-input hover:bg-muted cursor-pointer"
@@ -374,7 +378,7 @@ export function OcrDialog({
             <div>
               <label
                 htmlFor="ocr-script"
-                className="text-foreground mb-1 block text-xs font-medium"
+                className="block text-xs font-medium text-foreground mb-1"
               >
                 {t("scriptLabel")}
               </label>
@@ -384,7 +388,7 @@ export function OcrDialog({
                 onChange={(e) => setScript(e.target.value as ScriptChoice)}
                 disabled={!isBinaryMode}
                 title={!isBinaryMode ? t("scriptTextHint") : undefined}
-                className="border-input bg-background focus:ring-ring w-full rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none disabled:opacity-50"
+                className="w-full px-2 py-1.5 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               >
                 {SCRIPT_CHOICES.map((c) => (
                   <option key={c.value} value={c.value}>
@@ -413,22 +417,24 @@ export function OcrDialog({
                   checked={handwriting && script === "latin"}
                   disabled={!isBinaryMode || script !== "latin"}
                   onChange={(e) => setHandwriting(e.target.checked)}
-                  className="accent-primary mt-0.5"
+                  className="mt-0.5 accent-primary"
                 />
                 <span className="min-w-0">
                   <span className="block font-medium">{t("handwritingLabel")}</span>
-                  <span className="text-muted-foreground block">{t("handwritingHint")}</span>
+                  <span className="block text-muted-foreground">
+                    {t("handwritingHint")}
+                  </span>
                 </span>
               </label>
             </div>
             <div>
-              <label className="text-foreground mb-1 block text-xs font-medium">
+              <label className="block text-xs font-medium text-foreground mb-1">
                 Qualité (DPI)
               </label>
               <select
                 value={dpi}
                 onChange={(e) => setDpi(Number(e.target.value) as Dpi)}
-                className="border-input bg-background focus:ring-ring w-full rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none"
+                className="w-full px-2 py-1.5 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <option value={144}>144 (rapide)</option>
                 <option value={200}>200 (équilibré)</option>
@@ -436,27 +442,33 @@ export function OcrDialog({
               </select>
             </div>
             <div>
-              <label className="text-foreground mb-1 block text-xs font-medium">Pages</label>
+              <label className="block text-xs font-medium text-foreground mb-1">
+                Pages
+              </label>
               <input
                 value={pagesInput}
                 onChange={(e) => setPagesInput(e.target.value)}
                 placeholder="1-3, 5"
                 disabled={isBinaryMode}
                 title={isBinaryMode ? t("pagesIgnoredHint") : undefined}
-                className="border-input bg-background focus:ring-ring w-full rounded-md border px-2 py-1.5 text-sm focus:ring-2 focus:outline-none disabled:opacity-50"
+                className="w-full px-2 py-1.5 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
               />
             </div>
             <div className="col-span-3 flex items-center justify-end gap-3">
               {makeSearchable.isPending && (
-                <p className="text-muted-foreground text-xs">{t("searchableProcessing")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("searchableProcessing")}
+                </p>
               )}
               {makeEditable.isPending && (
-                <p className="text-muted-foreground text-xs">{t("editableProcessing")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("editableProcessing")}
+                </p>
               )}
               <button
                 type="submit"
                 disabled={!currentFile || busy}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-1.5 text-sm disabled:opacity-50"
+                className="px-4 py-1.5 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
               >
                 {busy && <Loader2 size={14} className="animate-spin" />}
                 {outputMode === "searchable"
@@ -470,33 +482,33 @@ export function OcrDialog({
         )}
 
         {/* Results */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+        <div className="px-6 pb-6 flex-1 overflow-y-auto min-h-0">
           {ocr.isError && (
-            <p className="text-destructive text-sm">
+            <p className="text-sm text-destructive">
               {(ocr.error as Error)?.message ?? "L'OCR a échoué."}
             </p>
           )}
           {makeSearchable.isError && (
-            <p className="text-destructive text-sm">
+            <p className="text-sm text-destructive">
               {(makeSearchable.error as Error)?.message ?? t("searchableFailed")}
             </p>
           )}
           {makeEditable.isError && (
-            <p className="text-destructive text-sm">
+            <p className="text-sm text-destructive">
               {(makeEditable.error as Error)?.message ?? t("editableFailed")}
             </p>
           )}
           {ocr.data && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <p className="text-muted-foreground text-xs">
-                  {ocr.data.pages.length} page(s) traitée(s) — {ocr.data.fullText.length} caractères
-                  extraits
+                <p className="text-xs text-muted-foreground">
+                  {ocr.data.pages.length} page(s) traitée(s) —{" "}
+                  {ocr.data.fullText.length} caractères extraits
                 </p>
                 <button
                   type="button"
                   onClick={downloadTxt}
-                  className="border-input hover:bg-muted flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs"
+                  className="px-3 py-1.5 text-xs rounded-md border border-input hover:bg-muted flex items-center gap-1.5"
                 >
                   <Download size={12} />
                   Télécharger .txt
@@ -505,7 +517,7 @@ export function OcrDialog({
               <textarea
                 value={ocr.data.fullText}
                 readOnly
-                className="border-input bg-muted/30 h-64 w-full rounded-md border px-3 py-2 font-mono text-xs"
+                className="w-full h-64 px-3 py-2 rounded-md border border-input bg-muted/30 text-xs font-mono"
               />
             </div>
           )}
