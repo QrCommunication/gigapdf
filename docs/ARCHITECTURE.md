@@ -105,6 +105,18 @@ documents/versions).
 2. Cursor and element updates are broadcast to peers.
 3. Element locks prevent conflicting edits.
 
+## Conversion Fidelity
+
+- PDF editable-model conversion carries the source font programs, aliases, exact
+  weights and italics, including base-14-named faces with Unicode glyphs.
+- Axial PDF shading patterns retain their colour stops and exact axis; non-white
+  full-page backgrounds and their paint order behind full-bleed images survive
+  the PDF → model → PDF round-trip.
+- Radial/mesh shadings and soft masks currently use the engine's existing
+  fallbacks; they are not represented as editable model primitives yet.
+- These improvements apply automatically during conversion and need no additional
+  editor controls.
+
 ## Key Directories
 
 - app/: FastAPI backend, services, models, tasks.
