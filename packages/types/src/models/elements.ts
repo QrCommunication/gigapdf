@@ -326,6 +326,8 @@ export interface ImageElement extends ElementBase {
    * engine element) → those still take the add path.
    */
   index?: number;
+  /** Author-supplied alternative text recovered from the PDF figure structure. */
+  alt?: string | null;
   /**
    * Optional affine transform from the WASM engine (PDF CTM). When present and
    * different from identity (1/1/0/0), the renderer applies these on top of the
@@ -346,7 +348,8 @@ export interface ImageElement extends ElementBase {
 
 // ============= Shape Element =============
 
-export type ShapeType = "rectangle" | "circle" | "ellipse" | "triangle" | "line" | "arrow" | "polygon" | "path";
+export type ShapeType =
+  "rectangle" | "circle" | "ellipse" | "triangle" | "line" | "arrow" | "polygon" | "path";
 
 export interface ShapeGeometry {
   points: Point[];
@@ -492,13 +495,7 @@ export interface AnnotationElement extends ElementBase {
 // ============= Form Field Element =============
 
 export type FieldType =
-  | "text"
-  | "checkbox"
-  | "radio"
-  | "dropdown"
-  | "listbox"
-  | "signature"
-  | "button";
+  "text" | "checkbox" | "radio" | "dropdown" | "listbox" | "signature" | "button";
 
 export interface FieldFormat {
   type: "none" | "number" | "date" | "time" | "percentage" | "currency";
@@ -561,11 +558,7 @@ export interface FormFieldElement extends ElementBase {
 // ============= Union Type =============
 
 export type Element =
-  | TextElement
-  | ImageElement
-  | ShapeElement
-  | AnnotationElement
-  | FormFieldElement;
+  TextElement | ImageElement | ShapeElement | AnnotationElement | FormFieldElement;
 
 // ============= Layer =============
 
@@ -595,7 +588,7 @@ export type Tool =
   | "shape"
   | "annotation"
   | "form_field"
-  | "draw"   // creates a signature field area
+  | "draw" // creates a signature field area
   | "redact" // draws irreversible PII redaction zones
   | "fill_sign" // Adobe-style "Fill & Sign": fill form fields + place a signature/initials
   | "hand"
@@ -612,10 +605,4 @@ export type FormFieldSubtype = "text" | "checkbox" | "radio" | "dropdown" | "sig
  * N radio widgets sharing one fieldName).
  */
 export type FieldCreationKind =
-  | "text"
-  | "multiline"
-  | "date"
-  | "checkbox"
-  | "radio_group"
-  | "dropdown"
-  | "listbox";
+  "text" | "multiline" | "date" | "checkbox" | "radio_group" | "dropdown" | "listbox";

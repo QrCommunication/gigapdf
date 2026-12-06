@@ -45,13 +45,15 @@ export interface SharedRenderer {
   loadDocument(source: ArrayBuffer | Uint8Array): Promise<void>;
   renderPageToDataURL(
     pageNumber: number,
-    options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] },
+    options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
   ): Promise<string>;
   dispose(): void;
 }
 
 /** Hard cap of simultaneously live `fabric.Canvas` instances. */
 export const DEFAULT_MAX_LIVE = 12;
+/** Hard cap of memoised page backgrounds; least-recently-used entries are evicted. */
+export const DEFAULT_MAX_BACKGROUNDS = 40;
 
 /**
  * Rounding granularity for the background memo cache key. Render scale derives
@@ -72,6 +74,8 @@ export interface PageRenderPoolOptions {
   pdfBytes?: ArrayBuffer | Uint8Array;
   /** Max live `fabric.Canvas` instances before LRU eviction. Default {@link DEFAULT_MAX_LIVE}. */
   maxLive?: number;
+  /** Max memoised page backgrounds before LRU eviction. Default {@link DEFAULT_MAX_BACKGROUNDS}. */
+  maxBackgrounds?: number;
   /**
    * Fabric module override (injected in tests). When omitted, the real module
    * is dynamically imported on first {@link acquire} — keeps SSR/bundlers happy.
@@ -98,6 +102,7 @@ interface PoolEntry {
  */
 export class PageRenderPool {
   private readonly maxLive: number;
+  private readonly maxBackgrounds: number;
   private readonly createRenderer: () => SharedRenderer;
 
   /** Injected or lazily-imported Fabric module. */
@@ -127,6 +132,7 @@ export class PageRenderPool {
 
   constructor(options: PageRenderPoolOptions = {}) {
     this.maxLive = Math.max(1, options.maxLive ?? DEFAULT_MAX_LIVE);
+    this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROUNDS);
     this.pdfBytes = options.pdfBytes;
     this.fabric = options.fabric ?? null;
     this.createRenderer = options.createRenderer ?? (() => new PDFRenderer());
@@ -216,6 +222,9 @@ export class PageRenderPool {
     const key = this.bgKey(index, scale);
     const cached = this.bgCache.get(key);
     if (cached) {
+      // Map iteration order doubles as the background LRU list.
+      this.bgCache.delete(key);
+      this.bgCache.set(key, cached);
       return cached;
     }
 
@@ -240,6 +249,11 @@ export class PageRenderPool {
       });
 
     this.bgCache.set(key, pending);
+    while (this.bgCache.size > this.maxBackgrounds) {
+      const oldest = this.bgCache.keys().next().value;
+      if (oldest === undefined) break;
+      this.bgCache.delete(oldest);
+    }
     return pending;
   }
 
@@ -263,10 +277,7 @@ export class PageRenderPool {
    * @param bytes Replacement PDF bytes (the freshly-baked binary).
    * @param changedIndices 0-based indices of the pages whose content changed.
    */
-  replaceBytes(
-    bytes: ArrayBuffer | Uint8Array,
-    changedIndices?: number[],
-  ): void {
+  replaceBytes(bytes: ArrayBuffer | Uint8Array, changedIndices?: number[]): void {
     if (this.disposed) {
       return;
     }
@@ -278,10 +289,7 @@ export class PageRenderPool {
     try {
       this.renderer?.dispose();
     } catch (err) {
-      clientLogger.warn(
-        "[PageRenderPool] renderer dispose during replaceBytes failed:",
-        err,
-      );
+      clientLogger.warn("[PageRenderPool] renderer dispose during replaceBytes failed:", err);
     }
     this.renderer = null;
     this.rendererLoad = null;
@@ -357,7 +365,7 @@ export class PageRenderPool {
     }
     if (!this.pdfBytes) {
       return Promise.reject(
-        new Error("PageRenderPool: no pdfBytes provided for background rendering"),
+        new Error("PageRenderPool: no pdfBytes provided for background rendering")
       );
     }
     const renderer = this.createRenderer();

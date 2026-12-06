@@ -28,10 +28,7 @@ import {
   extractPaintableStyle,
   applyPaintableStyle,
 } from "@giga-pdf/editor";
-import type {
-  FindOccurrence,
-  PaintableTextStyle,
-} from "@giga-pdf/editor";
+import type { FindOccurrence, PaintableTextStyle } from "@giga-pdf/editor";
 import {
   ArrowLeft,
   Save,
@@ -71,11 +68,7 @@ import {
   SheetTitle,
   SheetClose,
 } from "@giga-pdf/ui";
-import {
-  useMediaQuery,
-  MOBILE_MEDIA_QUERY,
-  COMPACT_MEDIA_QUERY,
-} from "@/hooks/use-media-query";
+import { useMediaQuery, MOBILE_MEDIA_QUERY, COMPACT_MEDIA_QUERY } from "@/hooks/use-media-query";
 
 import { useDocument } from "@/hooks/use-document";
 import { useDocumentSave } from "@/hooks/use-document-save";
@@ -110,24 +103,15 @@ import type { InsertSvgValue } from "@/components/editor/insert-svg-dialog";
 import { EditorEditTools } from "@/components/editor/editor-edit-tools";
 import { LoadingScreen } from "@/components/editor/loading-screen";
 import { FindReplaceDialog } from "@/components/editor/find-replace-dialog";
-import type {
-  EditorCanvasHandle,
-  TextFormatAction,
-} from "@/components/editor/editor-canvas";
+import type { EditorCanvasHandle, TextFormatAction } from "@/components/editor/editor-canvas";
 import {
   FormsPanel,
   type FormsPanelMode,
   type LoadedFormField,
 } from "@/components/editor/forms-panel";
-import {
-  FormFillOverlay,
-  type FormFillHighlight,
-} from "@/components/editor/form-fill-overlay";
+import { FormFillOverlay, type FormFillHighlight } from "@/components/editor/form-fill-overlay";
 import { TableEditOverlay } from "@/components/editor/table-edit-overlay";
-import type {
-  TableEditAction,
-  TableStyleAction,
-} from "@/components/editor/table-edit-overlay";
+import type { TableEditAction, TableStyleAction } from "@/components/editor/table-edit-overlay";
 import {
   actionToTableEdit,
   styleActionToTableEdit,
@@ -157,10 +141,7 @@ import {
   ContentEditZones,
   type ElementModification,
 } from "@/components/editor/content-edit-layer";
-import {
-  splitTextStylePatch,
-  buildListEdits,
-} from "@/components/editor/lib/paragraph-style-bake";
+import { splitTextStylePatch, buildListEdits } from "@/components/editor/lib/paragraph-style-bake";
 import {
   applyPageMargins,
   readAllPageMargins,
@@ -175,10 +156,7 @@ import {
   documentHasSignatures,
   type HeaderFooterKind,
 } from "@/components/editor/lib/page-headers-footers";
-import {
-  HeaderFooterZone,
-  type HFFocusedTextItem,
-} from "@/components/editor/header-footer-zone";
+import { HeaderFooterZone, type HFFocusedTextItem } from "@/components/editor/header-footer-zone";
 import type { HFToken } from "@/components/editor/formatting-toolbar";
 import {
   HFImageRegistry,
@@ -202,10 +180,7 @@ import {
   type AddPagePosition,
   type PageFormatPoints,
 } from "@/components/editor/lib/page-formats";
-import {
-  exportDocumentAs,
-  exportFilename,
-} from "@/components/editor/lib/export-document";
+import { exportDocumentAs, exportFilename } from "@/components/editor/lib/export-document";
 import { exportPagesAsImages } from "@/components/editor/lib/export-pages-as-images";
 import { extractDocumentBlocks } from "@/components/editor/lib/extract-text";
 import { extractDocumentText } from "@/components/editor/lib/extract-text";
@@ -224,10 +199,7 @@ import type { ExportFormat } from "@/components/editor/lib/export-formats";
 import type { HeaderFooterSpec } from "@qrcommunication/gigapdf-lib";
 import { clientLogger } from "@/lib/client-logger";
 import { withRetry } from "@/lib/with-retry";
-import {
-  buildMembership,
-  mergeSavedLayers,
-} from "@/lib/layer-persistence";
+import { buildMembership, mergeSavedLayers } from "@/lib/layer-persistence";
 
 /**
  * Convert a frontend Element to API ElementCreateRequest format.
@@ -291,21 +263,13 @@ function convertToApiElement(element: Element): ElementCreateRequest {
 
 /** Identifiers emitted by the toolbar formatting buttons (kebab-case). */
 type ToolbarFormatAction =
-  | "bold"
-  | "italic"
-  | "underline"
-  | "align-left"
-  | "align-center"
-  | "align-right";
+  "bold" | "italic" | "underline" | "align-left" | "align-center" | "align-right";
 
 /**
  * Map toolbar identifiers to the canvas TextFormatAction contract
  * (camelCase) exposed by EditorCanvasHandle.applyTextFormat.
  */
-const TOOLBAR_FORMAT_TO_TEXT_FORMAT: Record<
-  ToolbarFormatAction,
-  TextFormatAction
-> = {
+const TOOLBAR_FORMAT_TO_TEXT_FORMAT: Record<ToolbarFormatAction, TextFormatAction> = {
   bold: "bold",
   italic: "italic",
   underline: "underline",
@@ -426,7 +390,7 @@ export default function EditorPage() {
       setFitMode(null);
       setZoom(newZoom);
     },
-    [setFitMode, setZoom],
+    [setFitMode, setZoom]
   );
 
   const handleFitPage = useCallback(() => setFitMode("page"), [setFitMode]);
@@ -441,6 +405,7 @@ export default function EditorPage() {
       setActivePageIndex: s.setActivePageIndex,
     }))
   );
+  const visiblePages = useViewStore((s) => s.visiblePages);
 
   // Imperative handle to the continuous scroller (scrollToPage on jumps).
   const continuousViewRef = useRef<ContinuousPageViewHandle>(null);
@@ -502,8 +467,7 @@ export default function EditorPage() {
   // inside the text element being inline-edited. `null` when no text is being
   // edited (or only a caret is placed). Drives the formatting toolbar's active
   // state and tells it to route style edits to the selection vs the element.
-  const [textSelectionStyle, setTextSelectionStyle] =
-    useState<Partial<TextStyle> | null>(null);
+  const [textSelectionStyle, setTextSelectionStyle] = useState<Partial<TextStyle> | null>(null);
 
   // --- Formulaires : mode Concevoir / Remplir -----------------------------
   // Concevoir = placer/éditer des champs (comportement historique).
@@ -541,9 +505,7 @@ export default function EditorPage() {
   // `currentPdfFile` swap (forwarded to the continuous view so it re-rasterises
   // ONLY those pages instead of every visible page). `null` ⇒ structural change
   // (rotate / add / delete page / re-parse) ⇒ the continuous view rebuilds.
-  const [bakedPageIndices, setBakedPageIndices] = useState<number[] | null>(
-    null,
-  );
+  const [bakedPageIndices, setBakedPageIndices] = useState<number[] | null>(null);
 
   // True while a Word-style header/footer band is being baked onto the PDF —
   // drives the dialog's busy state so the user can't fire overlapping bakes.
@@ -572,12 +534,12 @@ export default function EditorPage() {
   // Text of the header/footer the document already carried when it was opened
   // (recovered via the SDK's headerFooter() reader). Seeds the dialog so the
   // Word-like editor reflects existing document state (#76, P4).
-  const [headerFooterInitialHeader, setHeaderFooterInitialHeader] = useState<
-    string | undefined
-  >(undefined);
-  const [headerFooterInitialFooter, setHeaderFooterInitialFooter] = useState<
-    string | undefined
-  >(undefined);
+  const [headerFooterInitialHeader, setHeaderFooterInitialHeader] = useState<string | undefined>(
+    undefined
+  );
+  const [headerFooterInitialFooter, setHeaderFooterInitialFooter] = useState<string | undefined>(
+    undefined
+  );
   // Guards the one-shot header/footer auto-detect so it runs once per opened
   // document and never re-fires on subsequent binary mutations (which would
   // re-enable the toggle the user just turned off).
@@ -590,22 +552,25 @@ export default function EditorPage() {
   // 2s save debounce window doesn't drop user edits. The cache is scoped to
   // storedDocumentId and cleared by the onSaved callback once S3 confirms the
   // upload (see useDocumentSave below).
-  const contentModsStorageKey = storedDocumentId
-    ? `gigapdf:contentMods:${storedDocumentId}`
-    : null;
-  const [contentModifications, setContentModificationsState] = useState<ElementModification[]>(() => {
-    if (typeof window === "undefined" || !contentModsStorageKey) return [];
-    try {
-      const raw = window.localStorage.getItem(contentModsStorageKey);
-      return raw ? (JSON.parse(raw) as ElementModification[]) : [];
-    } catch {
-      return [];
+  const contentModsStorageKey = storedDocumentId ? `gigapdf:contentMods:${storedDocumentId}` : null;
+  const [contentModifications, setContentModificationsState] = useState<ElementModification[]>(
+    () => {
+      if (typeof window === "undefined" || !contentModsStorageKey) return [];
+      try {
+        const raw = window.localStorage.getItem(contentModsStorageKey);
+        return raw ? (JSON.parse(raw) as ElementModification[]) : [];
+      } catch {
+        return [];
+      }
     }
-  });
+  );
   const setContentModifications = useCallback(
     (next: ElementModification[] | ((prev: ElementModification[]) => ElementModification[])) => {
       setContentModificationsState((prev) => {
-        const value = typeof next === "function" ? (next as (p: ElementModification[]) => ElementModification[])(prev) : next;
+        const value =
+          typeof next === "function"
+            ? (next as (p: ElementModification[]) => ElementModification[])(prev)
+            : next;
         if (typeof window !== "undefined" && contentModsStorageKey) {
           try {
             if (value.length === 0) {
@@ -620,7 +585,7 @@ export default function EditorPage() {
         return value;
       });
     },
-    [contentModsStorageKey],
+    [contentModsStorageKey]
   );
 
   // Charger le document
@@ -660,10 +625,7 @@ export default function EditorPage() {
     restoreLayers,
     embeddedFiles,
     flattenedPdfFile,
-  } = useDocument({ storedDocumentId, flatten: true });
-
-  // Client-side thumbnails generated via pdfjs (durable solution — no server roundtrip)
-  const thumbnails = usePageThumbnails(currentPdfFile, pages.length, { scale: 0.18 });
+  } = useDocument({ storedDocumentId, flatten: true, visiblePages });
 
   // ── Continuous vs single view ─────────────────────────────────────────────
   // In continuous mode the page-scoped panels (Properties / Content edit /
@@ -681,6 +643,22 @@ export default function EditorPage() {
     () => pages[effectivePageIndex] ?? null,
     [pages, effectivePageIndex]
   );
+  const thumbnailPageNumbers = useMemo(() => {
+    const indices = new Set<number>(visiblePages);
+    indices.add(effectivePageIndex);
+    for (const offset of [-2, -1, 1, 2]) {
+      const neighbour = effectivePageIndex + offset;
+      if (neighbour >= 0 && neighbour < pages.length) indices.add(neighbour);
+    }
+    return Array.from(indices)
+      .filter((index) => index >= 0 && index < pages.length)
+      .map((index) => index + 1);
+  }, [visiblePages, effectivePageIndex, pages.length]);
+  const thumbnails = usePageThumbnails(currentPdfFile, pages.length, {
+    scale: 0.18,
+    pageNumbers: thumbnailPageNumbers,
+    maxCached: 60,
+  });
 
   // Surlignage du mode Remplir : UN rect PAR WIDGET, issu du SCENE GRAPH (le
   // parse produit un élément form_field par widget — pages dupliquées et
@@ -758,10 +736,7 @@ export default function EditorPage() {
     if (loading) return; // wait for parse
     if (pages.length === 0) return;
     if (savedLayersData === undefined) return; // wait for the GET
-    const { layers: restoredLayers, membership } = mergeSavedLayers(
-      savedLayersData,
-      pages,
-    );
+    const { layers: restoredLayers, membership } = mergeSavedLayers(savedLayersData, pages);
     layersMergedRef.current = true;
     if (restoredLayers.length === 0) return; // nothing saved → no-op
     restoreLayers(restoredLayers, membership);
@@ -794,10 +769,7 @@ export default function EditorPage() {
   // the page and smooth-scrolls it into view.
   const navigateToPage = useCallback(
     (index: number, align: "start" | "center" = "start") => {
-      const clamped =
-        pages.length === 0
-          ? 0
-          : Math.min(Math.max(0, index), pages.length - 1);
+      const clamped = pages.length === 0 ? 0 : Math.min(Math.max(0, index), pages.length - 1);
       goToPage(clamped);
       if (isContinuous) {
         activatePage(clamped);
@@ -839,7 +811,7 @@ export default function EditorPage() {
   // Real document fonts for the picker (so typed/edited text matches the PDF).
   const documentFontOptions = useMemo(
     () => buildDocumentFontOptions(embeddedFonts),
-    [embeddedFonts],
+    [embeddedFonts]
   );
 
   // Fetch the actual PDF binary when document loads. Skipped when a flattened
@@ -858,16 +830,16 @@ export default function EditorPage() {
     async function loadPdfBinary() {
       try {
         const downloadUrl = api.getDocumentDownloadUrl(documentId!);
-        const { getAuthToken } = await import('@/lib/api');
+        const { getAuthToken } = await import("@/lib/api");
         const token = await getAuthToken();
         const response = await fetch(downloadUrl, {
-          credentials: 'include',
+          credentials: "include",
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
         if (!response.ok || cancelled) return;
         const blob = await response.blob();
         if (cancelled) return;
-        const file = new File([blob], `${name}.pdf`, { type: 'application/pdf' });
+        const file = new File([blob], `${name}.pdf`, { type: "application/pdf" });
         updateCurrentPdfFile(file);
 
         // One-shot auto-detect of a header/footer already baked into the
@@ -893,16 +865,18 @@ export default function EditorPage() {
             setHfDef(seedDef);
             hfDefRef.current = seedDef;
           } catch (err) {
-            clientLogger.warn('[editor] header/footer auto-detect failed:', err);
+            clientLogger.warn("[editor] header/footer auto-detect failed:", err);
           }
         }
       } catch (err) {
-        clientLogger.error('[editor] Failed to load PDF binary:', err);
+        clientLogger.error("[editor] Failed to load PDF binary:", err);
       }
     }
 
     loadPdfBinary();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId, name, flattenedPdfFile]);
 
@@ -935,9 +909,7 @@ export default function EditorPage() {
   // table-edit overlay toggle, the selected table, and a bake-in-flight guard.
   const [documentTables, setDocumentTables] = useState<TableStructureInfo[]>([]);
   const [showTableEdit, setShowTableEdit] = useState(false);
-  const [selectedTableIndex, setSelectedTableIndex] = useState<number | null>(
-    null,
-  );
+  const [selectedTableIndex, setSelectedTableIndex] = useState<number | null>(null);
   const [tableEditBusy, setTableEditBusy] = useState(false);
 
   // currentPdfFile is the single source of truth for the PDF binary. It
@@ -961,8 +933,7 @@ export default function EditorPage() {
   // is constructed. The `style` patch is the same partial TextStyle the toolbar
   // emits; the baker maps it to the engine's model ops.
   const bakeParagraphStyleRef = useRef<
-    | ((element: TextElement, style: Partial<TextStyle>) => Promise<boolean>)
-    | null
+    ((element: TextElement, style: Partial<TextStyle>) => Promise<boolean>) | null
   >(null);
   // ElementIds that were baked into the PDF in the most recent apply-elements
   // call. They should be removed from the Redis backend ONLY after the S3
@@ -981,7 +952,7 @@ export default function EditorPage() {
       setCurrentPdfFile(file);
       setBakedPageIndices(bakedIndices);
     },
-    [],
+    []
   );
 
   // Adopt the flattened PDF (Form XObjects inlined by parse-from-s3) as the
@@ -1006,7 +977,7 @@ export default function EditorPage() {
         clientLogger.warn(
           "[editor] getPreparedBlob: queue has",
           pendingOps.length,
-          "ops but pdfFile is not loaded yet — save will retry once the binary is available",
+          "ops but pdfFile is not loaded yet — save will retry once the binary is available"
         );
       }
       return null;
@@ -1049,25 +1020,19 @@ export default function EditorPage() {
       // queued AFTER our peek stays for the next save tick.
       drainOperations();
 
-      const blob =
-        modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
+      const blob = modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
       // 0-based indices of the pages this bake actually touched (all ops carry a
       // 1-based pageNumber). Forwarded so the continuous view re-rasterises ONLY
       // these pages — same structure, no pool rebuild.
       const bakedIdx = Array.from(
         new Set(
           allOps
-            .map((op) =>
-              typeof op.pageNumber === "number" ? op.pageNumber - 1 : -1,
-            )
-            .filter((i) => i >= 0),
-        ),
+            .map((op) => (typeof op.pageNumber === "number" ? op.pageNumber - 1 : -1))
+            .filter((i) => i >= 0)
+        )
       );
       // Update local cache so subsequent ops apply on top of the new binary.
-      updateCurrentPdfFile(
-        new File([blob], pdfFile.name, { type: "application/pdf" }),
-        bakedIdx,
-      );
+      updateCurrentPdfFile(new File([blob], pdfFile.name, { type: "application/pdf" }), bakedIdx);
       // Clear content modifications now that they're baked in.
       setContentModifications([]);
 
@@ -1146,10 +1111,7 @@ export default function EditorPage() {
           await api.uploadDocumentThumbnail(storedDocumentId, png);
           clientLogger.debug("[editor] GED thumbnail refreshed");
         } else {
-          clientLogger.warn(
-            "[editor] GED thumbnail refresh failed:",
-            res.status,
-          );
+          clientLogger.warn("[editor] GED thumbnail refresh failed:", res.status);
         }
       } catch (err) {
         clientLogger.warn("[editor] GED thumbnail refresh failed:", err);
@@ -1167,11 +1129,7 @@ export default function EditorPage() {
       if (pdfFile && pagesRef.current.length > 0) {
         const blocks = await extractDocumentBlocks(await pdfFile.arrayBuffer());
         await api.indexOcrBlocks(storedDocumentId, blocks);
-        clientLogger.debug(
-          "[editor] GED search index refreshed:",
-          blocks.length,
-          "blocks",
-        );
+        clientLogger.debug("[editor] GED search index refreshed:", blocks.length, "blocks");
       }
     } catch (err) {
       clientLogger.warn("[editor] GED search-index refresh failed:", err);
@@ -1179,14 +1137,7 @@ export default function EditorPage() {
   }, [storedDocumentId]);
 
   // Sauvegarde hybride (immédiate pour actions critiques, debounced pour modifications mineures)
-  const {
-    saving,
-    saveError,
-    lastSaved,
-    save,
-    saveWithPriority,
-    pendingChanges,
-  } = useDocumentSave({
+  const { saving, saveError, lastSaved, save, saveWithPriority, pendingChanges } = useDocumentSave({
     documentId,
     storedDocumentId,
     name,
@@ -1213,22 +1164,15 @@ export default function EditorPage() {
           flushIds.map((elementId) => ({
             action: "delete" as const,
             element_id: elementId,
-          })),
+          }))
         );
-        clientLogger.debug(
-          "[editor] Redis flushed for",
-          flushIds.length,
-          "baked elements",
-        );
+        clientLogger.debug("[editor] Redis flushed for", flushIds.length, "baked elements");
       } catch (err) {
         // Non-fatal: harmless duplicate at next reload (caught by the dedup
         // heuristic in mergeBackendElements). Push the ids back so a later
         // save tick gets another chance to clean up.
         pendingFlushIdsRef.current.push(...flushIds);
-        clientLogger.warn(
-          "[editor] Redis flush failed — will retry next save:",
-          err,
-        );
+        clientLogger.warn("[editor] Redis flush failed — will retry next save:", err);
       }
     },
   });
@@ -1267,13 +1211,16 @@ export default function EditorPage() {
     setIsEditingName(false);
   }, [editedName, name, setName, setDirty, saveWithPriority]);
 
-  const handleNameKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Enter") {
-      handleConfirmRename();
-    } else if (e.key === "Escape") {
-      handleCancelRename();
-    }
-  }, [handleConfirmRename, handleCancelRename]);
+  const handleNameKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (e.key === "Enter") {
+        handleConfirmRename();
+      } else if (e.key === "Escape") {
+        handleCancelRename();
+      }
+    },
+    [handleConfirmRename, handleCancelRename]
+  );
 
   // ====== Collaboration temps réel — propagation binaire + verrous ==========
 
@@ -1288,11 +1235,8 @@ export default function EditorPage() {
   // complet : nouvelle session S3 → parse → refetch binaire → merge Redis
   // (une session fraîche est OBLIGATOIRE — la session courante pointe l'ancienne
   // version). L'émetteur ne se recharge jamais lui-même (filtre client_id).
-  const [remoteBinaryUpdatePending, setRemoteBinaryUpdatePending] =
-    useState(false);
-  const remoteReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const [remoteBinaryUpdatePending, setRemoteBinaryUpdatePending] = useState(false);
+  const remoteReloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isActivelyEditing = isDirty || saving || pendingChanges > 0;
   const isActivelyEditingRef = useRef(isActivelyEditing);
   isActivelyEditingRef.current = isActivelyEditing;
@@ -1344,9 +1288,7 @@ export default function EditorPage() {
   // `disconnect` ne l'émet jamais → auto-unlock local depuis `expires_at`.
   const collabLockElement = useCollaborationStore((s) => s.lockElement);
   const collabUnlockElement = useCollaborationStore((s) => s.unlockElement);
-  const lockExpiryTimersRef = useRef<
-    Map<string, ReturnType<typeof setTimeout>>
-  >(new Map());
+  const lockExpiryTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const clearLockTimer = useCallback((elementId: string) => {
     const timers = lockExpiryTimersRef.current;
@@ -1361,11 +1303,7 @@ export default function EditorPage() {
     (data: SocketEventData["element:locked"]) => {
       const elementId = data.element_id;
       if (!elementId) return;
-      collabLockElement(
-        elementId,
-        data.locked_by_user_id,
-        data.locked_by_user_name ?? "",
-      );
+      collabLockElement(elementId, data.locked_by_user_id, data.locked_by_user_name ?? "");
       clearLockTimer(elementId);
       const ttlMs = data.expires_at
         ? new Date(data.expires_at).getTime() - Date.now()
@@ -1375,11 +1313,11 @@ export default function EditorPage() {
           lockExpiryTimersRef.current.delete(elementId);
           collabUnlockElement(elementId);
         },
-        Math.max(1000, ttlMs),
+        Math.max(1000, ttlMs)
       );
       lockExpiryTimersRef.current.set(elementId, timer);
     },
-    [collabLockElement, collabUnlockElement, clearLockTimer],
+    [collabLockElement, collabUnlockElement, clearLockTimer]
   );
 
   const handleElementUnlocked = useCallback(
@@ -1389,7 +1327,7 @@ export default function EditorPage() {
       clearLockTimer(elementId);
       collabUnlockElement(elementId);
     },
-    [collabUnlockElement, clearLockTimer],
+    [collabUnlockElement, clearLockTimer]
   );
 
   useEffect(() => {
@@ -1499,13 +1437,13 @@ export default function EditorPage() {
         "[editor] Remote element created:",
         element.elementId,
         "page:",
-        pageIndex + 1,
+        pageIndex + 1
       );
 
       // Idempotence : double délivrance réseau ou élément déjà connu →
       // traiter comme une mise à jour plutôt que d'empiler un doublon.
       const ownerPageIndex = pages.findIndex((p) =>
-        p.elements.some((e) => e.elementId === element.elementId),
+        p.elements.some((e) => e.elementId === element.elementId)
       );
       if (ownerPageIndex !== -1) {
         updateElementInPage(element.elementId, element);
@@ -1523,7 +1461,7 @@ export default function EditorPage() {
         canvasHandle?.applyRemoteElementCreate(element);
       }
     },
-    [pages, currentPageIndex, addElementToPage, updateElementInPage, canvasHandle],
+    [pages, currentPageIndex, addElementToPage, updateElementInPage, canvasHandle]
   );
 
   const handleRemoteElementUpdate = useCallback(
@@ -1538,19 +1476,12 @@ export default function EditorPage() {
 
       // Reconstruire l'Element complet : le payload peut être partiel
       // (modification via panel propriétés) — merge sur l'élément connu.
-      const ownerPage = pages.find((p) =>
-        p.elements.some((e) => e.elementId === elementId),
-      );
+      const ownerPage = pages.find((p) => p.elements.some((e) => e.elementId === elementId));
       if (!ownerPage) {
-        clientLogger.debug(
-          "[editor] Remote update for unknown element — ignored:",
-          elementId,
-        );
+        clientLogger.debug("[editor] Remote update for unknown element — ignored:", elementId);
         return;
       }
-      const existing = ownerPage.elements.find(
-        (e) => e.elementId === elementId,
-      );
+      const existing = ownerPage.elements.find((e) => e.elementId === elementId);
       if (!existing) return;
       // Merge shallow volontaire (même sémantique qu'updateElementInPage).
       // Cast sûr : les changes distants proviennent du même type discriminant
@@ -1568,7 +1499,7 @@ export default function EditorPage() {
         canvasHandle?.applyRemoteElementUpdate(merged);
       }
     },
-    [pages, currentPageIndex, updateElementInPage, canvasHandle],
+    [pages, currentPageIndex, updateElementInPage, canvasHandle]
   );
 
   const handleRemoteElementDelete = useCallback(
@@ -1588,7 +1519,7 @@ export default function EditorPage() {
       deselectElement(elementId);
       removeElementFromPage(elementId);
     },
-    [canvasHandle, deselectElement, removeElementFromPage],
+    [canvasHandle, deselectElement, removeElementFromPage]
   );
 
   useElementUpdates(
@@ -1598,7 +1529,7 @@ export default function EditorPage() {
     storedDocumentId ?? null,
     handleRemoteElementCreate,
     handleRemoteElementUpdate,
-    handleRemoteElementDelete,
+    handleRemoteElementDelete
   );
 
   // Ref pour le canvas (pour la position du curseur)
@@ -1612,18 +1543,13 @@ export default function EditorPage() {
   // unique, = page focalisée en mode continu).
   const selectedElements = useMemo(() => {
     if (!effectivePage) return [];
-    return effectivePage.elements.filter((el) =>
-      selectedElementIds.includes(el.elementId)
-    );
+    return effectivePage.elements.filter((el) => selectedElementIds.includes(el.elementId));
   }, [effectivePage, selectedElementIds]);
 
   // Text-only subset, used by the toolbar's Word-like formatting cluster.
   const selectedTextElements = useMemo(
-    () =>
-      selectedElements.filter(
-        (el): el is TextElement => el.type === "text",
-      ),
-    [selectedElements],
+    () => selectedElements.filter((el): el is TextElement => el.type === "text"),
+    [selectedElements]
   );
 
   // === P7 — Édition (#83) : Rechercher/Remplacer + Presse-papiers + Format
@@ -1634,15 +1560,13 @@ export default function EditorPage() {
   // suivantes via handleElementUpdate.
   const [findReplaceOpen, setFindReplaceOpen] = useState(false);
   const [clipboard, setClipboard] = useState<Element[]>([]);
-  const [copiedFormat, setCopiedFormat] = useState<PaintableTextStyle | null>(
-    null,
-  );
+  const [copiedFormat, setCopiedFormat] = useState<PaintableTextStyle | null>(null);
   const canPaste = clipboard.length > 0;
   const formatPainterArmed = copiedFormat !== null;
   // Source valide du format painter : exactement un élément texte sélectionné.
   const canCopyFormat = useMemo(
     () => selectedElements.length === 1 && selectedElements[0]?.type === "text",
-    [selectedElements],
+    [selectedElements]
   );
 
   // --- Champs de formulaire du document (mode Concevoir) -------------------
@@ -1666,7 +1590,7 @@ export default function EditorPage() {
   // exclut le nom courant).
   const allFieldNames = useMemo(
     () => designFields.map(({ element }) => element.fieldName),
-    [designFields],
+    [designFields]
   );
 
   // Sélection d'un champ depuis la liste du FormsPanel : navigue vers sa
@@ -1680,7 +1604,7 @@ export default function EditorPage() {
       if (pageIndex !== effectivePageIndex) navigateToPage(pageIndex, "center");
       selectElements([elementId], targetPage.pageId);
     },
-    [pages, effectivePageIndex, navigateToPage, selectElements],
+    [pages, effectivePageIndex, navigateToPage, selectElements]
   );
 
   // Réordonnancement d'un champ dans l'ordre de bake. Limitation moteur
@@ -1689,9 +1613,7 @@ export default function EditorPage() {
   // swap inter-pages déplacerait physiquement le champ).
   const handleDesignFieldReorder = useCallback(
     (elementId: string, direction: "up" | "down") => {
-      const index = designFields.findIndex(
-        ({ element }) => element.elementId === elementId,
-      );
+      const index = designFields.findIndex(({ element }) => element.elementId === elementId);
       if (index < 0) return;
       const neighborIndex = direction === "up" ? index - 1 : index + 1;
       if (neighborIndex < 0 || neighborIndex >= designFields.length) return;
@@ -1702,12 +1624,8 @@ export default function EditorPage() {
       const newPages = pages.map((page, pageIndex) => {
         if (pageIndex !== current.pageIndex) return page;
         const elements = [...page.elements];
-        const ia = elements.findIndex(
-          (el) => el.elementId === current.element.elementId,
-        );
-        const ib = elements.findIndex(
-          (el) => el.elementId === neighbor.element.elementId,
-        );
+        const ia = elements.findIndex((el) => el.elementId === current.element.elementId);
+        const ib = elements.findIndex((el) => el.elementId === neighbor.element.elementId);
         if (ia < 0 || ib < 0) return page;
         [elements[ia], elements[ib]] = [elements[ib]!, elements[ia]!];
         return { ...page, elements };
@@ -1716,7 +1634,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [designFields, pages, replacePages, setDirty, saveWithPriority],
+    [designFields, pages, replacePages, setDirty, saveWithPriority]
   );
 
   // Handlers
@@ -1818,21 +1736,15 @@ export default function EditorPage() {
       if (documentId) {
         const apiElement = convertToApiElement(element);
         try {
-          await withRetry(
-            () => api.createElement(documentId, pageNumber, apiElement),
-            {
-              onAttemptFailed: (attempt, err) =>
-                clientLogger.warn(
-                  `[API] createElement attempt ${attempt} failed:`,
-                  err,
-                ),
-            },
-          );
+          await withRetry(() => api.createElement(documentId, pageNumber, apiElement), {
+            onAttemptFailed: (attempt, err) =>
+              clientLogger.warn(`[API] createElement attempt ${attempt} failed:`, err),
+          });
           clientLogger.debug("[API] Element created in backend:", element.elementId);
         } catch (error) {
           clientLogger.error(
             "[API] createElement failed after retries — element will be persisted via PDF bake only:",
-            error,
+            error
           );
         }
       }
@@ -1840,7 +1752,17 @@ export default function EditorPage() {
       // Sauvegarder le PDF vers S3 (debounced: batch ajouts rapprochés)
       saveWithPriority("debounced");
     },
-    [setDirty, saveWithPriority, documentId, storedDocumentId, currentPageIndex, queueAdd, addElementToPage, currentPage, selectElements]
+    [
+      setDirty,
+      saveWithPriority,
+      documentId,
+      storedDocumentId,
+      currentPageIndex,
+      queueAdd,
+      addElementToPage,
+      currentPage,
+      selectElements,
+    ]
   );
 
   const handleElementModified = useCallback(
@@ -1900,31 +1822,25 @@ export default function EditorPage() {
       if (documentId) {
         const updates = convertToApiElement(element);
         try {
-          await withRetry(
-            () => api.updateElement(documentId, element.elementId, updates),
-            {
-              onAttemptFailed: (attempt, err) => {
-                const status = (err as { status?: number })?.status;
-                if (status === 404) return; // expected for parsed elements
-                clientLogger.warn(
-                  `[API] updateElement attempt ${attempt} failed:`,
-                  err,
-                );
-              },
+          await withRetry(() => api.updateElement(documentId, element.elementId, updates), {
+            onAttemptFailed: (attempt, err) => {
+              const status = (err as { status?: number })?.status;
+              if (status === 404) return; // expected for parsed elements
+              clientLogger.warn(`[API] updateElement attempt ${attempt} failed:`, err);
             },
-          );
+          });
           clientLogger.debug("[API] Element updated in backend:", element.elementId);
         } catch (error) {
           const status = (error as { status?: number })?.status;
           if (status === 404) {
             clientLogger.debug(
               "[API] updateElement: parsed element not in Redis — will persist via PDF bake",
-              element.elementId,
+              element.elementId
             );
           } else {
             clientLogger.error(
               "[API] updateElement failed after retries — change will persist via PDF bake:",
-              error,
+              error
             );
           }
         }
@@ -1933,7 +1849,18 @@ export default function EditorPage() {
       // Sauvegarde debounced vers S3
       saveWithPriority("debounced");
     },
-    [setDirty, emitElementUpdate, saveWithPriority, documentId, currentPageIndex, queueUpdate, updateElementInPage, pages, effectivePage, canvasHandle]
+    [
+      setDirty,
+      emitElementUpdate,
+      saveWithPriority,
+      documentId,
+      currentPageIndex,
+      queueUpdate,
+      updateElementInPage,
+      pages,
+      effectivePage,
+      canvasHandle,
+    ]
   );
 
   // Z-order change (bringToFront / sendToBack): queue a `reorder` op so the new
@@ -1980,21 +1907,15 @@ export default function EditorPage() {
       // Supprimer l'élément du backend avec retry exponentiel
       if (documentId) {
         try {
-          await withRetry(
-            () => api.deleteElement(documentId, elementId),
-            {
-              onAttemptFailed: (attempt, err) =>
-                clientLogger.warn(
-                  `[API] deleteElement attempt ${attempt} failed:`,
-                  err,
-                ),
-            },
-          );
+          await withRetry(() => api.deleteElement(documentId, elementId), {
+            onAttemptFailed: (attempt, err) =>
+              clientLogger.warn(`[API] deleteElement attempt ${attempt} failed:`, err),
+          });
           clientLogger.debug("[API] Element deleted from backend:", elementId);
         } catch (error) {
           clientLogger.error(
             "[API] deleteElement failed after retries — deletion will persist via PDF bake:",
-            error,
+            error
           );
         }
       }
@@ -2002,7 +1923,17 @@ export default function EditorPage() {
       // Sauvegarder le PDF vers S3
       saveWithPriority("debounced");
     },
-    [setDirty, emitElementDelete, saveWithPriority, documentId, deselectElement, currentPageIndex, currentPage, queueDelete, removeElementFromPage]
+    [
+      setDirty,
+      emitElementDelete,
+      saveWithPriority,
+      documentId,
+      deselectElement,
+      currentPageIndex,
+      currentPage,
+      queueDelete,
+      removeElementFromPage,
+    ]
   );
 
   // Gérer le mouvement du curseur pour la collaboration
@@ -2032,9 +1963,7 @@ export default function EditorPage() {
         selectElements(elementIds, effectivePage.pageId);
         // Mode Remplir : le focus de la ligne du FormsPanel suit la sélection
         // CANVAS (l'overlay de surlignage est purement visuel désormais).
-        const selected = effectivePage.elements.find(
-          (el) => el.elementId === elementIds[0],
-        );
+        const selected = effectivePage.elements.find((el) => el.elementId === elementIds[0]);
         if (selected?.type === "form_field") {
           setFocusedFormField(selected.fieldName);
         }
@@ -2045,12 +1974,9 @@ export default function EditorPage() {
 
   // Word-like partial formatting: the canvas reports the live style of the
   // character sub-selection being edited (or null on caret-only / edit exit).
-  const handleTextSelectionStyleChanged = useCallback(
-    (style: Partial<TextStyle> | null) => {
-      setTextSelectionStyle(style);
-    },
-    [],
-  );
+  const handleTextSelectionStyleChanged = useCallback((style: Partial<TextStyle> | null) => {
+    setTextSelectionStyle(style);
+  }, []);
 
   // Apply a style patch to the active text edit SUB-SELECTION (Word-like
   // partial formatting). Returns true when a sub-range was styled (the toolbar
@@ -2067,7 +1993,7 @@ export default function EditorPage() {
       }
       return applied;
     },
-    [canvasHandle, setDirty, saveWithPriority],
+    [canvasHandle, setDirty, saveWithPriority]
   );
 
   const handleElementUpdate = useCallback(
@@ -2084,12 +2010,8 @@ export default function EditorPage() {
       // canvas via applyLocalElementUpdate — la variante SANS garde de
       // sélection (les éléments du panel SONT sélectionnés) qui restaure la
       // sélection après le retire/re-crée.
-      const ownerPage = pages.find((p) =>
-        p.elements.some((e) => e.elementId === elementId),
-      );
-      const existing = ownerPage?.elements.find(
-        (e) => e.elementId === elementId,
-      );
+      const ownerPage = pages.find((p) => p.elements.some((e) => e.elementId === elementId));
+      const existing = ownerPage?.elements.find((e) => e.elementId === elementId);
       if (ownerPage && existing) {
         const merged = {
           ...existing,
@@ -2137,21 +2059,15 @@ export default function EditorPage() {
           if ("style" in updates && updates.style) {
             apiUpdates.style = updates.style as unknown as Record<string, unknown>;
           }
-          await withRetry(
-            () => api.updateElement(documentId, elementId, apiUpdates),
-            {
-              onAttemptFailed: (attempt, err) =>
-                clientLogger.warn(
-                  `[API] updateElement (panel) attempt ${attempt} failed:`,
-                  err,
-                ),
-            },
-          );
+          await withRetry(() => api.updateElement(documentId, elementId, apiUpdates), {
+            onAttemptFailed: (attempt, err) =>
+              clientLogger.warn(`[API] updateElement (panel) attempt ${attempt} failed:`, err),
+          });
           clientLogger.debug("[API] Element updated in backend:", elementId);
         } catch (error) {
           clientLogger.error(
             "[API] updateElement (panel) failed after retries — change will persist via PDF bake:",
-            error,
+            error
           );
         }
       }
@@ -2184,9 +2100,7 @@ export default function EditorPage() {
     }
     // Snapshot détaché (deep clone) pour que des éditions ultérieures de la
     // source ne « contaminent » pas le presse-papiers.
-    const snapshot = selectedElements.map(
-      (el) => JSON.parse(JSON.stringify(el)) as Element,
-    );
+    const snapshot = selectedElements.map((el) => JSON.parse(JSON.stringify(el)) as Element);
     setClipboard(snapshot);
     toast({
       title: t("editTools.toasts.copied", { count: snapshot.length }),
@@ -2198,9 +2112,7 @@ export default function EditorPage() {
       toast({ title: t("editTools.toasts.nothingSelected") });
       return;
     }
-    const snapshot = selectedElements.map(
-      (el) => JSON.parse(JSON.stringify(el)) as Element,
-    );
+    const snapshot = selectedElements.map((el) => JSON.parse(JSON.stringify(el)) as Element);
     setClipboard(snapshot);
     // Supprime via le flux d'édition existant (queueDelete + bake).
     for (const el of snapshot) {
@@ -2225,7 +2137,7 @@ export default function EditorPage() {
     if (currentPage && clones.length > 1) {
       selectElements(
         clones.map((c) => c.elementId),
-        currentPage.pageId,
+        currentPage.pageId
       );
     }
     toast({ title: t("editTools.toasts.pasted", { count: clones.length }) });
@@ -2255,7 +2167,7 @@ export default function EditorPage() {
         title: t("editTools.toasts.formatApplied", { count: applied }),
       });
     },
-    [selectedElements, handleElementUpdate, toast, t],
+    [selectedElements, handleElementUpdate, toast, t]
   );
 
   const handleCopyFormat = useCallback(() => {
@@ -2289,7 +2201,7 @@ export default function EditorPage() {
         selectElements([occurrence.elementId], targetPage.pageId);
       }
     },
-    [currentPageIndex, goToPage, pages, selectElements],
+    [currentPageIndex, goToPage, pages, selectElements]
   );
 
   // Remplacer une occurrence : applique le nouveau contenu via le flux
@@ -2301,7 +2213,7 @@ export default function EditorPage() {
       } as Partial<Element>);
       toast({ title: t("editTools.toasts.replacedOne") });
     },
-    [handleElementUpdate, toast, t],
+    [handleElementUpdate, toast, t]
   );
 
   // Tout remplacer : un update par élément modifié.
@@ -2316,7 +2228,7 @@ export default function EditorPage() {
         title: t("editTools.toasts.replacedAll", { count: edits.length }),
       });
     },
-    [handleElementUpdate, toast, t],
+    [handleElementUpdate, toast, t]
   );
 
   const handleFormatAction = useCallback(
@@ -2340,12 +2252,9 @@ export default function EditorPage() {
   // existing canvas + bake + persist pipeline — no new save path.
   const handleTextStyleChange = useCallback(
     (elementId: string, style: Partial<TextStyle>) => {
-      const ownerPage = pages.find((p) =>
-        p.elements.some((e) => e.elementId === elementId),
-      );
-      const existing = ownerPage?.elements.find(
-        (e) => e.elementId === elementId,
-      ) as TextElement | undefined;
+      const ownerPage = pages.find((p) => p.elements.some((e) => e.elementId === elementId));
+      const existing = ownerPage?.elements.find((e) => e.elementId === elementId) as
+        TextElement | undefined;
       if (!existing) return;
 
       // PARAGRAPH-level formatting (alignment, left indent, line spacing) and
@@ -2372,7 +2281,7 @@ export default function EditorPage() {
         style: { ...existing.style, ...style },
       } as Partial<Element>);
     },
-    [pages, handleElementUpdate],
+    [pages, handleElementUpdate]
   );
 
   const handleExport = useCallback(async () => {
@@ -2392,14 +2301,17 @@ export default function EditorPage() {
       //    parsed original.
       const canvasElements = currentPage?.elements ?? [];
       const canvasOps = canvasElements.map((el) => ({
-        action: 'add' as const,
+        action: "add" as const,
         pageNumber: currentPageIndex + 1,
         element: el as unknown as Record<string, unknown>,
       }));
-      const allOperations = [...canvasOps, ...contentModifications.map((mod) => ({
-        ...mod,
-        pageNumber: mod.pageNumber + 1, // content-edit-layer uses 0-indexed, API uses 1-indexed
-      }))];
+      const allOperations = [
+        ...canvasOps,
+        ...contentModifications.map((mod) => ({
+          ...mod,
+          pageNumber: mod.pageNumber + 1, // content-edit-layer uses 0-indexed, API uses 1-indexed
+        })),
+      ];
 
       if (allOperations.length > 0) {
         const modifiedBlob = await applyElements.mutateAsync({
@@ -2414,24 +2326,30 @@ export default function EditorPage() {
       //    "doublon d'élément" issue when interactive widgets, native PDF
       //    annotations and freshly baked overlays would otherwise coexist
       //    in the downloaded file.
-      const blobToFlatten =
-        fileToExport instanceof Blob ? fileToExport : new Blob([fileToExport]);
-      const fileForFlatten = new File(
-        [blobToFlatten],
-        `${name || 'document'}.pdf`,
-        { type: 'application/pdf' },
-      );
+      const blobToFlatten = fileToExport instanceof Blob ? fileToExport : new Blob([fileToExport]);
+      const fileForFlatten = new File([blobToFlatten], `${name || "document"}.pdf`, {
+        type: "application/pdf",
+      });
       const flattenedBlob = await flattenPdf.mutateAsync({ file: fileForFlatten });
 
-      downloadBlob(flattenedBlob, `${name || 'document'}.pdf`);
+      downloadBlob(flattenedBlob, `${name || "document"}.pdf`);
     } catch (err) {
-      clientLogger.error('[editor] Export failed:', err);
+      clientLogger.error("[editor] Export failed:", err);
       // Fall back to server download
       if (documentId) {
         window.open(api.getDocumentDownloadUrl(documentId), "_blank");
       }
     }
-  }, [currentPdfFile, currentPage, currentPageIndex, contentModifications, applyElements, flattenPdf, name, documentId]);
+  }, [
+    currentPdfFile,
+    currentPage,
+    currentPageIndex,
+    contentModifications,
+    applyElements,
+    flattenPdf,
+    name,
+    documentId,
+  ]);
 
   // Restore the document to its original (v1) PDF binary by asking the
   // backend to copy v1 forward as a new current version. This is the
@@ -2498,8 +2416,7 @@ export default function EditorPage() {
   // (currentPdfFile, the WYSIWYG source of truth) into any editable office /
   // OpenDocument / web format, 100% client-side. Independent of the two
   // server-side export paths above; null when no SDK export is running.
-  const [exportingModelFormat, setExportingModelFormat] =
-    useState<ExportFormat | null>(null);
+  const [exportingModelFormat, setExportingModelFormat] = useState<ExportFormat | null>(null);
   const handleExportOffice = useCallback(
     async (format: "docx" | "xlsx" | "pptx") => {
       if (!documentId || exportingOfficeFormat) return;
@@ -2534,7 +2451,7 @@ export default function EditorPage() {
         setExportingOfficeFormat(null);
       }
     },
-    [documentId, exportingOfficeFormat, isDirty, save],
+    [documentId, exportingOfficeFormat, isDirty, save]
   );
 
   // Export via the backend (Celery) pipeline for raster/text/html formats.
@@ -2577,7 +2494,7 @@ export default function EditorPage() {
         setExportingFormat(null);
       }
     },
-    [exportingFormat, isDirty, save, name, toast, t],
+    [exportingFormat, isDirty, save, name, toast, t]
   );
 
   // Universal export (#84): lower the CURRENT document into any editable
@@ -2607,7 +2524,7 @@ export default function EditorPage() {
         setExportingModelFormat(null);
       }
     },
-    [exportingModelFormat, name, toast, t],
+    [exportingModelFormat, name, toast, t]
   );
 
   // Re-parse the PDF binary to refresh the scene graph after a page op.
@@ -2619,24 +2536,24 @@ export default function EditorPage() {
   const reparseFromFile = useCallback(
     async (file: File): Promise<void> => {
       try {
-        const { getAuthToken } = await import('@/lib/api');
+        const { getAuthToken } = await import("@/lib/api");
         const token = await getAuthToken();
         const form = new FormData();
-        form.append('file', file, file.name);
+        form.append("file", file, file.name);
         // Request the native engine's structural block grouping so
         // `page.blockGroups` survives every re-parse (rotate, apply-elements,
         // watermark, …) — same grouping the initial /api/pdf/parse-from-s3
         // load attaches. Without it, the first page op of a session silently
         // dropped the paragraph grouping (heuristic fallback) until reload.
-        form.append('blockGroups', 'true');
-        const res = await fetch('/api/pdf/parse', {
-          method: 'POST',
-          credentials: 'include',
+        form.append("blockGroups", "true");
+        const res = await fetch("/api/pdf/parse", {
+          method: "POST",
+          credentials: "include",
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           body: form,
         });
         if (!res.ok) {
-          clientLogger.warn('[editor] re-parse failed:', res.status);
+          clientLogger.warn("[editor] re-parse failed:", res.status);
           return;
         }
         const json = (await res.json()) as { success: boolean; data?: { pages?: unknown[] } };
@@ -2645,10 +2562,10 @@ export default function EditorPage() {
           replacePages(pages as PageObject[]);
         }
       } catch (err) {
-        clientLogger.error('[editor] re-parse threw:', err);
+        clientLogger.error("[editor] re-parse threw:", err);
       }
     },
-    [replacePages],
+    [replacePages]
   );
 
   // Shared post-processing for any operation that produced a full
@@ -2664,11 +2581,11 @@ export default function EditorPage() {
       const file = currentPdfFileRef.current;
       if (!file) return null;
       const newFile = new File([blob], file.name, {
-        type: 'application/pdf',
+        type: "application/pdf",
       });
       updateCurrentPdfFile(newFile);
       setDirty(true);
-      saveWithPriority('immediate');
+      saveWithPriority("immediate");
       // Refresh the scene graph from the new binary so the canvas
       // re-renders text items at the correct new bounds.
       if (opts.reparse !== false) {
@@ -2676,7 +2593,7 @@ export default function EditorPage() {
       }
       return newFile;
     },
-    [setDirty, saveWithPriority, updateCurrentPdfFile, reparseFromFile],
+    [setDirty, saveWithPriority, updateCurrentPdfFile, reparseFromFile]
   );
 
   // ── Native paragraph/list-format bake (the flat-index ↔ BlockAddr bridge) ──
@@ -2702,10 +2619,7 @@ export default function EditorPage() {
   // or the bake failed — the caller then falls back to the flat style path.
   // Never throws.
   const bakeParagraphStyle = useCallback(
-    async (
-      element: TextElement,
-      style: Partial<TextStyle>,
-    ): Promise<boolean> => {
+    async (element: TextElement, style: Partial<TextStyle>): Promise<boolean> => {
       // Only runs surfaced by the per-run extractor carry a usable engine
       // index; a missing or sentinel (`< 0`) index is a coalesced/Form-XObject
       // run the model can't address — let the flat path handle it.
@@ -2727,12 +2641,11 @@ export default function EditorPage() {
       // canvas now, then bake structurally. The subsequent re-parse rebuilds the
       // scene graph from the baked bytes, so this is purely for instant feedback.
       const ownerPage = pages.find((p) =>
-        p.elements.some((e) => e.elementId === element.elementId),
+        p.elements.some((e) => e.elementId === element.elementId)
       );
       if (ownerPage) {
-        const existing = ownerPage.elements.find(
-          (e) => e.elementId === element.elementId,
-        ) as TextElement | undefined;
+        const existing = ownerPage.elements.find((e) => e.elementId === element.elementId) as
+          TextElement | undefined;
         if (existing) {
           const merged = {
             ...existing,
@@ -2758,8 +2671,7 @@ export default function EditorPage() {
           file,
           edits: { paragraphs, lists },
         });
-        const blob =
-          modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
+        const blob = modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
         // Adopt + re-parse: modelToPdf reconstructs the page, so run indices
         // change — the scene graph must be rebuilt from the new bytes.
         adoptModifiedPdf(blob, { reparse: true });
@@ -2779,7 +2691,7 @@ export default function EditorPage() {
       getPreparedBlob,
       applyModelOps,
       adoptModifiedPdf,
-    ],
+    ]
   );
 
   // Bind the late-constructed baker so `handleTextStyleChange` (declared earlier)
@@ -2812,7 +2724,7 @@ export default function EditorPage() {
         setDocumentTables([]);
       }
     },
-    [tableStructure],
+    [tableStructure]
   );
 
   // Refresh the detected tables whenever the binary changes (initial load + each
@@ -2843,7 +2755,7 @@ export default function EditorPage() {
   // location, so a clicked cell's text element resolves to (table, row, col).
   const sourceIndexToCell = useMemo(
     () => buildSourceIndexToCellMap(currentPageTables),
-    [currentPageTables],
+    [currentPageTables]
   );
 
   // The active cell = the cell of the single selected text element, when its
@@ -2876,17 +2788,14 @@ export default function EditorPage() {
       if (tableEditBusy) return;
       const pageNumber = effectivePageIndex + 1;
       const target = documentTables.find(
-        (tbl) =>
-          tbl.pageNumber === pageNumber &&
-          tbl.tableIndexOnPage === tableIndexOnPage,
+        (tbl) => tbl.pageNumber === pageNumber && tbl.tableIndexOnPage === tableIndexOnPage
       );
       if (!target) return;
 
       // Precise positioning when the active cell belongs to THIS table; else the
       // action falls back to the table's edges.
       const activeCell =
-        activeTableCell &&
-        activeTableCell.tableIndexOnPage === tableIndexOnPage
+        activeTableCell && activeTableCell.tableIndexOnPage === tableIndexOnPage
           ? { row: activeTableCell.row, col: activeTableCell.col }
           : undefined;
       const edit = actionToTableEdit(
@@ -2897,7 +2806,7 @@ export default function EditorPage() {
           colCount: target.colCount,
           ...(activeCell ? { activeCell } : {}),
         },
-        action,
+        action
       );
       if (!edit) return; // e.g. delete that would empty the table — no-op.
 
@@ -2913,8 +2822,7 @@ export default function EditorPage() {
           file,
           edits: { tableOps: [edit] },
         });
-        const blob =
-          modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
+        const blob = modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
         // Adopt + re-parse: modelToPdf reconstructs the page, so element bounds
         // change — the scene graph must be rebuilt from the new bytes. The file
         // swap also re-triggers the table-structure refresh.
@@ -2937,7 +2845,7 @@ export default function EditorPage() {
       adoptModifiedPdf,
       toast,
       t,
-    ],
+    ]
   );
 
   // Run a STYLE action (cell shading, row height, column width, table border,
@@ -2948,10 +2856,7 @@ export default function EditorPage() {
     async (tableIndexOnPage: number, action: TableStyleAction) => {
       if (tableEditBusy) return;
       const pageNumber = effectivePageIndex + 1;
-      const edit = styleActionToTableEdit(
-        { pageNumber, tableIndexOnPage },
-        action,
-      );
+      const edit = styleActionToTableEdit({ pageNumber, tableIndexOnPage }, action);
 
       setTableEditBusy(true);
       try {
@@ -2964,8 +2869,7 @@ export default function EditorPage() {
           file,
           edits: { tableOps: [edit] },
         });
-        const blob =
-          modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
+        const blob = modified instanceof Blob ? modified : new Blob([modified as BlobPart]);
         adoptModifiedPdf(blob, { reparse: true });
         toast({ title: t("tableEdit.toasts.applied") });
       } catch (err) {
@@ -2975,15 +2879,7 @@ export default function EditorPage() {
         setTableEditBusy(false);
       }
     },
-    [
-      tableEditBusy,
-      effectivePageIndex,
-      getPreparedBlob,
-      applyModelOps,
-      adoptModifiedPdf,
-      toast,
-      t,
-    ],
+    [tableEditBusy, effectivePageIndex, getPreparedBlob, applyModelOps, adoptModifiedPdf, toast, t]
   );
 
   // The table-edit overlay for the ACTIVE page, shared by the single-page editor
@@ -3025,9 +2921,9 @@ export default function EditorPage() {
   // to mirror the scene graph) in the same tick.
   const runPageOperation = useCallback(
     async (
-      operation: 'add' | 'copy' | 'rotate' | 'delete' | 'move' | 'resize',
+      operation: "add" | "copy" | "rotate" | "delete" | "move" | "resize",
       params: Record<string, unknown>,
-      opts: { reparse?: boolean } = {},
+      opts: { reparse?: boolean } = {}
     ): Promise<File | null> => {
       const file = currentPdfFileRef.current;
       if (!file) return null;
@@ -3043,7 +2939,7 @@ export default function EditorPage() {
         return null;
       }
     },
-    [pageOperation, adoptModifiedPdf],
+    [pageOperation, adoptModifiedPdf]
   );
 
   // ── Word-like per-page content margins (consolidated, pageId-keyed) ────────
@@ -3053,9 +2949,7 @@ export default function EditorPage() {
   // page-aligned array fed to the single-page EditorCanvas and the continuous
   // ContinuousPageView. Margins are the CONTENT ZONE (guides + header/footer
   // position) — they never recrop the page, so committing one never blanks it.
-  const [marginsByPageId, setMarginsByPageId] = useState<
-    Record<string, PageMargins | null>
-  >({});
+  const [marginsByPageId, setMarginsByPageId] = useState<Record<string, PageMargins | null>>({});
 
   // Commit new content margins (PDF points) dropped from a ruler/guide drag.
   // Two independent moves:
@@ -3093,7 +2987,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [pages, adoptModifiedPdf, toast, t],
+    [pages, adoptModifiedPdf, toast, t]
   );
 
   // Seed / refresh the consolidated margins from the current binary's editor
@@ -3140,7 +3034,7 @@ export default function EditorPage() {
   // re-map automatically and dragged values follow their page.
   const pageMargins = useMemo<Array<PageMargins | null>>(
     () => pages.map((p) => marginsByPageId[p.pageId] ?? null),
-    [pages, marginsByPageId],
+    [pages, marginsByPageId]
   );
 
   // Bake a Word-style running header/footer onto the current PDF. The GigaPDF
@@ -3175,7 +3069,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // Apply presentation edits (page transitions / auto-advance, set or cleared
@@ -3190,7 +3084,7 @@ export default function EditorPage() {
       try {
         const adopted = adoptModifiedPdf(
           new Blob([new Uint8Array(bytes)], { type: "application/pdf" }),
-          { reparse: true },
+          { reparse: true }
         );
         if (!adopted) return;
         toast({
@@ -3206,7 +3100,7 @@ export default function EditorPage() {
         });
       }
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // Remove every header (or footer) band of the current PDF, adopting the new
@@ -3239,7 +3133,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // Toggle Word-style headers & footers for the document. Turning the feature
@@ -3269,12 +3163,7 @@ export default function EditorPage() {
     } else {
       toggleHeadersFooters();
     }
-  }, [
-    headersFootersEnabled,
-    setHeadersFootersEnabled,
-    toggleHeadersFooters,
-    adoptModifiedPdf,
-  ]);
+  }, [headersFootersEnabled, setHeadersFootersEnabled, toggleHeadersFooters, adoptModifiedPdf]);
 
   // ─── SL2 — Word-like editable running header/footer zones ──────────────────
 
@@ -3343,7 +3232,7 @@ export default function EditorPage() {
       warnIfSignedOnce();
       scheduleHfBake();
     },
-    [warnIfSignedOnce, scheduleHfBake],
+    [warnIfSignedOnce, scheduleHfBake]
   );
 
   // Toggle the editable header/footer zones. Entering seeds an empty definition
@@ -3420,7 +3309,7 @@ export default function EditorPage() {
             def,
             key,
             band,
-            makeImageItem(id, 80, 24, { anchor: "left" }),
+            makeImageItem(id, 80, 24, { anchor: "left" })
           );
           handleHfDefChange(next);
         } catch (err) {
@@ -3428,7 +3317,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [hfFocused, effectivePageIndex, handleHfDefChange],
+    [hfFocused, effectivePageIndex, handleHfDefChange]
   );
 
   // Insert a {{token}} into the focused text item's template.
@@ -3443,7 +3332,7 @@ export default function EditorPage() {
       });
       handleHfDefChange(next);
     },
-    [hfFocused, effectivePageIndex, handleHfDefChange],
+    [hfFocused, effectivePageIndex, handleHfDefChange]
   );
 
   const handleHfCloseZone = useCallback(() => {
@@ -3500,16 +3389,10 @@ export default function EditorPage() {
       if (!def || !hfFocused || hfFocused.item.type !== "text") return;
       const nextItem = applyTextStylePatch(hfFocused.item, patch);
       const key = resolveZoneKeyForPage(def, effectivePageIndex + 1);
-      const next = updateItemInZone(
-        def,
-        key,
-        hfFocused.band,
-        hfFocused.index,
-        nextItem,
-      );
+      const next = updateItemInZone(def, key, hfFocused.band, hfFocused.index, nextItem);
       handleHfDefChange(next);
     },
-    [hfFocused, effectivePageIndex, handleHfDefChange],
+    [hfFocused, effectivePageIndex, handleHfDefChange]
   );
 
   // The contextual H/F cluster passed to the toolbar while zone mode is active.
@@ -3523,13 +3406,7 @@ export default function EditorPage() {
             canInsertToken: hfFocused?.item.type === "text",
           }
         : undefined,
-    [
-      hfEditMode,
-      hfFocused,
-      handleHfInsertImage,
-      handleHfInsertToken,
-      handleHfCloseZone,
-    ],
+    [hfEditMode, hfFocused, handleHfInsertImage, handleHfInsertToken, handleHfCloseZone]
   );
 
   // SL3 — localised badge for the active page's zone scope (first page / even /
@@ -3571,7 +3448,7 @@ export default function EditorPage() {
         description: t("watermark.appliedDescription"),
       });
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // Compression appliquée au document courant (mode « Appliquer au
@@ -3587,7 +3464,7 @@ export default function EditorPage() {
         description: t("compress.appliedDescription"),
       });
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // OCR « PDF cherchable » appliqué : le binaire contient désormais un
@@ -3602,7 +3479,7 @@ export default function EditorPage() {
         description: t("ocr.appliedDescription"),
       });
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // Apply the PII redaction zones drawn on the active page. The zones are
@@ -3661,14 +3538,7 @@ export default function EditorPage() {
         setRedactBusy(false);
       }
     })();
-  }, [
-    adoptModifiedPdf,
-    canvasHandle,
-    effectivePage,
-    effectivePageIndex,
-    toast,
-    t,
-  ]);
+  }, [adoptModifiedPdf, canvasHandle, effectivePage, effectivePageIndex, toast, t]);
 
   // Discard every redaction zone drawn on the active page without applying.
   const handleRedactClear = useCallback(() => {
@@ -3723,7 +3593,47 @@ export default function EditorPage() {
         }
       })();
     },
-    [getPreparedBlob, adoptModifiedPdf, effectivePageIndex, toast, t],
+    [getPreparedBlob, adoptModifiedPdf, effectivePageIndex, toast, t]
+  );
+
+  const handleSetImageAlt = useCallback(
+    async ({ page, index, alt }: { page: number; index: number; alt: string }) => {
+      try {
+        await getPreparedBlob();
+        const pdfFile = currentPdfFileRef.current;
+        if (!pdfFile) throw new Error("image-alt: no document");
+        const form = new FormData();
+        form.append("file", pdfFile, pdfFile.name);
+        form.append("page", String(page));
+        form.append("imageIndex", String(index));
+        form.append("alt", alt);
+        const token = await getAuthToken();
+        const response = await fetch("/api/pdf/image-alt", {
+          method: "POST",
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          body: form,
+        });
+        if (!response.ok) throw new Error(`image-alt ${response.status}`);
+        const blob = new Blob([await response.arrayBuffer()], {
+          type: "application/pdf",
+        });
+        adoptModifiedPdf(blob, { reparse: true });
+        toast({
+          title: t("imageAlt.appliedTitle"),
+          description: t("imageAlt.appliedDescription"),
+        });
+      } catch (error) {
+        clientLogger.error("[editor] set image alt failed:", error);
+        toast({
+          title: t("imageAlt.errorTitle"),
+          description: t("imageAlt.errorDescription"),
+          variant: "destructive",
+        });
+        throw error;
+      }
+    },
+    [getPreparedBlob, adoptModifiedPdf, toast, t]
   );
 
   // Bake a freehand pencil stroke as a real `/Ink` annotation (engine `addInk`).
@@ -3748,8 +3658,7 @@ export default function EditorPage() {
               .join("");
           }
           const rgb = /^[0-9a-fA-F]{6}$/.test(hex) ? parseInt(hex, 16) : 0x000000;
-          const lineWidth =
-            Number.isFinite(strokeWidth) && strokeWidth > 0 ? strokeWidth : 2;
+          const lineWidth = Number.isFinite(strokeWidth) && strokeWidth > 0 ? strokeWidth : 2;
           const { getAuthToken } = await import("@/lib/api");
           const token = await getAuthToken();
           const form = new FormData();
@@ -3783,15 +3692,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [
-      getPreparedBlob,
-      adoptModifiedPdf,
-      effectivePageIndex,
-      strokeColor,
-      strokeWidth,
-      toast,
-      t,
-    ],
+    [getPreparedBlob, adoptModifiedPdf, effectivePageIndex, strokeColor, strokeWidth, toast, t]
   );
 
   // On-demand OCR + semantic indexing of the document (#85). Runs OCR on the
@@ -3879,19 +3780,18 @@ export default function EditorPage() {
         description: t("sign.appliedDescription"),
       });
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   const handlePageRotate = useCallback(
-    (pageIndex: number) =>
-      runPageOperation('rotate', { pageNumber: pageIndex + 1, degrees: 90 }),
-    [runPageOperation],
+    (pageIndex: number) => runPageOperation("rotate", { pageNumber: pageIndex + 1, degrees: 90 }),
+    [runPageOperation]
   );
 
   const handleAddPage = useCallback(async () => {
     // afterPage=pages.length inserts at the end. pdf-engine treats it as
     // 1-indexed insertion point, so we pass the current page count as-is.
-    const ok = await runPageOperation('add', { afterPage: pages.length });
+    const ok = await runPageOperation("add", { afterPage: pages.length });
     if (ok) addPageLocal();
   }, [runPageOperation, pages.length, addPageLocal]);
 
@@ -3906,28 +3806,22 @@ export default function EditorPage() {
       format: PageFormat,
       orientation: PageOrientation,
       position: AddPagePosition,
-      custom?: PageFormatPoints,
+      custom?: PageFormatPoints
     ) => {
       const { afterPage, width, height } = addPageParams(
         format,
         orientation,
         position,
         { currentPageIndex: effectivePageIndex, pageCount: pages.length },
-        custom,
+        custom
       );
-      const ok = await runPageOperation('add', { afterPage, width, height });
+      const ok = await runPageOperation("add", { afterPage, width, height });
       if (!ok) return;
       addPageLocal();
       const def = hfDefRef.current;
       if (def && !isRunningHeaderFooterEmpty(def)) scheduleHfBake();
     },
-    [
-      effectivePageIndex,
-      pages.length,
-      runPageOperation,
-      addPageLocal,
-      scheduleHfBake,
-    ],
+    [effectivePageIndex, pages.length, runPageOperation, addPageLocal, scheduleHfBake]
   );
 
   // --- Insert menu (Word-like) ------------------------------------------------
@@ -3967,7 +3861,7 @@ export default function EditorPage() {
         } as Element);
       }
     },
-    [currentPage, handleElementAdded],
+    [currentPage, handleElementAdded]
   );
 
   /**
@@ -4024,10 +3918,7 @@ export default function EditorPage() {
           const r = webRectToPdf(target.bounds, geo);
           fd.append("action", "addGotoLinkNamed");
           fd.append("page", String(effectivePageIndex + 1));
-          fd.append(
-            "rect",
-            JSON.stringify({ x: r.x, y: r.y, w: r.width, h: r.height }),
-          );
+          fd.append("rect", JSON.stringify({ x: r.x, y: r.y, w: r.width, h: r.height }));
           fd.append("name", value.name);
         }
 
@@ -4040,7 +3931,7 @@ export default function EditorPage() {
 
         if (value.kind === "namedCreate") {
           setCreatedNamedDests((prev) =>
-            prev.includes(value.name) ? prev : [...prev, value.name],
+            prev.includes(value.name) ? prev : [...prev, value.name]
           );
           toast({ title: t("links.toasts.namedDestCreated", { name: value.name }) });
         } else {
@@ -4066,7 +3957,7 @@ export default function EditorPage() {
       effectivePageIndex,
       toast,
       t,
-    ],
+    ]
   );
 
   /**
@@ -4114,7 +4005,7 @@ export default function EditorPage() {
         toast({ variant: "destructive", title: t("svg.toasts.failed") });
       }
     },
-    [getPreparedBlob, adoptModifiedPdf, effectivePage, effectivePageIndex, toast, t],
+    [getPreparedBlob, adoptModifiedPdf, effectivePage, effectivePageIndex, toast, t]
   );
 
   /** Remove the hyperlink from the selected text element. */
@@ -4147,7 +4038,7 @@ export default function EditorPage() {
         goToPage(idx + 1);
       }
     },
-    [effectivePageIndex, runPageOperation, addPageLocal, goToPage],
+    [effectivePageIndex, runPageOperation, addPageLocal, goToPage]
   );
 
   /**
@@ -4165,54 +4056,57 @@ export default function EditorPage() {
         content: next,
       } as Partial<Element>);
     },
-    [selectedTextElements, handleElementUpdate],
+    [selectedTextElements, handleElementUpdate]
   );
 
   const handleDuplicatePage = useCallback(
     async (pageIndex: number) => {
-      const ok = await runPageOperation('copy', {
+      const ok = await runPageOperation("copy", {
         pageNumber: pageIndex + 1,
         insertAfter: pageIndex + 1,
       });
       if (ok) duplicatePageLocal(pageIndex);
     },
-    [runPageOperation, duplicatePageLocal],
+    [runPageOperation, duplicatePageLocal]
   );
 
   const handleDeletePage = useCallback(
     async (pageIndex: number) => {
       // pdf-engine refuses to delete the last remaining page; guard locally.
       if (pages.length <= 1) return;
-      const ok = await runPageOperation('delete', { pageNumber: pageIndex + 1 });
+      const ok = await runPageOperation("delete", { pageNumber: pageIndex + 1 });
       if (ok) deletePageLocal(pageIndex);
     },
-    [runPageOperation, pages.length, deletePageLocal],
+    [runPageOperation, pages.length, deletePageLocal]
   );
 
   const handleReorderPages = useCallback(
     async (fromIndex: number, toIndex: number) => {
-      const ok = await runPageOperation('move', {
+      const ok = await runPageOperation("move", {
         fromPage: fromIndex + 1,
         toPage: toIndex + 1,
       });
       if (ok) reorderPagesLocal(fromIndex, toIndex);
     },
-    [runPageOperation, reorderPagesLocal],
+    [runPageOperation, reorderPagesLocal]
   );
 
-  const handlePageExtract = useCallback(async (pageIndex: number) => {
-    if (!currentPdfFile) return;
-    try {
-      const result = await pageOperation.mutateAsync({
-        file: currentPdfFile,
-        operation: 'extract',
-        params: { pageNumbers: [pageIndex + 1] },
-      });
-      downloadBlob(result as Blob, `page-${pageIndex + 1}.pdf`);
-    } catch (err) {
-      clientLogger.error('[editor] Extract failed:', err);
-    }
-  }, [currentPdfFile, pageOperation]);
+  const handlePageExtract = useCallback(
+    async (pageIndex: number) => {
+      if (!currentPdfFile) return;
+      try {
+        const result = await pageOperation.mutateAsync({
+          file: currentPdfFile,
+          operation: "extract",
+          params: { pageNumbers: [pageIndex + 1] },
+        });
+        downloadBlob(result as Blob, `page-${pageIndex + 1}.pdf`);
+      } catch (err) {
+        clientLogger.error("[editor] Extract failed:", err);
+      }
+    },
+    [currentPdfFile, pageOperation]
+  );
 
   // --- Resize page (Word-like "page size") ----------------------------------
   // 0-based index of the page targeted by the resize dialog (null = closed).
@@ -4228,13 +4122,13 @@ export default function EditorPage() {
     async (size: { width: number; height: number }) => {
       const idx = resizePageIndex;
       if (idx === null) return;
-      await runPageOperation('resize', {
+      await runPageOperation("resize", {
         pageNumber: idx + 1,
         width: size.width,
         height: size.height,
       });
     },
-    [resizePageIndex, runPageOperation],
+    [resizePageIndex, runPageOperation]
   );
 
   // --- Outline (TOC) editing -------------------------------------------------
@@ -4248,24 +4142,24 @@ export default function EditorPage() {
         try {
           const bytes = new Uint8Array(await file.arrayBuffer());
           const { bytes: next } = await bakeOutline(bytes, outline);
-          adoptModifiedPdf(new Blob([next], { type: 'application/pdf' }), {
+          adoptModifiedPdf(new Blob([next], { type: "application/pdf" }), {
             reparse: false,
           });
           toast({
-            title: t('toc.appliedTitle'),
-            description: t('toc.appliedDescription'),
+            title: t("toc.appliedTitle"),
+            description: t("toc.appliedDescription"),
           });
         } catch (err) {
-          clientLogger.error('[editor] outline bake failed:', err);
+          clientLogger.error("[editor] outline bake failed:", err);
           toast({
-            title: t('toc.errorTitle'),
-            description: t('toc.errorDescription'),
-            variant: 'destructive',
+            title: t("toc.errorTitle"),
+            description: t("toc.errorDescription"),
+            variant: "destructive",
           });
         }
       })();
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // --- Chapter detection (#96) ----------------------------------------------
@@ -4342,7 +4236,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [effectivePageIndex, adoptModifiedPdf, toast, t],
+    [effectivePageIndex, adoptModifiedPdf, toast, t]
   );
 
   // ── Word-like in-place text-run restyle (setTextRunStyle) ───────────────────
@@ -4353,15 +4247,7 @@ export default function EditorPage() {
   // panel passes the active page (single + continuous), the engine run `index`,
   // and the chosen `spans`.
   const handleApplyTextStyle = useCallback(
-    ({
-      page,
-      index,
-      spans,
-    }: {
-      page: number;
-      index: number;
-      spans: TextRunStyleSpan[];
-    }) => {
+    ({ page, index, spans }: { page: number; index: number; spans: TextRunStyleSpan[] }) => {
       const file = currentPdfFileRef.current;
       if (!file) return;
       void (async () => {
@@ -4396,7 +4282,7 @@ export default function EditorPage() {
         }
       })();
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // ── Native annotation inventory + removal (annotations / removeAnnotation) ──
@@ -4404,27 +4290,26 @@ export default function EditorPage() {
   // annotation's `{page, index}`. Remove deletes structurally (action="remove")
   // then adopts + re-parses the new PDF — the panel re-fetches the list, since
   // per-page indices shift after a removal.
-  const handleListAnnotations =
-    useCallback(async (): Promise<NativeAnnotationItem[]> => {
-      const file = currentPdfFileRef.current;
-      if (!file) return [];
-      const form = new FormData();
-      form.append("file", file, file.name);
-      form.append("action", "list");
-      const res = await fetch("/api/pdf/annotations", {
-        method: "POST",
-        credentials: "include",
-        body: form,
-      });
-      if (!res.ok) {
-        throw new Error(`annotations list returned ${res.status}`);
-      }
-      const data = (await res.json()) as {
-        success?: boolean;
-        annotations?: NativeAnnotationItem[];
-      };
-      return Array.isArray(data.annotations) ? data.annotations : [];
-    }, []);
+  const handleListAnnotations = useCallback(async (): Promise<NativeAnnotationItem[]> => {
+    const file = currentPdfFileRef.current;
+    if (!file) return [];
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("action", "list");
+    const res = await fetch("/api/pdf/annotations", {
+      method: "POST",
+      credentials: "include",
+      body: form,
+    });
+    if (!res.ok) {
+      throw new Error(`annotations list returned ${res.status}`);
+    }
+    const data = (await res.json()) as {
+      success?: boolean;
+      annotations?: NativeAnnotationItem[];
+    };
+    return Array.isArray(data.annotations) ? data.annotations : [];
+  }, []);
 
   const handleRemoveAnnotation = useCallback(
     async (page: number, index: number): Promise<void> => {
@@ -4459,7 +4344,7 @@ export default function EditorPage() {
         });
       }
     },
-    [adoptModifiedPdf, toast, t],
+    [adoptModifiedPdf, toast, t]
   );
 
   // --- PII auto-detect redaction --------------------------------------------
@@ -4467,9 +4352,9 @@ export default function EditorPage() {
   // Fill & Sign — signature/initials capture dialog visibility + preset kind
   // (the toolbar exposes Signature and Paraphe as two distinct entries).
   const [signatureDialogOpen, setSignatureDialogOpen] = useState(false);
-  const [signatureDialogKind, setSignatureDialogKind] = useState<
-    "signature" | "initials"
-  >("signature");
+  const [signatureDialogKind, setSignatureDialogKind] = useState<"signature" | "initials">(
+    "signature"
+  );
 
   // Redact every auto-detected PII region (whole text runs) across the whole
   // document. Reuses the manual redaction baking path: build per-page geometry,
@@ -4493,25 +4378,25 @@ export default function EditorPage() {
         try {
           const bytes = new Uint8Array(await file.arrayBuffer());
           const { bytes: next } = await redactDocument(bytes, rectsByPage);
-          adoptModifiedPdf(new Blob([next], { type: 'application/pdf' }));
+          adoptModifiedPdf(new Blob([next], { type: "application/pdf" }));
           setShowRedactPiiDialog(false);
           toast({
-            title: t('redact.appliedTitle'),
-            description: t('redact.appliedDescription'),
+            title: t("redact.appliedTitle"),
+            description: t("redact.appliedDescription"),
           });
         } catch (err) {
-          clientLogger.error('[editor] PII redaction failed:', err);
+          clientLogger.error("[editor] PII redaction failed:", err);
           toast({
-            title: t('redact.errorTitle'),
-            description: t('redact.errorDescription'),
-            variant: 'destructive',
+            title: t("redact.errorTitle"),
+            description: t("redact.errorDescription"),
+            variant: "destructive",
           });
         } finally {
           setRedactBusy(false);
         }
       })();
     },
-    [pages, adoptModifiedPdf, toast, t],
+    [pages, adoptModifiedPdf, toast, t]
   );
 
   const handleToggleContentEdit = useCallback(() => {
@@ -4530,9 +4415,12 @@ export default function EditorPage() {
 
   // Handler pour la navigation TOC. pageNumber is 1-indexed; navigateToPage
   // expects 0-indexed and scrolls the page into view in continuous mode.
-  const handleNavigateToPage = useCallback((pageNumber: number) => {
-    navigateToPage(pageNumber - 1, "start");
-  }, [navigateToPage]);
+  const handleNavigateToPage = useCallback(
+    (pageNumber: number) => {
+      navigateToPage(pageNumber - 1, "start");
+    },
+    [navigateToPage]
+  );
 
   // Handler pour la visibilité d'un calque (= élément de la page).
   // Décision produit : le masquage est un OUTIL D'ÉDITION uniquement — un
@@ -4543,11 +4431,7 @@ export default function EditorPage() {
   // ré-applique l'état au prochain loadPage (navigation de page).
   const handleElementVisibilityChange = useCallback(
     (elementId: string, visible: boolean) => {
-      clientLogger.debug(
-        "[editor] Element visibility changed:",
-        elementId,
-        visible,
-      );
+      clientLogger.debug("[editor] Element visibility changed:", elementId, visible);
       // 1. Canvas Fabric (effet visuel immédiat, désélection si masqué)
       canvasHandle?.setElementVisibility(elementId, visible);
       // 2. Scene graph React (source de vérité du panel + des re-renders)
@@ -4558,7 +4442,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [canvasHandle, updateElementInPage, emitElementUpdate, setDirty, saveWithPriority],
+    [canvasHandle, updateElementInPage, emitElementUpdate, setDirty, saveWithPriority]
   );
 
   // Handler pour le verrouillage d'un calque (= élément de la page).
@@ -4574,7 +4458,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [canvasHandle, updateElementInPage, emitElementUpdate, setDirty, saveWithPriority],
+    [canvasHandle, updateElementInPage, emitElementUpdate, setDirty, saveWithPriority]
   );
 
   // Sélectionner un élément depuis le panneau calques : le canvas le passe en
@@ -4592,7 +4476,7 @@ export default function EditorPage() {
       // Page propriétaire de l'élément (le scene graph est la source de vérité,
       // indépendamment du layout single/continu).
       const ownerPageIndex = pages.findIndex((p) =>
-        p.elements.some((e) => e.elementId === elementId),
+        p.elements.some((e) => e.elementId === elementId)
       );
       // Inconnu du scene graph : tenter quand même sur le canvas courant (ne
       // régresse pas le mode single-page où tout vit sur l'unique canvas).
@@ -4612,7 +4496,7 @@ export default function EditorPage() {
       pendingLayerSelectRef.current = elementId;
       navigateToPage(ownerPageIndex, "center");
     },
-    [pages, effectivePageIndex, canvasHandle, navigateToPage],
+    [pages, effectivePageIndex, canvasHandle, navigateToPage]
   );
 
   // Rejoue une sélection de calque différée (mode continu) dès que le canvas de
@@ -4638,7 +4522,7 @@ export default function EditorPage() {
     (elementIds: string[]) => {
       canvasHandle?.selectElements(elementIds);
     },
-    [canvasHandle],
+    [canvasHandle]
   );
 
   // ── User layers (Phase 2 "Layer Groups") ─────────────────────────────────
@@ -4661,7 +4545,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [deleteLayer, setDirty, saveWithPriority],
+    [deleteLayer, setDirty, saveWithPriority]
   );
 
   const handleLayerRename = useCallback(
@@ -4670,7 +4554,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [renameLayer, setDirty, saveWithPriority],
+    [renameLayer, setDirty, saveWithPriority]
   );
 
   const handleLayerReorder = useCallback(
@@ -4679,7 +4563,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [reorderLayer, setDirty, saveWithPriority],
+    [reorderLayer, setDirty, saveWithPriority]
   );
 
   const handleLayerVisibilityChange = useCallback(
@@ -4687,9 +4571,7 @@ export default function EditorPage() {
       // Cascade member element flags in the scene graph (single pass).
       setLayerVisible(layerId, visible);
       // Mirror onto canvas + collaboration for each loaded member element.
-      const members = (effectivePage?.elements ?? []).filter(
-        (el) => el.layerId === layerId,
-      );
+      const members = (effectivePage?.elements ?? []).filter((el) => el.layerId === layerId);
       for (const el of members) {
         canvasHandle?.setElementVisibility(el.elementId, visible);
         emitElementUpdate(el.elementId, { visible });
@@ -4697,22 +4579,13 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [
-      setLayerVisible,
-      effectivePage,
-      canvasHandle,
-      emitElementUpdate,
-      setDirty,
-      saveWithPriority,
-    ],
+    [setLayerVisible, effectivePage, canvasHandle, emitElementUpdate, setDirty, saveWithPriority]
   );
 
   const handleLayerLockChange = useCallback(
     (layerId: string, locked: boolean) => {
       setLayerLocked(layerId, locked);
-      const members = (effectivePage?.elements ?? []).filter(
-        (el) => el.layerId === layerId,
-      );
+      const members = (effectivePage?.elements ?? []).filter((el) => el.layerId === layerId);
       for (const el of members) {
         canvasHandle?.setElementLocked(el.elementId, locked);
         emitElementUpdate(el.elementId, { locked });
@@ -4720,14 +4593,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [
-      setLayerLocked,
-      effectivePage,
-      canvasHandle,
-      emitElementUpdate,
-      setDirty,
-      saveWithPriority,
-    ],
+    [setLayerLocked, effectivePage, canvasHandle, emitElementUpdate, setDirty, saveWithPriority]
   );
 
   const handleAssignElementToLayer = useCallback(
@@ -4737,7 +4603,7 @@ export default function EditorPage() {
       setDirty(true);
       saveWithPriority("debounced");
     },
-    [assignElementToLayer, emitElementUpdate, setDirty, saveWithPriority],
+    [assignElementToLayer, emitElementUpdate, setDirty, saveWithPriority]
   );
 
   // ── Native OCG (PDF "layers") mutations ───────────────────────────────────
@@ -4750,7 +4616,7 @@ export default function EditorPage() {
       operation: {
         action: "visibility" | "locked" | "remove";
         value?: boolean;
-      },
+      }
     ) => {
       const file = currentPdfFileRef.current;
       if (!file) return;
@@ -4768,28 +4634,28 @@ export default function EditorPage() {
         setOcgBusyIds((prev) => prev.filter((id) => id !== ocgId));
       }
     },
-    [applyOcgLayers, adoptModifiedPdf],
+    [applyOcgLayers, adoptModifiedPdf]
   );
 
   const handleOcgVisibilityChange = useCallback(
     (ocgId: number, visible: boolean) => {
       void runOcgOperation(ocgId, { action: "visibility", value: visible });
     },
-    [runOcgOperation],
+    [runOcgOperation]
   );
 
   const handleOcgLockChange = useCallback(
     (ocgId: number, locked: boolean) => {
       void runOcgOperation(ocgId, { action: "locked", value: locked });
     },
-    [runOcgOperation],
+    [runOcgOperation]
   );
 
   const handleOcgRemove = useCallback(
     (ocgId: number) => {
       void runOcgOperation(ocgId, { action: "remove" });
     },
-    [runOcgOperation],
+    [runOcgOperation]
   );
 
   // Delete an existing PDF annotation from the Annotations panel. Reuses the
@@ -4811,7 +4677,7 @@ export default function EditorPage() {
         void handleElementRemoved(elementId);
       }
     },
-    [canvasHandle, handleElementRemoved, setDirty, saveWithPriority],
+    [canvasHandle, handleElementRemoved, setDirty, saveWithPriority]
   );
 
   // Handler pour le téléchargement de fichiers embarqués
@@ -4830,9 +4696,7 @@ export default function EditorPage() {
   // returned binary. No re-parse: attachments don't move any page element. The
   // panel list is overridden optimistically until the next reload, when
   // useDocument re-parses `embeddedFiles` from the saved binary (authoritative).
-  const [attachmentsOverride, setAttachmentsOverride] = useState<
-    EmbeddedFileObject[] | null
-  >(null);
+  const [attachmentsOverride, setAttachmentsOverride] = useState<EmbeddedFileObject[] | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
 
   // A fresh parse (document reload / page-op re-parse) is authoritative — drop
@@ -4894,7 +4758,7 @@ export default function EditorPage() {
         setAttachmentBusy(false);
       }
     },
-    [getPreparedBlob, adoptModifiedPdf, embeddedFiles, toAttachmentView, toast, t],
+    [getPreparedBlob, adoptModifiedPdf, embeddedFiles, toAttachmentView, toast, t]
   );
 
   const handleRemoveAttachment = useCallback(
@@ -4917,7 +4781,7 @@ export default function EditorPage() {
         const working = await resp.blob();
         adoptModifiedPdf(working, { reparse: false });
         setAttachmentsOverride((prev) =>
-          (prev ?? embeddedFiles).filter((f) => f.fileId !== file.fileId),
+          (prev ?? embeddedFiles).filter((f) => f.fileId !== file.fileId)
         );
         toast({ title: t("attachments.toasts.removed") });
       } catch (err) {
@@ -4927,29 +4791,32 @@ export default function EditorPage() {
         setAttachmentBusy(false);
       }
     },
-    [getPreparedBlob, adoptModifiedPdf, embeddedFiles, toast, t],
+    [getPreparedBlob, adoptModifiedPdf, embeddedFiles, toast, t]
   );
 
   // Handler pour les clics sur les liens hypertexte
-  const handleHyperlinkClick = useCallback((linkUrl?: string | null, linkPage?: number | null) => {
-    if (linkUrl) {
-      // Un lien provient du PDF (source non fiable) : n'ouvrir QUE du http(s).
-      // Bloque les schemes dangereux (javascript:, data:, file:…) → anti-XSS,
-      // + noopener,noreferrer pour couper l'accès à window.opener.
-      try {
-        const parsed = new URL(linkUrl, window.location.href);
-        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-          window.open(parsed.toString(), "_blank", "noopener,noreferrer");
-        } else {
-          clientLogger.warn("[editor] Blocked non-http(s) hyperlink", parsed.protocol);
+  const handleHyperlinkClick = useCallback(
+    (linkUrl?: string | null, linkPage?: number | null) => {
+      if (linkUrl) {
+        // Un lien provient du PDF (source non fiable) : n'ouvrir QUE du http(s).
+        // Bloque les schemes dangereux (javascript:, data:, file:…) → anti-XSS,
+        // + noopener,noreferrer pour couper l'accès à window.opener.
+        try {
+          const parsed = new URL(linkUrl, window.location.href);
+          if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+            window.open(parsed.toString(), "_blank", "noopener,noreferrer");
+          } else {
+            clientLogger.warn("[editor] Blocked non-http(s) hyperlink", parsed.protocol);
+          }
+        } catch {
+          clientLogger.warn("[editor] Invalid hyperlink URL", linkUrl);
         }
-      } catch {
-        clientLogger.warn("[editor] Invalid hyperlink URL", linkUrl);
+      } else if (linkPage) {
+        navigateToPage(linkPage - 1, "start"); // linkPage is 1-indexed
       }
-    } else if (linkPage) {
-      navigateToPage(linkPage - 1, "start"); // linkPage is 1-indexed
-    }
-  }, [navigateToPage]);
+    },
+    [navigateToPage]
+  );
 
   // Handler pour l'ajout d'image
   const handleAddImage = useCallback(() => {
@@ -4966,30 +4833,24 @@ export default function EditorPage() {
   // Ouvre le dialog de capture (dessin / texte / import) préréglé sur le kind
   // demandé (signature ou paraphe). Insertion LIBRE (toolbar) : aucun widget
   // cible.
-  const handleInsertSignature = useCallback(
-    (kind?: "signature" | "initials") => {
-      signatureTargetRef.current = null;
-      setSignatureDialogKind(kind ?? "signature");
-      setSignatureDialogOpen(true);
-    },
-    [],
-  );
+  const handleInsertSignature = useCallback((kind?: "signature" | "initials") => {
+    signatureTargetRef.current = null;
+    setSignatureDialogKind(kind ?? "signature");
+    setSignatureDialogOpen(true);
+  }, []);
 
   // Remplir & Signer : clic sur un WIDGET SIGNATURE du PDF → ouvre le dialog
   // de capture en mémorisant le rect ET l'identité du widget ; la signature
   // capturée y sera AJUSTÉE (ratio préservé, centrée) au lieu d'un placement
   // libre, et l'image posée restera liée au widget (clic suivant = sélection).
-  const handleSignatureFieldClick = useCallback(
-    (element: FormFieldElement) => {
-      signatureTargetRef.current = {
-        ...element.bounds,
-        widgetId: element.elementId,
-      };
-      setSignatureDialogKind("signature");
-      setSignatureDialogOpen(true);
-    },
-    [],
-  );
+  const handleSignatureFieldClick = useCallback((element: FormFieldElement) => {
+    signatureTargetRef.current = {
+      ...element.bounds,
+      widgetId: element.elementId,
+    };
+    setSignatureDialogKind("signature");
+    setSignatureDialogOpen(true);
+  }, []);
 
   // Insère la signature/paraphe capturé comme élément image, déplaçable et
   // redimensionnable, exactement comme un ajout d'image (même chemin de save).
@@ -4998,42 +4859,27 @@ export default function EditorPage() {
   // marque fraîchement posée soit immédiatement saisissable (déplacement /
   // redimensionnement sans friction).
   const handleSignatureInsert = useCallback(
-    (sig: {
-      dataUrl: string;
-      width: number;
-      height: number;
-      kind: "signature" | "initials";
-    }) => {
+    (sig: { dataUrl: string; width: number; height: number; kind: "signature" | "initials" }) => {
       const target = signatureTargetRef.current;
       signatureTargetRef.current = null;
-      canvasHandle?.addImage(
-        sig.dataUrl,
-        sig.width,
-        sig.height,
-        target ?? undefined,
-      );
+      canvasHandle?.addImage(sig.dataUrl, sig.width, sig.height, target ?? undefined);
       setSignatureDialogOpen(false);
       setActiveTool("select");
       setDirty(true);
       saveWithPriority("immediate");
     },
-    [canvasHandle, setActiveTool, setDirty, saveWithPriority],
+    [canvasHandle, setActiveTool, setDirty, saveWithPriority]
   );
 
   // Insertion UN-CLIC d'une marque du compte depuis le dropdown de la toolbar
   // (placement libre — jamais un widget cible, le dropdown n'est pas atteignable
   // pendant le dialog modal de capture).
   const handleInsertSavedSignature = useCallback(
-    (sig: {
-      dataUrl: string;
-      width: number;
-      height: number;
-      kind: "signature" | "initials";
-    }) => {
+    (sig: { dataUrl: string; width: number; height: number; kind: "signature" | "initials" }) => {
       signatureTargetRef.current = null;
       handleSignatureInsert(sig);
     },
-    [handleSignatureInsert],
+    [handleSignatureInsert]
   );
 
   // Handler pour le chargement de l'image
@@ -5083,10 +4929,7 @@ export default function EditorPage() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignorer si on est dans un input
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
 
@@ -5101,10 +4944,7 @@ export default function EditorPage() {
       }
 
       // Ctrl/Cmd + Shift + Z or Ctrl/Cmd + Y - Redo
-      if (
-        (cmdOrCtrl && e.shiftKey && e.key === "z") ||
-        (cmdOrCtrl && e.key === "y")
-      ) {
+      if ((cmdOrCtrl && e.shiftKey && e.key === "z") || (cmdOrCtrl && e.key === "y")) {
         e.preventDefault();
         handleRedo();
         return;
@@ -5297,14 +5137,12 @@ export default function EditorPage() {
     return (
       <div className="flex h-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-center">
-          <AlertCircle className="h-12 w-12 text-destructive" />
+          <AlertCircle className="text-destructive h-12 w-12" />
           <div>
             <h2 className="text-lg font-semibold">{t("error.title")}</h2>
             <p className="text-muted-foreground">{error}</p>
           </div>
-          <Button onClick={() => router.push("/documents")}>
-            {t("error.backToDocuments")}
-          </Button>
+          <Button onClick={() => router.push("/documents")}>{t("error.backToDocuments")}</Button>
         </div>
       </div>
     );
@@ -5327,7 +5165,7 @@ export default function EditorPage() {
     : t("notSaved");
 
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className="bg-background flex h-screen flex-col">
       {/* Hidden file input for image upload */}
       <input
         ref={fileInputRef}
@@ -5343,7 +5181,7 @@ export default function EditorPage() {
       {remoteBinaryUpdatePending ? (
         <div
           role="status"
-          className="fixed left-1/2 top-3 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow-md dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+          className="fixed top-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow-md dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
         >
           <span>{t("collab.documentUpdated")}</span>
           <Button size="sm" variant="outline" onClick={performRemoteReload}>
@@ -5370,7 +5208,7 @@ export default function EditorPage() {
                   onChange={(e) => setEditedName(e.target.value)}
                   onKeyDown={handleNameKeyDown}
                   onBlur={handleConfirmRename}
-                  className="text-base font-semibold bg-transparent border-b-2 border-primary outline-none px-1 py-0.5 min-w-[120px] sm:min-w-[200px]"
+                  className="border-primary min-w-[120px] border-b-2 bg-transparent px-1 py-0.5 text-base font-semibold outline-none sm:min-w-[200px]"
                   placeholder={t("untitled")}
                 />
                 <Button
@@ -5393,15 +5231,18 @@ export default function EditorPage() {
                 </Button>
               </div>
             ) : (
-              <div className="flex min-w-0 items-center gap-1 group cursor-pointer" onClick={handleStartRename}>
-                <h1 className="min-w-0 truncate text-base font-semibold hover:text-primary transition-colors">
+              <div
+                className="group flex min-w-0 cursor-pointer items-center gap-1"
+                onClick={handleStartRename}
+              >
+                <h1 className="hover:text-primary min-w-0 truncate text-base font-semibold transition-colors">
                   {name || t("untitled")}
-                  {isDirty && <span className="ml-1 text-muted-foreground">*</span>}
+                  {isDirty && <span className="text-muted-foreground ml-1">*</span>}
                 </h1>
-                <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+                <Pencil className="text-muted-foreground h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-muted-foreground text-xs">
               {t("pageIndicator", {
                 current: currentPageIndex + 1,
                 total: pages.length,
@@ -5418,7 +5259,7 @@ export default function EditorPage() {
 
           {/* Indicateur de connexion WebSocket */}
           <div
-            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            className="text-muted-foreground flex items-center gap-1.5 text-xs"
             title={isConnected ? t("connection.connected") : t("connection.disconnected")}
           >
             {isConnected ? (
@@ -5456,11 +5297,7 @@ export default function EditorPage() {
             onClick={save}
             disabled={saving || !isDirty}
           >
-            {saving ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="h-4 w-4" />
-            )}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span className="hidden sm:inline">{t("save")}</span>
           </Button>
 
@@ -5497,11 +5334,7 @@ export default function EditorPage() {
                 <Download className="mr-2 h-4 w-4" />
                 <span>{t("export")}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                className="md:hidden"
-                onClick={save}
-                disabled={saving || !isDirty}
-              >
+              <DropdownMenuItem className="md:hidden" onClick={save} disabled={saving || !isDirty}>
                 {saving ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
@@ -5517,20 +5350,17 @@ export default function EditorPage() {
                 <RotateCcw className="mr-2 h-4 w-4" />
                 <div className="flex flex-col">
                   <span>Restaurer l&apos;original (v1)</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-muted-foreground text-xs">
                     Repart du PDF d&apos;origine, archive les modifications
                   </span>
                 </div>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={handleFlattenPdf}
-                disabled={!currentPdfFile}
-              >
+              <DropdownMenuItem onClick={handleFlattenPdf} disabled={!currentPdfFile}>
                 <Download className="mr-2 h-4 w-4" />
                 <div className="flex flex-col">
                   <span>Aplatir et télécharger</span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-muted-foreground text-xs">
                     Fusionne les calques en une couche unique
                   </span>
                 </div>
@@ -5628,9 +5458,7 @@ export default function EditorPage() {
               {/* Universal export (#84): lower the current document into any
                   editable format via the GigaPDF SDK, entirely client-side. */}
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>
-                {t("office.exportEditableGroup")}
-              </DropdownMenuLabel>
+              <DropdownMenuLabel>{t("office.exportEditableGroup")}</DropdownMenuLabel>
               {SDK_EXPORT_ITEMS.map(({ format, icon: Icon, labelKey }) => (
                 <DropdownMenuItem
                   key={format}
@@ -5683,7 +5511,7 @@ export default function EditorPage() {
             // scroller has mounted (next frame).
             activatePage(effectivePageIndex);
             requestAnimationFrame(() =>
-              continuousViewRef.current?.scrollToPage(effectivePageIndex, "start"),
+              continuousViewRef.current?.scrollToPage(effectivePageIndex, "start")
             );
           } else {
             // Leaving continuous: single-page view follows the active page.
@@ -5749,9 +5577,7 @@ export default function EditorPage() {
         hfOnElementStyleChange={hfOnElementStyleChange}
         headerFooterDifferentFirstPage={hfDef?.differentFirstPage ?? false}
         headerFooterDifferentOddEven={hfDef?.differentOddEven ?? false}
-        onToggleHeaderFooterDifferentFirstPage={
-          handleToggleHfDifferentFirstPage
-        }
+        onToggleHeaderFooterDifferentFirstPage={handleToggleHfDifferentFirstPage}
         onToggleHeaderFooterDifferentOddEven={handleToggleHfDifferentOddEven}
         onAddPageFormat={handleAddPageFormat}
         onHeaderFooterApply={handleHeaderFooterApply}
@@ -5813,18 +5639,18 @@ export default function EditorPage() {
             served through the left Sheet (footer PanelLeft button). */}
         <div className="hidden md:flex">
           <PagesSidebar
-          pages={pages}
-          currentPageIndex={effectivePageIndex}
-          onPageSelect={(index) => navigateToPage(index, "start")}
-          onPageAdd={handleAddPage}
-          onPageDelete={handleDeletePage}
-          onPageReorder={handleReorderPages}
-          onPageDuplicate={handleDuplicatePage}
-          previewBaseUrl={process.env.NEXT_PUBLIC_API_URL}
-          onPageRotate={handlePageRotate}
-          onPageExtract={handlePageExtract}
-          onPageResize={handlePageResize}
-          thumbnails={thumbnails}
+            pages={pages}
+            currentPageIndex={effectivePageIndex}
+            onPageSelect={(index) => navigateToPage(index, "start")}
+            onPageAdd={handleAddPage}
+            onPageDelete={handleDeletePage}
+            onPageReorder={handleReorderPages}
+            onPageDuplicate={handleDuplicatePage}
+            previewBaseUrl={process.env.NEXT_PUBLIC_API_URL}
+            onPageRotate={handlePageRotate}
+            onPageExtract={handlePageExtract}
+            onPageResize={handlePageResize}
+            thumbnails={thumbnails}
           />
         </div>
 
@@ -5870,119 +5696,35 @@ export default function EditorPage() {
               onChange={handleHfImageInputChange}
             />
             {isContinuous ? (
-            <ContinuousPageView
-              ref={continuousViewRef}
-              pages={pages}
-              zoom={zoom}
-              pdfFile={currentPdfFile}
-              bakedPageIndices={bakedPageIndices}
-              documentId={documentId}
-              tool={activeTool}
-              activePageIndex={effectivePageIndex}
-              onActivatePage={activatePage}
-              showRulers={showRulers}
-              rulerUnit={rulerUnit}
-              margins={pageMargins}
-              onMarginsCommit={handleMarginsCommit}
-              getFontFaceName={getFontFaceName}
-              fontsLoading={fontsLoading}
-              shapeType={shapeType}
-              annotationType={annotationType}
-              fieldKind={fieldKind}
-              strokeColor={strokeColor}
-              fillColor={fillColor}
-              strokeWidth={strokeWidth}
-              onHyperlinkClick={handleHyperlinkClick}
-              onRedactionMarksChanged={setRedactionMarkCount}
-              fitMode={fitMode}
-              onFitZoomChange={setZoom}
-              // Pinch tactile = zoom MANUEL : sort du mode fit puis setZoom
-              // (même contrat que la molette / les presets de la toolbar).
-              onManualZoomChange={handleManualZoomChange}
-              onElementAdded={handleElementAdded}
-              onInkDrawn={handleAddInk}
-              onElementModified={handleElementModified}
-              onElementReordered={handleElementReordered}
-              onElementRemoved={handleElementRemoved}
-              onSelectionChanged={handleSelectionChanged}
-              onTextSelectionStyleChanged={handleTextSelectionStyleChanged}
-              onCanvasReady={setCanvasHandle}
-              headerFooterActive={hfEditMode}
-              fillSignActive={fillSignActive}
-              onSignatureFieldClick={handleSignatureFieldClick}
-              renderActiveOverlay={(index) => (
-                <>
-                  {/* SL2 — Word-like editable running header/footer bands for the
-                      ACTIVE page (default zone). Overlaid in the same sheet space
-                      as the other overlays; the background raster already excludes
-                      the baked /GPHF band (headerFooterActive), so no doubling. */}
-                  {hfEditMode && hfDef ? (
-                    <HeaderFooterZone
-                      def={hfDef}
-                      onChange={handleHfDefChange}
-                      registry={hfRegistryRef.current}
-                      pxPerPt={zoom}
-                      pageNumber={index + 1}
-                      {...(hfZoneLabel ? { zoneLabel: hfZoneLabel } : {})}
-                      onFocusedTextItemChange={handleHfFocusedChange}
-                    />
-                  ) : null}
-                  {/* P1 — form-fill overlay for the ACTIVE page (parity with the
-                      single-page editor's EditorCanvas `overlay`). PageSlot renders
-                      this inside the active page's sheet (page×zoom space), so the
-                      field rects line up exactly as in single-page mode. */}
-                  {fillSignActive && formFillHighlights.length > 0 ? (
-                    <FormFillOverlay
-                      fields={formFillHighlights}
-                      currentPageIndex={index}
-                      zoom={zoom}
-                      focusedFieldName={focusedFormField}
-                    />
-                  ) : null}
-                  {/* Collaborator cursors for the ACTIVE page only (cursors on
-                      non-active visible pages are intentionally out of scope). */}
-                  <CollaborationOverlay
-                    cursors={cursors}
-                    currentPageId={pages[index]?.pageId}
-                    zoom={zoom}
-                  />
-                  {renderTableEditOverlay()}
-                  {/* Deep content-edit zones for the ACTIVE page — same sheet
-                      space (PageChrome) as the FormFillOverlay above, so they
-                      line up with the glyphs. Background is sampled from the
-                      active page's Fabric canvas via the imperative handle. */}
-                  <ContentEditZones
-                    pageIndex={index}
-                    getPdfCanvas={() => canvasHandle?.getPdfCanvas() ?? null}
-                  />
-                </>
-              )}
-            />
-          ) : (
-            <>
-              <EditorCanvas
-                page={currentPage}
-                documentId={documentId}
-                getFontFaceName={getFontFaceName}
-                fontsLoading={fontsLoading}
-                embeddedFonts={embeddedFonts}
-                tool={activeTool}
+              <ContinuousPageView
+                ref={continuousViewRef}
+                pages={pages}
                 zoom={zoom}
-                fitMode={fitMode}
-                onFitZoomChange={setZoom}
-                // Rulers + draggable margins (same toolbar toggle + commit flow
-                // as the continuous view). Margins for the current page come
-                // from the binary; markers appear only when known.
+                pdfFile={currentPdfFile}
+                bakedPageIndices={bakedPageIndices}
+                documentId={documentId}
+                tool={activeTool}
+                activePageIndex={effectivePageIndex}
+                onActivatePage={activatePage}
                 showRulers={showRulers}
                 rulerUnit={rulerUnit}
-                margins={pageMargins[currentPageIndex] ?? null}
-                onMarginsCommit={(m) => handleMarginsCommit(currentPageIndex, m)}
+                margins={pageMargins}
+                onMarginsCommit={handleMarginsCommit}
+                getFontFaceName={getFontFaceName}
+                fontsLoading={fontsLoading}
                 shapeType={shapeType}
                 annotationType={annotationType}
                 fieldKind={fieldKind}
                 strokeColor={strokeColor}
                 fillColor={fillColor}
                 strokeWidth={strokeWidth}
+                onHyperlinkClick={handleHyperlinkClick}
+                onRedactionMarksChanged={setRedactionMarkCount}
+                fitMode={fitMode}
+                onFitZoomChange={setZoom}
+                // Pinch tactile = zoom MANUEL : sort du mode fit puis setZoom
+                // (même contrat que la molette / les presets de la toolbar).
+                onManualZoomChange={handleManualZoomChange}
                 onElementAdded={handleElementAdded}
                 onInkDrawn={handleAddInk}
                 onElementModified={handleElementModified}
@@ -5990,65 +5732,149 @@ export default function EditorPage() {
                 onElementRemoved={handleElementRemoved}
                 onSelectionChanged={handleSelectionChanged}
                 onTextSelectionStyleChanged={handleTextSelectionStyleChanged}
-                onZoomChanged={handleManualZoomChange}
                 onCanvasReady={setCanvasHandle}
-                onHyperlinkClick={handleHyperlinkClick}
-                onRedactionMarksChanged={setRedactionMarkCount}
-                // Word-like H/F edit mode: when on, the page background raster
-                // EXCLUDES the baked `/GPHF` band so the editable bands below
-                // aren't doubled (parity with the continuous view).
                 headerFooterActive={hfEditMode}
                 fillSignActive={fillSignActive}
                 onSignatureFieldClick={handleSignatureFieldClick}
-                overlay={
+                renderActiveOverlay={(index) => (
                   <>
-                    {/* SL2 — Word-like editable running header/footer bands for
-                        the current page (single-page parity with the continuous
-                        view's PageSlot `renderActiveOverlay`). Mounted in the
-                        same page×zoom sheet space as the form-fill overlay; the
-                        background raster already excludes the baked `/GPHF` band
-                        (headerFooterActive), so there is no doubling. The zone is
-                        first-page/odd-even aware via `pageNumber`. */}
+                    {/* SL2 — Word-like editable running header/footer bands for the
+                      ACTIVE page (default zone). Overlaid in the same sheet space
+                      as the other overlays; the background raster already excludes
+                      the baked /GPHF band (headerFooterActive), so no doubling. */}
                     {hfEditMode && hfDef ? (
                       <HeaderFooterZone
                         def={hfDef}
                         onChange={handleHfDefChange}
                         registry={hfRegistryRef.current}
                         pxPerPt={zoom}
-                        pageNumber={currentPageIndex + 1}
+                        pageNumber={index + 1}
                         {...(hfZoneLabel ? { zoneLabel: hfZoneLabel } : {})}
                         onFocusedTextItemChange={handleHfFocusedChange}
                       />
                     ) : null}
+                    {/* P1 — form-fill overlay for the ACTIVE page (parity with the
+                      single-page editor's EditorCanvas `overlay`). PageSlot renders
+                      this inside the active page's sheet (page×zoom space), so the
+                      field rects line up exactly as in single-page mode. */}
                     {fillSignActive && formFillHighlights.length > 0 ? (
                       <FormFillOverlay
                         fields={formFillHighlights}
-                        currentPageIndex={currentPageIndex}
+                        currentPageIndex={index}
                         zoom={zoom}
                         focusedFieldName={focusedFormField}
                       />
                     ) : null}
+                    {/* Collaborator cursors for the ACTIVE page only (cursors on
+                      non-active visible pages are intentionally out of scope). */}
+                    <CollaborationOverlay
+                      cursors={cursors}
+                      currentPageId={pages[index]?.pageId}
+                      zoom={zoom}
+                    />
                     {renderTableEditOverlay()}
-                    {/* Deep content-edit zones in the page sheet (#98) — same
+                    {/* Deep content-edit zones for the ACTIVE page — same sheet
+                      space (PageChrome) as the FormFillOverlay above, so they
+                      line up with the glyphs. Background is sampled from the
+                      active page's Fabric canvas via the imperative handle. */}
+                    <ContentEditZones
+                      pageIndex={index}
+                      getPdfCanvas={() => canvasHandle?.getPdfCanvas() ?? null}
+                    />
+                  </>
+                )}
+              />
+            ) : (
+              <>
+                <EditorCanvas
+                  page={currentPage}
+                  documentId={documentId}
+                  getFontFaceName={getFontFaceName}
+                  fontsLoading={fontsLoading}
+                  embeddedFonts={embeddedFonts}
+                  tool={activeTool}
+                  zoom={zoom}
+                  fitMode={fitMode}
+                  onFitZoomChange={setZoom}
+                  // Rulers + draggable margins (same toolbar toggle + commit flow
+                  // as the continuous view). Margins for the current page come
+                  // from the binary; markers appear only when known.
+                  showRulers={showRulers}
+                  rulerUnit={rulerUnit}
+                  margins={pageMargins[currentPageIndex] ?? null}
+                  onMarginsCommit={(m) => handleMarginsCommit(currentPageIndex, m)}
+                  shapeType={shapeType}
+                  annotationType={annotationType}
+                  fieldKind={fieldKind}
+                  strokeColor={strokeColor}
+                  fillColor={fillColor}
+                  strokeWidth={strokeWidth}
+                  onElementAdded={handleElementAdded}
+                  onInkDrawn={handleAddInk}
+                  onElementModified={handleElementModified}
+                  onElementReordered={handleElementReordered}
+                  onElementRemoved={handleElementRemoved}
+                  onSelectionChanged={handleSelectionChanged}
+                  onTextSelectionStyleChanged={handleTextSelectionStyleChanged}
+                  onZoomChanged={handleManualZoomChange}
+                  onCanvasReady={setCanvasHandle}
+                  onHyperlinkClick={handleHyperlinkClick}
+                  onRedactionMarksChanged={setRedactionMarkCount}
+                  // Word-like H/F edit mode: when on, the page background raster
+                  // EXCLUDES the baked `/GPHF` band so the editable bands below
+                  // aren't doubled (parity with the continuous view).
+                  headerFooterActive={hfEditMode}
+                  fillSignActive={fillSignActive}
+                  onSignatureFieldClick={handleSignatureFieldClick}
+                  overlay={
+                    <>
+                      {/* SL2 — Word-like editable running header/footer bands for
+                        the current page (single-page parity with the continuous
+                        view's PageSlot `renderActiveOverlay`). Mounted in the
+                        same page×zoom sheet space as the form-fill overlay; the
+                        background raster already excludes the baked `/GPHF` band
+                        (headerFooterActive), so there is no doubling. The zone is
+                        first-page/odd-even aware via `pageNumber`. */}
+                      {hfEditMode && hfDef ? (
+                        <HeaderFooterZone
+                          def={hfDef}
+                          onChange={handleHfDefChange}
+                          registry={hfRegistryRef.current}
+                          pxPerPt={zoom}
+                          pageNumber={currentPageIndex + 1}
+                          {...(hfZoneLabel ? { zoneLabel: hfZoneLabel } : {})}
+                          onFocusedTextItemChange={handleHfFocusedChange}
+                        />
+                      ) : null}
+                      {fillSignActive && formFillHighlights.length > 0 ? (
+                        <FormFillOverlay
+                          fields={formFillHighlights}
+                          currentPageIndex={currentPageIndex}
+                          zoom={zoom}
+                          focusedFieldName={focusedFormField}
+                        />
+                      ) : null}
+                      {renderTableEditOverlay()}
+                      {/* Deep content-edit zones in the page sheet (#98) — same
                         `overlay` slot as FormFillOverlay so they align with the
                         glyphs; the toolbar lives at the viewport level above.
                         Was a `<main>`-cover sibling before, which offset the
                         zones off the centered sheet. */}
-                    <ContentEditZones
-                      pageIndex={currentPageIndex}
-                      getPdfCanvas={() => canvasHandle?.getPdfCanvas() ?? null}
-                    />
-                  </>
-                }
-              />
+                      <ContentEditZones
+                        pageIndex={currentPageIndex}
+                        getPdfCanvas={() => canvasHandle?.getPdfCanvas() ?? null}
+                      />
+                    </>
+                  }
+                />
 
-              {/* Overlay des curseurs des collaborateurs */}
-              <CollaborationOverlay
-                cursors={cursors}
-                currentPageId={currentPage?.pageId}
-                zoom={zoom}
-              />
-            </>
+                {/* Overlay des curseurs des collaborateurs */}
+                <CollaborationOverlay
+                  cursors={cursors}
+                  currentPageId={currentPage?.pageId}
+                  zoom={zoom}
+                />
+              </>
             )}
           </ContentEditProvider>
         </main>
@@ -6070,26 +5896,27 @@ export default function EditorPage() {
             never steals the canvas automatically. */}
         <div className="hidden lg:flex">
           <PropertiesPanel
-          documentFonts={documentFontOptions}
-          selectedElements={selectedElements}
-          onElementUpdate={handleElementUpdate}
-          pageInfo={pageInfo}
-          zoom={zoom}
-          allFieldNames={allFieldNames}
-          userLayers={userLayers}
-          onAssignElementToLayer={handleAssignElementToLayer}
-          pageNumber={effectivePageIndex + 1}
-          getDocumentBytes={getPreparedBlob}
-          documentRevision={currentPdfFile}
-          onPageBoxesApplied={(bytes) =>
-            updateCurrentPdfFile(
-              new File([new Uint8Array(bytes)], currentPdfFile?.name ?? "document.pdf", {
-                type: "application/pdf",
-              })
-            )
-          }
-          onApplyTextStyle={handleApplyTextStyle}
-          onReplaceImage={handleReplaceImage}
+            documentFonts={documentFontOptions}
+            selectedElements={selectedElements}
+            onElementUpdate={handleElementUpdate}
+            pageInfo={pageInfo}
+            zoom={zoom}
+            allFieldNames={allFieldNames}
+            userLayers={userLayers}
+            onAssignElementToLayer={handleAssignElementToLayer}
+            pageNumber={effectivePageIndex + 1}
+            getDocumentBytes={getPreparedBlob}
+            documentRevision={currentPdfFile}
+            onPageBoxesApplied={(bytes) =>
+              updateCurrentPdfFile(
+                new File([new Uint8Array(bytes)], currentPdfFile?.name ?? "document.pdf", {
+                  type: "application/pdf",
+                })
+              )
+            }
+            onApplyTextStyle={handleApplyTextStyle}
+            onReplaceImage={handleReplaceImage}
+            onSetImageAlt={handleSetImageAlt}
           />
         </div>
 
@@ -6098,42 +5925,42 @@ export default function EditorPage() {
             feature: simply hidden below xl (no drawer). */}
         <div className="hidden xl:flex">
           <DocumentInfoSidebar
-          outlines={outlines}
-          layers={layers}
-          documentLanguage={documentLanguage}
-          userLayers={userLayers}
-          elements={effectivePage?.elements ?? []}
-          selectedElementIds={selectedElementIds}
-          embeddedFiles={displayedEmbeddedFiles}
-          onNavigateToPage={handleNavigateToPage}
-          onElementVisibilityChange={handleElementVisibilityChange}
-          onElementLockChange={handleElementLockChange}
-          onElementSelect={handleSelectElementFromLayer}
-          onAnnotationDelete={handleAnnotationDelete}
-          onLayerSelectMembers={handleSelectLayerMembers}
-          onLayerCreate={handleLayerCreate}
-          onLayerDelete={handleLayerDelete}
-          onLayerRename={handleLayerRename}
-          onLayerReorder={handleLayerReorder}
-          onLayerVisibilityChange={handleLayerVisibilityChange}
-          onLayerLockChange={handleLayerLockChange}
-          onAssignElementToLayer={handleAssignElementToLayer}
-          onOcgVisibilityChange={handleOcgVisibilityChange}
-          onOcgLockChange={handleOcgLockChange}
-          onOcgRemove={handleOcgRemove}
-          ocgBusyIds={ocgBusyIds}
-          onDownloadFile={handleDownloadFile}
-          onAddAttachments={handleAddAttachments}
-          onRemoveAttachment={handleRemoveAttachment}
-          attachmentBusy={attachmentBusy}
-          currentPageIndex={effectivePageIndex}
-          onApplyOutline={handleApplyOutline}
-          onDetectChapters={handleDetectChapters}
-          onAddAnnotation={handleAddAnnotation}
-          annotationAddBusy={annotationAddBusy}
-          onListAnnotations={handleListAnnotations}
-          onRemoveAnnotation={handleRemoveAnnotation}
-          pageCount={pages.length}
+            outlines={outlines}
+            layers={layers}
+            documentLanguage={documentLanguage}
+            userLayers={userLayers}
+            elements={effectivePage?.elements ?? []}
+            selectedElementIds={selectedElementIds}
+            embeddedFiles={displayedEmbeddedFiles}
+            onNavigateToPage={handleNavigateToPage}
+            onElementVisibilityChange={handleElementVisibilityChange}
+            onElementLockChange={handleElementLockChange}
+            onElementSelect={handleSelectElementFromLayer}
+            onAnnotationDelete={handleAnnotationDelete}
+            onLayerSelectMembers={handleSelectLayerMembers}
+            onLayerCreate={handleLayerCreate}
+            onLayerDelete={handleLayerDelete}
+            onLayerRename={handleLayerRename}
+            onLayerReorder={handleLayerReorder}
+            onLayerVisibilityChange={handleLayerVisibilityChange}
+            onLayerLockChange={handleLayerLockChange}
+            onAssignElementToLayer={handleAssignElementToLayer}
+            onOcgVisibilityChange={handleOcgVisibilityChange}
+            onOcgLockChange={handleOcgLockChange}
+            onOcgRemove={handleOcgRemove}
+            ocgBusyIds={ocgBusyIds}
+            onDownloadFile={handleDownloadFile}
+            onAddAttachments={handleAddAttachments}
+            onRemoveAttachment={handleRemoveAttachment}
+            attachmentBusy={attachmentBusy}
+            currentPageIndex={effectivePageIndex}
+            onApplyOutline={handleApplyOutline}
+            onDetectChapters={handleDetectChapters}
+            onAddAnnotation={handleAddAnnotation}
+            annotationAddBusy={annotationAddBusy}
+            onListAnnotations={handleListAnnotations}
+            onRemoveAnnotation={handleRemoveAnnotation}
+            pageCount={pages.length}
           />
         </div>
 
@@ -6142,24 +5969,24 @@ export default function EditorPage() {
         {showFormsPanel && (
           <div className="hidden lg:flex">
             <FormsPanel
-            currentFile={currentPdfFile}
-            mode={formsMode}
-            onModeChange={(nextMode) => {
-              setFormsMode(nextMode);
-              setFocusedFormField(null);
-            }}
-            onFieldsLoaded={setLoadedFormFields}
-            focusedFieldName={focusedFormField}
-            designFields={designFields}
-            onDesignFieldSelect={handleDesignFieldSelect}
-            onDesignFieldReorder={handleDesignFieldReorder}
-            onPdfUpdated={(blob) => {
-              // Adopter le binaire modifié PAR LE MÊME CHEMIN que toutes les
-              // autres mutations natives : updateCurrentPdfFile + save +
-              // RE-PARSE. Sans le re-parse, l'overlay (valeurs des champs)
-              // restait STALE après un remplissage via le panneau formulaire.
-              adoptModifiedPdf(blob, { reparse: true });
-            }}
+              currentFile={currentPdfFile}
+              mode={formsMode}
+              onModeChange={(nextMode) => {
+                setFormsMode(nextMode);
+                setFocusedFormField(null);
+              }}
+              onFieldsLoaded={setLoadedFormFields}
+              focusedFieldName={focusedFormField}
+              designFields={designFields}
+              onDesignFieldSelect={handleDesignFieldSelect}
+              onDesignFieldReorder={handleDesignFieldReorder}
+              onPdfUpdated={(blob) => {
+                // Adopter le binaire modifié PAR LE MÊME CHEMIN que toutes les
+                // autres mutations natives : updateCurrentPdfFile + save +
+                // RE-PARSE. Sans le re-parse, l'overlay (valeurs des champs)
+                // restait STALE après un remplissage via le panneau formulaire.
+                adoptModifiedPdf(blob, { reparse: true });
+              }}
             />
           </div>
         )}
@@ -6170,16 +5997,13 @@ export default function EditorPage() {
           Radix Sheets on small screens. Open states are additionally gated by
           the media hooks so a drawer left open never lingers over the desktop
           layout after a resize. Content is portaled + unmounted when closed. */}
-      <UiSheet
-        open={showPagesSheet && isMobile}
-        onOpenChange={setShowPagesSheet}
-      >
+      <UiSheet open={showPagesSheet && isMobile} onOpenChange={setShowPagesSheet}>
         <SheetContent side="left" showClose={false} style={{ width: "13rem" }}>
           <div className="flex shrink-0 items-center justify-between border-b pl-3">
             <SheetTitle>{t("pages.title")}</SheetTitle>
             <SheetClose
               aria-label={t("cancel")}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground flex h-11 w-11 cursor-pointer items-center justify-center transition-colors"
             >
               <X className="h-4 w-4" />
             </SheetClose>
@@ -6206,16 +6030,13 @@ export default function EditorPage() {
         </SheetContent>
       </UiSheet>
 
-      <UiSheet
-        open={showPropertiesSheet && isCompact}
-        onOpenChange={setShowPropertiesSheet}
-      >
+      <UiSheet open={showPropertiesSheet && isCompact} onOpenChange={setShowPropertiesSheet}>
         <SheetContent side="right" showClose={false} style={{ width: "17rem" }}>
           <div className="flex shrink-0 items-center justify-between border-b pl-3">
             <SheetTitle>{t("properties.title")}</SheetTitle>
             <SheetClose
               aria-label={t("cancel")}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground flex h-11 w-11 cursor-pointer items-center justify-center transition-colors"
             >
               <X className="h-4 w-4" />
             </SheetClose>
@@ -6235,15 +6056,14 @@ export default function EditorPage() {
               documentRevision={currentPdfFile}
               onPageBoxesApplied={(bytes) =>
                 updateCurrentPdfFile(
-                  new File(
-                    [new Uint8Array(bytes)],
-                    currentPdfFile?.name ?? "document.pdf",
-                    { type: "application/pdf" },
-                  ),
+                  new File([new Uint8Array(bytes)], currentPdfFile?.name ?? "document.pdf", {
+                    type: "application/pdf",
+                  })
                 )
               }
               onApplyTextStyle={handleApplyTextStyle}
               onReplaceImage={handleReplaceImage}
+              onSetImageAlt={handleSetImageAlt}
             />
           </div>
         </SheetContent>
@@ -6260,7 +6080,7 @@ export default function EditorPage() {
             <SheetTitle>{t("forms.title")}</SheetTitle>
             <SheetClose
               aria-label={t("cancel")}
-              className="flex h-11 w-11 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground flex h-11 w-11 cursor-pointer items-center justify-center transition-colors"
             >
               <X className="h-4 w-4" />
             </SheetClose>
@@ -6339,7 +6159,7 @@ export default function EditorPage() {
       />
 
       {/* Status bar — flex-wrap so it never forces horizontal page scroll. */}
-      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-2 py-1.5 text-xs text-muted-foreground md:px-4">
+      <footer className="text-muted-foreground flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t px-2 py-1.5 text-xs md:px-4">
         <div className="flex items-center gap-2 md:gap-4">
           {/* Mobile drawer openers (pure-CSS hidden on larger screens where
               the panels are inline). ≥44px targets on coarse pointers. */}
@@ -6348,7 +6168,7 @@ export default function EditorPage() {
             onClick={() => setShowPagesSheet(true)}
             title={t("pages.title")}
             aria-label={t("pages.title")}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11 md:hidden"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors md:hidden pointer-coarse:h-11 pointer-coarse:w-11"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
@@ -6357,7 +6177,7 @@ export default function EditorPage() {
             onClick={() => setShowPropertiesSheet(true)}
             title={t("properties.title")}
             aria-label={t("properties.title")}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11 lg:hidden"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground flex h-8 w-8 cursor-pointer items-center justify-center rounded-md transition-colors lg:hidden pointer-coarse:h-11 pointer-coarse:w-11"
           >
             <SlidersHorizontal className="h-4 w-4" />
           </button>
@@ -6367,9 +6187,8 @@ export default function EditorPage() {
               total: pages.length,
             })}
           </span>
-          <span className="hidden text-muted-foreground/60 md:inline">
-            {t("shortcuts.hint")} (V: Select, T: Text, S: Shape, I: Image, F:
-            Form)
+          <span className="text-muted-foreground/60 hidden md:inline">
+            {t("shortcuts.hint")} (V: Select, T: Text, S: Shape, I: Image, F: Form)
           </span>
         </div>
         <div className="flex items-center gap-2">
@@ -6392,9 +6211,7 @@ export default function EditorPage() {
           title={t("collaborators", { count: collaboratorCount })}
         >
           <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              isConnected ? "bg-green-500" : "bg-red-500"
-            }`}
+            className={`h-1.5 w-1.5 rounded-full ${isConnected ? "bg-green-500" : "bg-red-500"}`}
           />
           {/* Texte masqué sous md (le point de connexion + title suffisent) :
               garde le footer sur UNE ligne à 360px. */}

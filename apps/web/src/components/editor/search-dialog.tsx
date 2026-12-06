@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState, useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Search, X, ChevronUp, ChevronDown, Loader2 } from "lucide-react";
@@ -28,12 +30,7 @@ export interface SearchHitDisplay {
  * the bounding box to the parent so it can scroll the canvas to the match
  * and optionally draw a highlight overlay.
  */
-export function SearchDialog({
-  open,
-  onClose,
-  currentFile,
-  onGoToPage,
-}: SearchDialogProps) {
+export function SearchDialog({ open, onClose, currentFile, onGoToPage }: SearchDialogProps) {
   const t = useTranslations("editor.search");
   const [needle, setNeedle] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -76,11 +73,13 @@ export function SearchDialog({
     }
   };
 
+  const dialogRef = useModalDialog(open, onClose);
+
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-16 bg-black/40 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-16 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="search-dialog-title"
@@ -88,8 +87,11 @@ export function SearchDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-xl rounded-xl border border-border bg-background shadow-2xl flex flex-col max-h-[80vh]">
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex max-h-[80vh] w-full max-w-xl flex-col rounded-xl border shadow-2xl"
+      >
+        <div className="border-border flex items-center gap-3 border-b px-4 py-3">
           <Search size={18} className="text-muted-foreground shrink-0" />
           <h2 id="search-dialog-title" className="sr-only">
             {t("title")}
@@ -100,24 +102,22 @@ export function SearchDialog({
               value={needle}
               onChange={(e) => setNeedle(e.target.value)}
               placeholder={t("placeholder")}
-              className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+              className="placeholder:text-muted-foreground w-full bg-transparent text-sm outline-none"
               aria-label={t("inputAria")}
             />
           </form>
           {hits.length > 0 && (
-            <span className="text-xs text-muted-foreground whitespace-nowrap">
+            <span className="text-muted-foreground text-xs whitespace-nowrap">
               {activeIndex + 1} / {hits.length}
             </span>
           )}
-          {search.isPending && (
-            <Loader2 size={16} className="animate-spin text-muted-foreground" />
-          )}
+          {search.isPending && <Loader2 size={16} className="text-muted-foreground animate-spin" />}
           <button
             type="button"
             onClick={() => goTo(activeIndex - 1)}
             disabled={hits.length === 0}
             aria-label={t("previousResult")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5 disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <ChevronUp size={16} />
           </button>
@@ -126,7 +126,7 @@ export function SearchDialog({
             onClick={() => goTo(activeIndex + 1)}
             disabled={hits.length === 0}
             aria-label={t("nextResult")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5 disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <ChevronDown size={16} />
           </button>
@@ -134,25 +134,21 @@ export function SearchDialog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
           >
             <X size={16} />
           </button>
         </div>
 
-        <div className="overflow-y-auto px-2 py-2 max-h-[60vh]">
+        <div className="max-h-[60vh] overflow-y-auto px-2 py-2">
           {search.isError && (
-            <p className="px-3 py-4 text-sm text-destructive">
+            <p className="text-destructive px-3 py-4 text-sm">
               {(search.error as Error)?.message ?? t("searchFailed")}
             </p>
           )}
-          {!search.isPending &&
-            search.isSuccess &&
-            hits.length === 0 && (
-              <p className="px-3 py-4 text-sm text-muted-foreground">
-                {t("noResults", { needle })}
-              </p>
-            )}
+          {!search.isPending && search.isSuccess && hits.length === 0 && (
+            <p className="text-muted-foreground px-3 py-4 text-sm">{t("noResults", { needle })}</p>
+          )}
           {hits.length > 0 && (
             <ul className="space-y-1">
               {hits.map((h, i) => (
@@ -160,14 +156,14 @@ export function SearchDialog({
                   <button
                     type="button"
                     onClick={() => goTo(i)}
-                    className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${
+                    className={`w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${
                       i === activeIndex
-                        ? "bg-primary/10 text-foreground border border-primary/20"
+                        ? "bg-primary/10 text-foreground border-primary/20 border"
                         : "hover:bg-muted text-foreground/80"
                     }`}
                   >
                     <span className="font-medium">{t("page", { pageNumber: h.pageNumber })}</span>
-                    <span className="ml-2 text-xs text-muted-foreground">
+                    <span className="text-muted-foreground ml-2 text-xs">
                       bbox {h.bbox.map((n) => n.toFixed(0)).join(", ")}
                     </span>
                   </button>
@@ -177,7 +173,7 @@ export function SearchDialog({
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-border text-xs text-muted-foreground">
+        <div className="border-border text-muted-foreground border-t px-4 py-2 text-xs">
           {t("hint")}
         </div>
       </div>

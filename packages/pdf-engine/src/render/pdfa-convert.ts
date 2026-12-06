@@ -1,16 +1,20 @@
 /**
  * PDF/A conversion via the WASM engine (`@qrcommunication/gigapdf-lib`).
  *
- * Native engine path. The engine emits PDF/A-2b archival
- * structure (XMP `pdfaid` packet + embedded sRGB OutputIntent + trailer /ID).
- * The `variant` argument is accepted for signature compatibility; all variants
- * map to the engine's PDF/A-2b output.
+ * Native engine path. The selected level is forwarded to the SDK, including
+ * tagged level-A variants, so the returned bytes and result metadata agree.
  */
 
 import { getEngine } from '../wasm';
 import { engineLogger } from '../utils/logger';
 
-export type PdfAVariant = 'pdfa-1b' | 'pdfa-1a' | 'pdfa-2b' | 'pdfa-2u' | 'pdfa-3b';
+export type PdfAVariant =
+  | 'pdfa-1b'
+  | 'pdfa-1a'
+  | 'pdfa-2b'
+  | 'pdfa-2u'
+  | 'pdfa-2a'
+  | 'pdfa-3b';
 
 export interface PdfAConversionResult {
   bytes: Uint8Array;
@@ -37,8 +41,8 @@ export async function convertToPdfA(
     const giga = await getEngine();
     const doc = giga.open(pdfBytes);
     try {
-      const bytes = doc.toPdfA();
-      engineLogger.info('pdfa-convert: PDF converted to PDF/A-2b', {
+      const bytes = doc.toPdfA(variant);
+      engineLogger.info('pdfa-convert: PDF converted at the selected level', {
         variant,
         inputBytes: pdfBytes.byteLength,
         outputBytes: bytes.byteLength,

@@ -111,7 +111,12 @@ export async function getOcrWords(
   const headers: Record<string, string> = { 'Content-Type': 'image/png' };
   if (opts.model) headers['X-Ocr-Model'] = opts.model;
 
-  const response = await fetch(url, { method: 'POST', headers, body: png });
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: png,
+    signal: AbortSignal.timeout(120_000),
+  });
   if (!response.ok) {
     throw new Error(`OCR service /ocr responded ${response.status} ${response.statusText}`);
   }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import { useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { X, FileCode, Globe, Download, Loader2, AlertCircle } from "lucide-react";
@@ -49,7 +51,7 @@ function MarginInput({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
+      <label htmlFor={id} className="text-muted-foreground text-xs">
         {label}
       </label>
       <div className="relative">
@@ -62,9 +64,9 @@ function MarginInput({
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
           placeholder="0"
-          className="w-full rounded-lg border border-input bg-background px-3 py-2 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 pr-8 text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         />
-        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground pointer-events-none">
+        <span className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs">
           mm
         </span>
       </div>
@@ -99,7 +101,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     (side: keyof MarginValues) => (value: string) => {
       setMargins((prev) => ({ ...prev, [side]: value }));
     },
-    [],
+    []
   );
 
   const handleConvert = useCallback(async () => {
@@ -137,11 +139,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
       handleClose();
     } catch (err) {
       clientLogger.error("[ConvertDialog] conversion failed:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : t("errors.conversionFailed"),
-      );
+      setError(err instanceof Error ? err.message : t("errors.conversionFailed"));
     }
   }, [mode, htmlContent, urlInput, outputName, pageFormat, orientation, margins, convertToPdf, t]);
 
@@ -158,6 +156,8 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     onClose();
   }, [isPending, onClose]);
 
+  const dialogRef = useModalDialog(isOpen, handleClose);
+
   if (!isOpen) return null;
 
   return (
@@ -167,15 +167,15 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
       aria-modal="true"
       aria-labelledby="convert-dialog-title"
     >
-      <div className="relative w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl bg-background shadow-2xl border border-border flex flex-col max-h-[90dvh]">
+      <div
+        ref={dialogRef}
+        className="bg-background border-border relative flex max-h-[90dvh] w-full max-w-[calc(100vw-2rem)] flex-col rounded-xl border shadow-2xl sm:max-w-lg"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border shrink-0">
+        <div className="border-border flex shrink-0 items-center justify-between border-b px-6 py-4">
           <div className="flex items-center gap-2">
             <Download size={20} className="text-primary" />
-            <h2
-              id="convert-dialog-title"
-              className="text-base font-semibold text-foreground"
-            >
+            <h2 id="convert-dialog-title" className="text-foreground text-base font-semibold">
               {t("title")}
             </h2>
           </div>
@@ -184,17 +184,17 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
             onClick={handleClose}
             disabled={isPending}
             aria-label={t("closeAria")}
-            className="rounded-md p-1 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-1 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto flex-1 px-6 py-5">
+        <div className="flex-1 overflow-y-auto px-6 py-5">
           <div className="flex flex-col gap-5">
             {/* Mode tabs */}
-            <div className="flex gap-1 rounded-lg border border-border bg-muted/40 p-1">
+            <div className="border-border bg-muted/40 flex gap-1 rounded-lg border p-1">
               <button
                 type="button"
                 onClick={() => handleModeChange("html")}
@@ -205,7 +205,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                   mode === "html"
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
+                  "disabled:cursor-not-allowed disabled:opacity-50",
                 ].join(" ")}
               >
                 <FileCode size={15} />
@@ -221,7 +221,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                   mode === "url"
                     ? "bg-background text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
-                  "disabled:opacity-50 disabled:cursor-not-allowed",
+                  "disabled:cursor-not-allowed disabled:opacity-50",
                 ].join(" ")}
               >
                 <Globe size={15} />
@@ -234,7 +234,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
               <div className="flex flex-col gap-1.5">
                 <label
                   htmlFor="convert-html-content"
-                  className="text-sm font-medium text-foreground"
+                  className="text-foreground text-sm font-medium"
                 >
                   {t("htmlLabel")}
                 </label>
@@ -248,7 +248,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                   disabled={isPending}
                   placeholder={t("htmlPlaceholder")}
                   rows={8}
-                  className="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-mono"
+                  className="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 focus:border-primary w-full resize-y rounded-lg border px-3 py-2 font-mono text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   spellCheck={false}
                 />
               </div>
@@ -257,10 +257,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
             {/* URL input */}
             {mode === "url" && (
               <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor="convert-url-input"
-                  className="text-sm font-medium text-foreground"
-                >
+                <label htmlFor="convert-url-input" className="text-foreground text-sm font-medium">
                   {t("urlLabel")}
                 </label>
                 <input
@@ -273,20 +270,15 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                   }}
                   disabled={isPending}
                   placeholder="https://example.com"
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t("urlHint")}
-                </p>
+                <p className="text-muted-foreground text-xs">{t("urlHint")}</p>
               </div>
             )}
 
             {/* Output filename */}
             <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="convert-output-name"
-                className="text-sm font-medium text-foreground"
-              >
+              <label htmlFor="convert-output-name" className="text-foreground text-sm font-medium">
                 {t("outputLabel")}
               </label>
               <input
@@ -296,20 +288,20 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                 onChange={(e) => setOutputName(e.target.value)}
                 disabled={isPending}
                 placeholder="converted.pdf"
-                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="border-input bg-background text-foreground placeholder:text-muted-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               />
             </div>
 
             {/* Page options */}
-            <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 px-4 py-4">
-              <span className="text-sm font-medium text-foreground">{t("pageOptions")}</span>
+            <div className="border-border bg-muted/20 flex flex-col gap-3 rounded-lg border px-4 py-4">
+              <span className="text-foreground text-sm font-medium">{t("pageOptions")}</span>
 
               <div className="grid grid-cols-2 gap-3">
                 {/* Page format */}
                 <div className="flex flex-col gap-1.5">
                   <label
                     htmlFor="convert-page-format"
-                    className="text-sm font-medium text-foreground"
+                    className="text-foreground text-sm font-medium"
                   >
                     {t("formatLabel")}
                   </label>
@@ -318,7 +310,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                     value={pageFormat}
                     onChange={(e) => setPageFormat(e.target.value as PageFormat)}
                     disabled={isPending}
-                    className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="border-input bg-background text-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {PAGE_FORMATS.map((fmt) => (
                       <option key={fmt} value={fmt}>
@@ -330,12 +322,14 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
 
                 {/* Orientation */}
                 <div className="flex flex-col gap-1.5">
-                  <span className="text-sm font-medium text-foreground">{t("orientationLabel")}</span>
+                  <span className="text-foreground text-sm font-medium">
+                    {t("orientationLabel")}
+                  </span>
                   <div className="flex gap-3 pt-1">
                     {ORIENTATIONS.map((value) => (
                       <label
                         key={value}
-                        className="flex items-center gap-2 cursor-pointer select-none"
+                        className="flex cursor-pointer items-center gap-2 select-none"
                       >
                         <input
                           type="radio"
@@ -346,7 +340,9 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                           disabled={isPending}
                           className="accent-primary"
                         />
-                        <span className="text-sm text-foreground">{t(`orientations.${value}`)}</span>
+                        <span className="text-foreground text-sm">
+                          {t(`orientations.${value}`)}
+                        </span>
                       </label>
                     ))}
                   </div>
@@ -355,9 +351,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
 
               {/* Margins */}
               <div className="flex flex-col gap-2">
-                <span className="text-sm font-medium text-foreground">
-                  {t("marginsLabel")}
-                </span>
+                <span className="text-foreground text-sm font-medium">{t("marginsLabel")}</span>
                 <div className="grid grid-cols-4 gap-2">
                   <MarginInput
                     id="convert-margin-top"
@@ -395,22 +389,22 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2.5"
+                className="bg-destructive/10 border-destructive/20 flex items-start gap-2 rounded-lg border px-3 py-2.5"
               >
-                <AlertCircle size={16} className="text-destructive shrink-0 mt-0.5" />
-                <p className="text-sm text-destructive">{error}</p>
+                <AlertCircle size={16} className="text-destructive mt-0.5 shrink-0" />
+                <p className="text-destructive text-sm">{error}</p>
               </div>
             )}
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border shrink-0">
+        <div className="border-border flex shrink-0 items-center justify-end gap-3 border-t px-6 py-4">
           <button
             type="button"
             onClick={handleClose}
             disabled={isPending}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
             {t("cancel")}
           </button>
@@ -418,7 +412,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
             type="button"
             onClick={handleConvert}
             disabled={isPending}
-            className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isPending ? (
               <>

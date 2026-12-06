@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Globe, Link2, Mail, Phone, X } from "lucide-react";
@@ -98,14 +100,15 @@ export function InsertLinkDialog({
     setWasOpen(false);
   }
 
+  const dialogRef = useModalDialog(open, onClose);
+
   if (!open) return null;
 
   const hasExistingLink = Boolean(initialUrl) || Boolean(initialPage);
   const urlValid = /^(https?:\/\/|mailto:|tel:)/i.test(url.trim());
   const pageValid = Number.isFinite(page) && page >= 1 && page <= pageCount;
   const destNameValid = destName.trim().length > 0;
-  const destPageValid =
-    Number.isFinite(destPage) && destPage >= 1 && destPage <= pageCount;
+  const destPageValid = Number.isFinite(destPage) && destPage >= 1 && destPage <= pageCount;
   // Creating a destination is document-level (no text target needed); every
   // other mode acts on the selected text element.
   const canApply =
@@ -133,7 +136,7 @@ export function InsertLinkDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="insert-link-dialog-title"
@@ -141,14 +144,14 @@ export function InsertLinkDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex w-full max-w-md flex-col rounded-xl border shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <Link2 size={18} className="text-muted-foreground" />
-            <h2
-              id="insert-link-dialog-title"
-              className="text-lg font-semibold text-foreground"
-            >
+            <h2 id="insert-link-dialog-title" className="text-foreground text-lg font-semibold">
               {t("title")}
             </h2>
           </div>
@@ -156,27 +159,27 @@ export function InsertLinkDialog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={handleApply} className="px-6 pb-6 pt-2 space-y-4">
+        <form onSubmit={handleApply} className="space-y-4 px-6 pt-2 pb-6">
           {!hasTextTarget && !(mode === "named" && namedAction === "create") ? (
-            <p className="text-sm text-muted-foreground">{t("noTarget")}</p>
+            <p className="text-muted-foreground text-sm">{t("noTarget")}</p>
           ) : null}
 
           {/* Mode switch: external URL vs in-document page */}
           <fieldset>
-            <legend className="block text-sm font-medium text-foreground mb-1">
+            <legend className="text-foreground mb-1 block text-sm font-medium">
               {t("modeLabel")}
             </legend>
             <div className="grid grid-cols-3 gap-2">
               {(["url", "page", "named"] as const).map((m) => (
                 <label
                   key={m}
-                  className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors text-sm ${
+                  className={`flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                     mode === m
                       ? "border-primary bg-primary/5 text-foreground"
                       : "border-input text-muted-foreground hover:bg-muted"
@@ -190,11 +193,7 @@ export function InsertLinkDialog({
                     onChange={() => setMode(m)}
                     className="sr-only"
                   />
-                  {m === "url"
-                    ? t("modeUrl")
-                    : m === "page"
-                      ? t("modePage")
-                      : t("modeNamed")}
+                  {m === "url" ? t("modeUrl") : m === "page" ? t("modePage") : t("modeNamed")}
                 </label>
               ))}
             </div>
@@ -204,12 +203,12 @@ export function InsertLinkDialog({
             <div>
               <label
                 htmlFor="insert-link-url"
-                className="block text-sm font-medium text-foreground mb-1"
+                className="text-foreground mb-1 block text-sm font-medium"
               >
                 {t("urlLabel")}
               </label>
               <div
-                className="flex flex-wrap gap-1.5 mb-2"
+                className="mb-2 flex flex-wrap gap-1.5"
                 role="group"
                 aria-label={tl("schemeLabel")}
               >
@@ -221,7 +220,7 @@ export function InsertLinkDialog({
                       type="button"
                       onClick={() => setUrl((prev) => applyScheme(prev, prefix))}
                       aria-pressed={active}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs transition-colors ${
+                      className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition-colors ${
                         active
                           ? "border-primary bg-primary/5 text-foreground"
                           : "border-input text-muted-foreground hover:bg-muted"
@@ -239,17 +238,17 @@ export function InsertLinkDialog({
                 onChange={(e) => setUrl(e.target.value)}
                 placeholder={t("urlPlaceholder")}
                 inputMode="url"
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
               {url.trim() && !urlValid ? (
-                <p className="mt-1 text-xs text-destructive">{t("urlInvalid")}</p>
+                <p className="text-destructive mt-1 text-xs">{t("urlInvalid")}</p>
               ) : null}
             </div>
           ) : mode === "page" ? (
             <div>
               <label
                 htmlFor="insert-link-page"
-                className="block text-sm font-medium text-foreground mb-1"
+                className="text-foreground mb-1 block text-sm font-medium"
               >
                 {t("pageLabel", { count: pageCount })}
               </label>
@@ -260,28 +259,23 @@ export function InsertLinkDialog({
                 max={pageCount}
                 value={page}
                 onChange={(e) =>
-                  setPage(
-                    Math.min(
-                      pageCount,
-                      Math.max(1, Number(e.target.value) || 1),
-                    ),
-                  )
+                  setPage(Math.min(pageCount, Math.max(1, Number(e.target.value) || 1)))
                 }
-                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
               />
             </div>
           ) : (
             <div className="space-y-3">
               {/* Named destinations: define one, or link selected text to one. */}
               <fieldset>
-                <legend className="block text-sm font-medium text-foreground mb-1">
+                <legend className="text-foreground mb-1 block text-sm font-medium">
                   {t("namedActionLabel")}
                 </legend>
                 <div className="grid grid-cols-2 gap-2">
                   {(["create", "link"] as const).map((a) => (
                     <label
                       key={a}
-                      className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors text-sm ${
+                      className={`flex cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                         namedAction === a
                           ? "border-primary bg-primary/5 text-foreground"
                           : "border-input text-muted-foreground hover:bg-muted"
@@ -304,7 +298,7 @@ export function InsertLinkDialog({
               <div>
                 <label
                   htmlFor="insert-link-dest-name"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("nameLabel")}
                 </label>
@@ -314,7 +308,7 @@ export function InsertLinkDialog({
                   value={destName}
                   onChange={(e) => setDestName(e.target.value)}
                   placeholder={t("namePlaceholder")}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
                 {existingNamedDests.length > 0 ? (
                   <datalist id="insert-link-named-dests">
@@ -329,7 +323,7 @@ export function InsertLinkDialog({
                 <div>
                   <label
                     htmlFor="insert-link-dest-page"
-                    className="block text-sm font-medium text-foreground mb-1"
+                    className="text-foreground mb-1 block text-sm font-medium"
                   >
                     {t("namedTargetPageLabel", { count: pageCount })}
                   </label>
@@ -340,15 +334,13 @@ export function InsertLinkDialog({
                     max={pageCount}
                     value={destPage}
                     onChange={(e) =>
-                      setDestPage(
-                        Math.min(pageCount, Math.max(1, Number(e.target.value) || 1)),
-                      )
+                      setDestPage(Math.min(pageCount, Math.max(1, Number(e.target.value) || 1)))
                     }
-                    className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                   />
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-muted-foreground text-xs">
                   {hasTextTarget ? t("namedLinkHint") : t("noTarget")}
                 </p>
               )}
@@ -362,7 +354,7 @@ export function InsertLinkDialog({
                 onClick={() => {
                   onRemove();
                 }}
-                className="px-4 py-2 text-sm rounded-md border border-input text-destructive hover:bg-destructive/10"
+                className="border-input text-destructive hover:bg-destructive/10 rounded-md border px-4 py-2 text-sm"
               >
                 {t("remove")}
               </button>
@@ -373,14 +365,14 @@ export function InsertLinkDialog({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
+                className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
               >
                 {t("cancel")}
               </button>
               <button
                 type="submit"
                 disabled={!canApply}
-                className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm disabled:opacity-50"
               >
                 {t("apply")}
               </button>

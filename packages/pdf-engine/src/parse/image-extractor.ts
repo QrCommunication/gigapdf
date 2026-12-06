@@ -18,11 +18,11 @@
  * placement in user space (origin bottom-left); we flip Y with the page height.
  */
 
-import { createHash } from 'node:crypto';
-import type { ImageElement } from '@giga-pdf/types';
-import type { ImageElementInfo } from '@qrcommunication/gigapdf-lib';
-import { engineLogger } from '../utils/logger';
-import { getEngine } from '../wasm';
+import { createHash } from "node:crypto";
+import type { ImageElement } from "@giga-pdf/types";
+import type { ImageElementInfo } from "@qrcommunication/gigapdf-lib";
+import { engineLogger } from "../utils/logger";
+import { getEngine } from "../wasm";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -45,31 +45,31 @@ const MIN_IMAGE_DIMENSION = 2;
  * identity), with the bounds folded in only as a tie-break.
  */
 function deriveStableId(seed: string): string {
-  const hash = createHash('sha256').update(seed).digest('hex').slice(0, 32);
+  const hash = createHash("sha256").update(seed).digest("hex").slice(0, 32);
 
   // Format as UUID v4-like (RFC 4122 variant bits in position 16)
   return [
     hash.slice(0, 8),
     hash.slice(8, 12),
-    '4' + hash.slice(13, 16),
+    "4" + hash.slice(13, 16),
     ((parseInt(hash[16]!, 16) & 0x3) | 0x8).toString(16) + hash.slice(17, 20),
     hash.slice(20, 32),
-  ].join('-');
+  ].join("-");
 }
 
-type ImageMime = 'image/jpeg' | 'image/png' | 'image/jp2' | 'image/unknown';
+type ImageMime = "image/jpeg" | "image/png" | "image/jp2" | "image/unknown";
 
 /** Map the engine's `format` string to a MIME type. */
 function formatToMime(format: string): ImageMime {
   switch (format) {
-    case 'jpeg':
-      return 'image/jpeg';
-    case 'png':
-      return 'image/png';
-    case 'jp2':
-      return 'image/jp2';
+    case "jpeg":
+      return "image/jpeg";
+    case "png":
+      return "image/png";
+    case "jp2":
+      return "image/jp2";
     default:
-      return 'image/unknown';
+      return "image/unknown";
   }
 }
 
@@ -79,9 +79,9 @@ function formatToMime(format: string): ImageMime {
  * passthrough and re-encodes Flate/raw samples to PNG.
  */
 function dataUrlFromInfo(info: ImageElementInfo): string | null {
-  if (info.format === 'unknown' || info.data.length === 0) return null;
+  if (info.format === "unknown" || info.data.length === 0) return null;
   const mime = formatToMime(info.format);
-  return `data:${mime};base64,${Buffer.from(info.data).toString('base64')}`;
+  return `data:${mime};base64,${Buffer.from(info.data).toString("base64")}`;
 }
 
 /**
@@ -90,7 +90,7 @@ function dataUrlFromInfo(info: ImageElementInfo): string | null {
  */
 function webBounds(
   info: ImageElementInfo,
-  pageHeight: number,
+  pageHeight: number
 ): { x: number; y: number; width: number; height: number } {
   return {
     x: info.x,
@@ -113,7 +113,7 @@ function webBounds(
 export async function extractImageElementsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   baseUrl?: string | null,
-  documentId?: string,
+  documentId?: string
 ): Promise<Map<number, ImageElement[]>> {
   const byPage = new Map<number, ImageElement[]>();
   try {
@@ -136,16 +136,17 @@ export async function extractImageElementsByPage(
             seq++;
             continue;
           }
-          let dataUrl = dataUrlFromInfo(info) ?? '';
+          let dataUrl = dataUrlFromInfo(info) ?? "";
           if (!dataUrl && baseUrl && documentId) {
             dataUrl = `${baseUrl}/api/pdf/${documentId}/pages/${pageNumber}/images/${seq}`;
           }
           elements.push({
             elementId: deriveStableId(`${pageNumber}:image:${info.index}`),
-            type: 'image',
+            type: "image",
             // Engine unified element index → lossless in-place move/resize/delete
             // (`transformElement`/`removeElement`) instead of lossy redact+add.
             index: info.index,
+            alt: info.alt,
             bounds,
             transform: {
               rotation: Math.round(info.rotation),
@@ -158,12 +159,12 @@ export async function extractImageElementsByPage(
             locked: false,
             visible: true,
             source: {
-              type: 'embedded',
+              type: "embedded",
               dataUrl,
               originalFormat: info.format,
               originalDimensions: { width: info.pixelWidth, height: info.pixelHeight },
             },
-            style: { opacity: info.opacity, blendMode: 'normal' },
+            style: { opacity: info.opacity, blendMode: "normal" },
             crop: null,
           });
           seq++;
@@ -174,7 +175,7 @@ export async function extractImageElementsByPage(
       doc.close();
     }
   } catch (error) {
-    engineLogger.warn('[image-extractor] extractImageElementsByPage failed', {
+    engineLogger.warn("[image-extractor] extractImageElementsByPage failed", {
       error: error instanceof Error ? error.message : String(error),
     });
   }
@@ -186,7 +187,7 @@ export async function extractImageElements(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number,
   baseUrl?: string | null,
-  documentId?: string,
+  documentId?: string
 ): Promise<ImageElement[]> {
   return (await extractImageElementsByPage(pdfBytes, baseUrl, documentId)).get(pageNumber) ?? [];
 }
@@ -253,7 +254,7 @@ export interface ExtractImagesOptions {
 export async function extractImages(
   pdfBytes: ArrayBuffer | Uint8Array,
   pageNumber?: number,
-  options: ExtractImagesOptions = {},
+  options: ExtractImagesOptions = {}
 ): Promise<ExtractedImage[]> {
   const includeDataUrls = options.includeDataUrls ?? false;
   const allImages: ExtractedImage[] = [];
@@ -301,7 +302,7 @@ export async function extractImages(
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    engineLogger.error('[image-extractor] extractImages failed', { message });
+    engineLogger.error("[image-extractor] extractImages failed", { message });
     throw new Error(`extractImages: ${message}`);
   }
 

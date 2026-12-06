@@ -9,9 +9,10 @@ Rules
 -----
 - Platform administration (``/api/v1/admin/...``) is never reachable with an
   API key, whatever its scopes: an API key never carries platform-admin rights.
-- API-key management (``/api/v1/api-keys``) and billing (``/api/v1/billing``)
-  require the ``admin`` scope, for every method. A leaked ``read``/``write``
-  key therefore cannot mint new keys or touch the subscription.
+- API-key management (``/api/v1/api-keys``), billing (``/api/v1/billing``)
+  and webhook management (``/api/v1/webhooks``) require the ``admin`` scope,
+  for every method. A leaked ``read``/``write`` key therefore cannot mint new
+  keys, touch the subscription or redirect signed document events.
 - Every other route requires ``read`` for safe methods (GET, HEAD, OPTIONS)
   and ``write`` for every other method.
 
@@ -32,6 +33,7 @@ SAFE_METHODS: frozenset[str] = frozenset({"GET", "HEAD", "OPTIONS"})
 ADMIN_SCOPE_PREFIXES: tuple[str, ...] = (
     "/api/v1/api-keys",
     "/api/v1/billing",
+    "/api/v1/webhooks",
 )
 
 # Route prefixes that an API key can never reach: platform administration,

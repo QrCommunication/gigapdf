@@ -27,6 +27,7 @@ import type {
   LayerObject,
 } from "@giga-pdf/types";
 import type { DocumentFontOption } from "@giga-pdf/editor";
+import { ImageAltEditor } from "./image-alt-editor";
 
 /**
  * One character-range style span for an in-place text-run restyle, matching
@@ -115,11 +116,7 @@ export interface PropertiesPanelProps {
    * `page`; `spans` carry the chosen style over `[start, end)` character ranges.
    * Absent ⇒ the "apply style to run" action is hidden.
    */
-  onApplyTextStyle?: (args: {
-    page: number;
-    index: number;
-    spans: TextRunStyleSpan[];
-  }) => void;
+  onApplyTextStyle?: (args: { page: number; index: number; spans: TextRunStyleSpan[] }) => void;
   /**
    * Replace the pixels of the selected image IN PLACE (engine `replaceImage` via
    * `/api/pdf/replace-image`) — the image keeps its position / scale / rotation,
@@ -129,6 +126,8 @@ export interface PropertiesPanelProps {
    * Absent ⇒ the "Replace image" action is hidden.
    */
   onReplaceImage?: (args: { index: number; file: File }) => void;
+  /** Save alternative text on a parsed image through the accessible-PDF route. */
+  onSetImageAlt?: (args: { page: number; index: number; alt: string }) => Promise<void>;
 }
 
 /**
@@ -257,25 +256,19 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
   const hasOpacityCapable = opacityValues.length > 0;
 
   // ----- Champs couleur communs au sous-ensemble des types présents -----
-  const allTextLike = elements.every(
-    (el) => el.type === "text" || el.type === "annotation"
-  );
+  const allTextLike = elements.every((el) => el.type === "text" || el.type === "annotation");
   const allShapes = elements.every((el) => el.type === "shape");
 
   // State local : le scene graph n'est rafraîchi qu'en différé après un update
   // panel (même comportement qu'en sélection simple) — on trace donc la
   // dernière valeur appliquée pour que les contrôles restent réactifs.
   // null = valeurs hétérogènes ("—") tant que l'utilisateur n'a pas édité.
-  const [opacity, setOpacity] = useState<number | null>(() =>
-    commonValue(opacityValues)
-  );
+  const [opacity, setOpacity] = useState<number | null>(() => commonValue(opacityValues));
   const [color, setColor] = useState<string | null>(() =>
     allTextLike
       ? commonValue(
           elements.map((el) =>
-            el.type === "text" || el.type === "annotation"
-              ? (el.style?.color ?? null)
-              : null
+            el.type === "text" || el.type === "annotation" ? (el.style?.color ?? null) : null
           )
         )
       : null
@@ -372,7 +365,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
   };
 
   const mixedBadge = (
-    <span className="ml-1 text-muted-foreground" title={t("batch.mixed")}>
+    <span className="text-muted-foreground ml-1" title={t("batch.mixed")}>
       —
     </span>
   );
@@ -382,7 +375,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
       {/* Opacité */}
       {hasOpacityCapable && (
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
+          <label className="text-muted-foreground mb-1 block text-xs">
             {t("batch.opacity")}
             {opacity === null && mixedBadge}
           </label>
@@ -401,7 +394,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
       {/* Couleur commune (text / annotation) */}
       {allTextLike && (
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
+          <label className="text-muted-foreground mb-1 block text-xs">
             {t("batch.color")}
             {color === null && mixedBadge}
           </label>
@@ -410,7 +403,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
             value={color ?? "#000000"}
             onChange={(e) => applyColor(e.target.value)}
             aria-label={t("batch.color")}
-            className="w-full h-8 rounded border bg-background"
+            className="bg-background h-8 w-full rounded border"
           />
         </div>
       )}
@@ -419,7 +412,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
       {allShapes && (
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">
+            <label className="text-muted-foreground mb-1 block text-xs">
               {t("batch.fill")}
               {fillColor === null && mixedBadge}
             </label>
@@ -428,11 +421,11 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
               value={fillColor ?? "#ffffff"}
               onChange={(e) => applyShapeColor("fillColor", e.target.value)}
               aria-label={t("batch.fill")}
-              className="w-full h-8 rounded border bg-background"
+              className="bg-background h-8 w-full rounded border"
             />
           </div>
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">
+            <label className="text-muted-foreground mb-1 block text-xs">
               {t("batch.stroke")}
               {strokeColor === null && mixedBadge}
             </label>
@@ -441,7 +434,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
               value={strokeColor ?? "#000000"}
               onChange={(e) => applyShapeColor("strokeColor", e.target.value)}
               aria-label={t("batch.stroke")}
-              className="w-full h-8 rounded border bg-background"
+              className="bg-background h-8 w-full rounded border"
             />
           </div>
         </div>
@@ -449,7 +442,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
 
       {/* Alignement entre éléments */}
       <div>
-        <h4 className="font-medium text-sm mb-2">{t("batch.align")}</h4>
+        <h4 className="mb-2 text-sm font-medium">{t("batch.align")}</h4>
         <div className="grid grid-cols-3 gap-1">
           {BATCH_ALIGN_ACTIONS.map(({ action, labelKey, Icon }) => (
             <button
@@ -458,7 +451,7 @@ function BatchProperties({ elements, onElementUpdate }: BatchPropertiesProps) {
               onClick={() => applyAlign(action)}
               title={t(labelKey)}
               aria-label={t(labelKey)}
-              className="h-8 flex items-center justify-center rounded border bg-background hover:bg-accent transition-colors"
+              className="bg-background hover:bg-accent flex h-8 items-center justify-center rounded border transition-colors"
             >
               <Icon size={16} />
             </button>
@@ -538,43 +531,35 @@ function ShapeStyleProperties({ element, onElementUpdate }: ShapeStyleProperties
   return (
     <div className="space-y-3">
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("shape.type")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("shape.type")}</label>
         <div className="text-sm">{element.shapeType}</div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("shape.fill")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("shape.fill")}</label>
           <input
             type="color"
             value={element.style?.fillColor || "#ffffff"}
             onChange={(e) => update({ fillColor: e.target.value })}
             aria-label={t("shape.fill")}
-            className="w-full h-8 rounded border bg-background"
+            className="bg-background h-8 w-full rounded border"
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("shape.stroke")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("shape.stroke")}</label>
           <input
             type="color"
             value={element.style?.strokeColor || "#000000"}
             onChange={(e) => update({ strokeColor: e.target.value })}
             aria-label={t("shape.stroke")}
-            className="w-full h-8 rounded border bg-background"
+            className="bg-background h-8 w-full rounded border"
           />
         </div>
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("shape.strokeWidth")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("shape.strokeWidth")}</label>
         <input
           type="number"
           value={element.style?.strokeWidth ?? 1}
@@ -588,14 +573,12 @@ function ShapeStyleProperties({ element, onElementUpdate }: ShapeStyleProperties
           max={50}
           step={0.5}
           aria-label={t("shape.strokeWidth")}
-          className="w-full h-8 px-2 rounded border bg-background text-sm"
+          className="bg-background h-8 w-full rounded border px-2 text-sm"
         />
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("shape.dash")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("shape.dash")}</label>
         <select
           value={dashPresetIndex(element.style?.strokeDashArray)}
           onChange={(e) => {
@@ -603,7 +586,7 @@ function ShapeStyleProperties({ element, onElementUpdate }: ShapeStyleProperties
             if (preset) update({ strokeDashArray: [...preset.value] });
           }}
           aria-label={t("shape.dash")}
-          className="w-full h-8 px-2 rounded border bg-background text-sm"
+          className="bg-background h-8 w-full rounded border px-2 text-sm"
         >
           {DASH_PRESETS.map((preset, index) => (
             <option key={preset.labelKey} value={index}>
@@ -614,9 +597,7 @@ function ShapeStyleProperties({ element, onElementUpdate }: ShapeStyleProperties
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("shape.fillOpacity")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("shape.fillOpacity")}</label>
         <input
           type="range"
           value={fillOpacity * 100}
@@ -633,7 +614,7 @@ function ShapeStyleProperties({ element, onElementUpdate }: ShapeStyleProperties
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
+        <label className="text-muted-foreground mb-1 block text-xs">
           {t("shape.strokeOpacity")}
         </label>
         <input
@@ -710,9 +691,7 @@ function FormFieldProperties({
     }
   };
 
-  const updateProperties = (
-    patch: Partial<FormFieldElement["properties"]>,
-  ) => {
+  const updateProperties = (patch: Partial<FormFieldElement["properties"]>) => {
     onElementUpdate?.(element.elementId, {
       properties: { ...element.properties, ...patch },
     } as Partial<FormFieldElement>);
@@ -737,23 +716,18 @@ function FormFieldProperties({
     element.fieldType === "radio";
   const options = element.options ?? [];
 
-  const inputClass =
-    "w-full h-8 px-2 rounded border bg-background text-sm";
+  const inputClass = "w-full h-8 px-2 rounded border bg-background text-sm";
 
   return (
     <div className="space-y-3">
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("fieldType")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("fieldType")}</label>
         <div className="text-sm capitalize">{element.fieldType}</div>
       </div>
 
       {/* Nom — unique par document, charset AcroForm */}
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("name")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("name")}</label>
         <input
           type="text"
           value={nameDraft}
@@ -762,16 +736,12 @@ function FormFieldProperties({
           placeholder="champ_1"
           aria-invalid={nameError !== null}
         />
-        {nameError ? (
-          <p className="mt-1 text-[10px] text-destructive">{nameError}</p>
-        ) : null}
+        {nameError ? <p className="text-destructive mt-1 text-[10px]">{nameError}</p> : null}
       </div>
 
       {/* Libellé / infobulle (→ /TU AcroForm) */}
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("tooltip")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("tooltip")}</label>
         <input
           type="text"
           value={element.tooltip ?? ""}
@@ -787,9 +757,7 @@ function FormFieldProperties({
       {/* Placeholder (aide visuelle éditeur) */}
       {isTextLike ? (
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("placeholder")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("placeholder")}</label>
           <input
             type="text"
             value={element.placeholder ?? ""}
@@ -805,42 +773,40 @@ function FormFieldProperties({
 
       {/* Drapeaux */}
       <div className="space-y-1.5">
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+        <label className="flex cursor-pointer items-center gap-2 select-none">
           <input
             type="checkbox"
             checked={element.properties.required}
             onChange={(e) => updateProperties({ required: e.target.checked })}
-            className="w-4 h-4"
+            className="h-4 w-4"
           />
-          <span className="text-xs text-muted-foreground">{t("required")}</span>
+          <span className="text-muted-foreground text-xs">{t("required")}</span>
         </label>
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+        <label className="flex cursor-pointer items-center gap-2 select-none">
           <input
             type="checkbox"
             checked={element.properties.readOnly}
             onChange={(e) => updateProperties({ readOnly: e.target.checked })}
-            className="w-4 h-4"
+            className="h-4 w-4"
           />
-          <span className="text-xs text-muted-foreground">{t("readOnly")}</span>
+          <span className="text-muted-foreground text-xs">{t("readOnly")}</span>
         </label>
         {isTextLike ? (
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <label className="flex cursor-pointer items-center gap-2 select-none">
             <input
               type="checkbox"
               checked={element.properties.multiline}
               onChange={(e) => updateProperties({ multiline: e.target.checked })}
-              className="w-4 h-4"
+              className="h-4 w-4"
             />
-            <span className="text-xs text-muted-foreground">
-              {t("multiline")}
-            </span>
+            <span className="text-muted-foreground text-xs">{t("multiline")}</span>
           </label>
         ) : null}
       </div>
 
       {/* Valeur par défaut */}
       {element.fieldType === "checkbox" ? (
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+        <label className="flex cursor-pointer items-center gap-2 select-none">
           <input
             type="checkbox"
             checked={element.defaultValue === true}
@@ -850,25 +816,17 @@ function FormFieldProperties({
                 value: e.target.checked,
               } as Partial<FormFieldElement>)
             }
-            className="w-4 h-4"
+            className="h-4 w-4"
           />
-          <span className="text-xs text-muted-foreground">
-            {t("checkedByDefault")}
-          </span>
+          <span className="text-muted-foreground text-xs">{t("checkedByDefault")}</span>
         </label>
       ) : element.fieldType === "dropdown" ||
         element.fieldType === "listbox" ||
         element.fieldType === "radio" ? (
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("defaultValue")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("defaultValue")}</label>
           <select
-            value={
-              typeof element.defaultValue === "string"
-                ? element.defaultValue
-                : ""
-            }
+            value={typeof element.defaultValue === "string" ? element.defaultValue : ""}
             onChange={(e) =>
               onElementUpdate?.(element.elementId, {
                 defaultValue: e.target.value,
@@ -886,16 +844,10 @@ function FormFieldProperties({
         </div>
       ) : (
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("defaultValue")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("defaultValue")}</label>
           <input
             type="text"
-            value={
-              typeof element.defaultValue === "string"
-                ? element.defaultValue
-                : ""
-            }
+            value={typeof element.defaultValue === "string" ? element.defaultValue : ""}
             onChange={(e) =>
               onElementUpdate?.(element.elementId, {
                 defaultValue: e.target.value,
@@ -909,9 +861,7 @@ function FormFieldProperties({
       {/* Longueur max (texte) */}
       {isTextLike ? (
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("maxLength")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("maxLength")}</label>
           <input
             type="number"
             min={0}
@@ -919,8 +869,7 @@ function FormFieldProperties({
             onChange={(e) => {
               const parsed = parseInt(e.target.value, 10);
               updateProperties({
-                maxLength:
-                  Number.isFinite(parsed) && parsed > 0 ? parsed : null,
+                maxLength: Number.isFinite(parsed) && parsed > 0 ? parsed : null,
               });
             }}
             className={inputClass}
@@ -932,21 +881,14 @@ function FormFieldProperties({
       {/* Éditeur d'options (dropdown / listbox / radio) */}
       {hasOptions ? (
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs text-muted-foreground">
-              {t("options")}
-            </label>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-muted-foreground text-xs">{t("options")}</label>
             <button
               type="button"
-              onClick={() =>
-                updateOptions([
-                  ...options,
-                  `${t("newOption")} ${options.length + 1}`,
-                ])
-              }
+              onClick={() => updateOptions([...options, `${t("newOption")} ${options.length + 1}`])}
               title={t("addOption")}
               aria-label={t("addOption")}
-              className="h-6 w-6 flex items-center justify-center rounded border hover:bg-accent transition-colors"
+              className="hover:bg-accent flex h-6 w-6 items-center justify-center rounded border transition-colors"
             >
               <Plus size={12} />
             </button>
@@ -962,7 +904,7 @@ function FormFieldProperties({
                     next[index] = e.target.value.trim() || option;
                     if (next[index] !== option) updateOptions(next);
                   }}
-                  className="flex-1 h-7 px-2 rounded border bg-background text-xs min-w-0"
+                  className="bg-background h-7 min-w-0 flex-1 rounded border px-2 text-xs"
                 />
                 <button
                   type="button"
@@ -975,7 +917,7 @@ function FormFieldProperties({
                   disabled={index === 0}
                   title={t("moveUp")}
                   aria-label={t("moveUp")}
-                  className="h-7 w-6 flex items-center justify-center rounded border hover:bg-accent transition-colors disabled:opacity-40"
+                  className="hover:bg-accent flex h-7 w-6 items-center justify-center rounded border transition-colors disabled:opacity-40"
                 >
                   <ArrowUp size={11} />
                 </button>
@@ -990,27 +932,23 @@ function FormFieldProperties({
                   disabled={index >= options.length - 1}
                   title={t("moveDown")}
                   aria-label={t("moveDown")}
-                  className="h-7 w-6 flex items-center justify-center rounded border hover:bg-accent transition-colors disabled:opacity-40"
+                  className="hover:bg-accent flex h-7 w-6 items-center justify-center rounded border transition-colors disabled:opacity-40"
                 >
                   <ArrowDown size={11} />
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    updateOptions(options.filter((_, i) => i !== index))
-                  }
+                  onClick={() => updateOptions(options.filter((_, i) => i !== index))}
                   title={t("removeOption")}
                   aria-label={t("removeOption")}
-                  className="h-7 w-6 flex items-center justify-center rounded border hover:bg-accent text-destructive transition-colors"
+                  className="hover:bg-accent text-destructive flex h-7 w-6 items-center justify-center rounded border transition-colors"
                 >
                   <Trash2 size={11} />
                 </button>
               </div>
             ))}
             {options.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground italic">
-                {t("noOptions")}
-              </p>
+              <p className="text-muted-foreground text-[10px] italic">{t("noOptions")}</p>
             ) : null}
           </div>
         </div>
@@ -1019,9 +957,7 @@ function FormFieldProperties({
       {/* Police + alignement */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("fontSize")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("fontSize")}</label>
           <input
             type="number"
             min={4}
@@ -1037,9 +973,7 @@ function FormFieldProperties({
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("textAlign")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("textAlign")}</label>
           <select
             value={element.style.textAlign ?? "left"}
             onChange={(e) =>
@@ -1213,9 +1147,7 @@ function PageBoxesSection({
   }, [pageNumber, reloadToken, documentRevision]);
 
   const updateDraft = (kind: PageBoxKindLocal, field: keyof BoxDraft, value: string) =>
-    setDrafts((prev) =>
-      prev ? { ...prev, [kind]: { ...prev[kind], [field]: value } } : prev,
-    );
+    setDrafts((prev) => (prev ? { ...prev, [kind]: { ...prev[kind], [field]: value } } : prev));
 
   const applyBox = async (kind: PageBoxKindLocal) => {
     if (!drafts) return;
@@ -1259,7 +1191,7 @@ function PageBoxesSection({
               [kind]: [x, y, x + w, y + h] as Rect4,
               declared: { ...prev.declared, [kind]: true },
             }
-          : prev,
+          : prev
       );
     } catch {
       setStatus("error");
@@ -1269,21 +1201,19 @@ function PageBoxesSection({
   };
 
   return (
-    <div className="mt-4 pt-4 border-t">
-      <h4 className="font-medium text-sm mb-1">{t("title")}</h4>
-      <p className="text-[11px] text-muted-foreground mb-2">{t("description")}</p>
+    <div className="mt-4 border-t pt-4">
+      <h4 className="mb-1 text-sm font-medium">{t("title")}</h4>
+      <p className="text-muted-foreground mb-2 text-[11px]">{t("description")}</p>
 
-      {status === "loading" && (
-        <p className="text-xs text-muted-foreground py-1">{t("loading")}</p>
-      )}
+      {status === "loading" && <p className="text-muted-foreground py-1 text-xs">{t("loading")}</p>}
 
       {status === "error" && (
-        <div className="text-xs text-muted-foreground py-1">
+        <div className="text-muted-foreground py-1 text-xs">
           <p>{t("error")}</p>
           <button
             type="button"
             onClick={() => setReloadToken((n) => n + 1)}
-            className="mt-1 text-primary hover:underline"
+            className="text-primary mt-1 hover:underline"
           >
             {t("retry")}
           </button>
@@ -1298,14 +1228,12 @@ function PageBoxesSection({
             const declared = boxes.declared[kind];
             const saving = savingKind === kind;
             return (
-              <div key={kind} className="rounded-md border border-border p-2">
-                <div className="flex items-center justify-between mb-1.5">
+              <div key={kind} className="border-border rounded-md border p-2">
+                <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-xs font-medium">{t(`kinds.${kind}`)}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded ${
-                      declared
-                        ? "bg-primary/10 text-primary"
-                        : "bg-muted text-muted-foreground"
+                    className={`rounded px-1.5 py-0.5 text-[10px] ${
+                      declared ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
                     }`}
                   >
                     {declared ? t("declared") : t("inherited")}
@@ -1314,7 +1242,7 @@ function PageBoxesSection({
                 <div className="grid grid-cols-2 gap-1.5">
                   {(["x", "y", "w", "h"] as const).map((field) => (
                     <label key={field} className="block">
-                      <span className="block text-[10px] text-muted-foreground mb-0.5">
+                      <span className="text-muted-foreground mb-0.5 block text-[10px]">
                         {t(`fields.${PAGE_BOX_FIELD_KEY[field]}`)} ({t("unit")})
                       </span>
                       <input
@@ -1322,19 +1250,17 @@ function PageBoxesSection({
                         inputMode="decimal"
                         value={draft[field]}
                         onChange={(e) => updateDraft(kind, field, e.target.value)}
-                        className="w-full rounded-md border border-input bg-background px-2 py-1 text-xs"
+                        className="border-input bg-background w-full rounded-md border px-2 py-1 text-xs"
                       />
                     </label>
                   ))}
                 </div>
-                {!valid && (
-                  <p className="mt-1 text-[10px] text-destructive">{t("invalid")}</p>
-                )}
+                {!valid && <p className="text-destructive mt-1 text-[10px]">{t("invalid")}</p>}
                 <button
                   type="button"
                   disabled={savingKind !== null || !valid}
                   onClick={() => void applyBox(kind)}
-                  className="mt-1.5 w-full px-2 py-1 text-xs rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 mt-1.5 w-full rounded-md px-2 py-1 text-xs disabled:opacity-50"
                 >
                   {saving ? t("applying") : t("apply")}
                 </button>
@@ -1390,7 +1316,7 @@ interface PageGeo {
  */
 function webBoundsToPdfRect(
   bounds: { x: number; y: number; width: number; height: number },
-  geo: PageGeo | undefined,
+  geo: PageGeo | undefined
 ): PdfRect {
   const { x, width: w, height: h } = bounds;
   if (!geo) return { x, y: bounds.y, w, h };
@@ -1430,7 +1356,7 @@ function pctToUnit(pct: number): number {
 /** POST a bake to /api/pdf/color and resolve the modified PDF bytes. */
 async function postColorBake(
   getDocumentBytes: () => Promise<Blob | null>,
-  fields: { key: string; value: string | Blob }[],
+  fields: { key: string; value: string | Blob }[]
 ): Promise<Uint8Array> {
   const blob = await getDocumentBytes();
   if (!blob) throw new Error("no-document-bytes");
@@ -1464,7 +1390,7 @@ function RectFields({
     <div className="grid grid-cols-2 gap-1.5">
       {fields.map(({ key, label }) => (
         <label key={key} className="block">
-          <span className="block text-[10px] text-muted-foreground mb-0.5">
+          <span className="text-muted-foreground mb-0.5 block text-[10px]">
             {label} ({labels.unit})
           </span>
           <input
@@ -1501,7 +1427,7 @@ function PercentField({
 }) {
   return (
     <label className="block">
-      <span className="block text-[10px] text-muted-foreground mb-0.5">{label}</span>
+      <span className="text-muted-foreground mb-0.5 block text-[10px]">{label}</span>
       <input
         type="number"
         min={0}
@@ -1546,7 +1472,7 @@ function PrepressColorSection({
   const [overprintStroke, setOverprintStroke] = useState(false);
   const [overprintMode, setOverprintMode] = useState(false);
   const [rect, setRect] = useState<RectDraft>(() =>
-    pdfRectToDraft(webBoundsToPdfRect(element.bounds, pageInfo)),
+    pdfRectToDraft(webBoundsToPdfRect(element.bounds, pageInfo))
   );
   const [status, setStatus] = useState<"idle" | "applying" | "error">("idle");
 
@@ -1560,7 +1486,13 @@ function PrepressColorSection({
       case "rgb":
         return { space: "rgb", rgb: hexToRgbInt(hex) };
       case "cmyk":
-        return { space: "cmyk", c: pctToUnit(cmyk.c), m: pctToUnit(cmyk.m), y: pctToUnit(cmyk.y), k: pctToUnit(cmyk.k) };
+        return {
+          space: "cmyk",
+          c: pctToUnit(cmyk.c),
+          m: pctToUnit(cmyk.m),
+          y: pctToUnit(cmyk.y),
+          k: pctToUnit(cmyk.k),
+        };
       case "gray":
         return { space: "gray", gray: pctToUnit(gray) };
       case "separation":
@@ -1568,12 +1500,12 @@ function PrepressColorSection({
           space: "separation",
           name: spotName.trim() || "Spot",
           tint: pctToUnit(spotTint),
-          cmyk: [pctToUnit(spotCmyk.c), pctToUnit(spotCmyk.m), pctToUnit(spotCmyk.y), pctToUnit(spotCmyk.k)] as [
-            number,
-            number,
-            number,
-            number,
-          ],
+          cmyk: [
+            pctToUnit(spotCmyk.c),
+            pctToUnit(spotCmyk.m),
+            pctToUnit(spotCmyk.y),
+            pctToUnit(spotCmyk.k),
+          ] as [number, number, number, number],
         };
     }
   };
@@ -1589,13 +1521,21 @@ function PrepressColorSection({
         { key: "operation", value: "fill" },
         {
           key: "payload",
-          value: JSON.stringify({ rect: parsedRect, color: buildColor(), opacity: pctToUnit(opacity) }),
+          value: JSON.stringify({
+            rect: parsedRect,
+            color: buildColor(),
+            opacity: pctToUnit(opacity),
+          }),
         },
       ];
       if (overprintFill || overprintStroke) {
         fields.push({
           key: "overprint",
-          value: JSON.stringify({ fill: overprintFill, stroke: overprintStroke, mode: overprintMode ? 1 : 0 }),
+          value: JSON.stringify({
+            fill: overprintFill,
+            stroke: overprintStroke,
+            mode: overprintMode ? 1 : 0,
+          }),
         });
       }
       const bytes = await postColorBake(getDocumentBytes, fields);
@@ -1624,18 +1564,18 @@ function PrepressColorSection({
   };
 
   return (
-    <div className="mt-4 pt-4 border-t">
-      <h4 className="font-medium text-sm mb-1">{t("title")}</h4>
-      <p className="text-[11px] text-muted-foreground mb-2">{t("description")}</p>
+    <div className="mt-4 border-t pt-4">
+      <h4 className="mb-1 text-sm font-medium">{t("title")}</h4>
+      <p className="text-muted-foreground mb-2 text-[11px]">{t("description")}</p>
 
       <div className="space-y-3">
         {/* Colour space */}
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">{t("space")}</label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("space")}</label>
           <select
             value={space}
             onChange={(e) => setSpace(e.target.value as PrepressColorSpace)}
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
             aria-label={t("space")}
           >
             <option value="cmyk">{t("spaceCmyk")}</option>
@@ -1648,34 +1588,50 @@ function PrepressColorSection({
         {/* Space-specific components */}
         {space === "rgb" && (
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">{t("color")}</label>
+            <label className="text-muted-foreground mb-1 block text-xs">{t("color")}</label>
             <input
               type="color"
               value={hex}
               onChange={(e) => setHex(e.target.value)}
               aria-label={t("color")}
-              className="w-full h-8 rounded border bg-background"
+              className="bg-background h-8 w-full rounded border"
             />
           </div>
         )}
 
         {space === "cmyk" && (
           <div className="grid grid-cols-2 gap-2">
-            <PercentField label={t("cyan")} value={cmyk.c} onChange={(v) => setCmyk((p) => ({ ...p, c: v }))} />
-            <PercentField label={t("magenta")} value={cmyk.m} onChange={(v) => setCmyk((p) => ({ ...p, m: v }))} />
-            <PercentField label={t("yellow")} value={cmyk.y} onChange={(v) => setCmyk((p) => ({ ...p, y: v }))} />
-            <PercentField label={t("black")} value={cmyk.k} onChange={(v) => setCmyk((p) => ({ ...p, k: v }))} />
+            <PercentField
+              label={t("cyan")}
+              value={cmyk.c}
+              onChange={(v) => setCmyk((p) => ({ ...p, c: v }))}
+            />
+            <PercentField
+              label={t("magenta")}
+              value={cmyk.m}
+              onChange={(v) => setCmyk((p) => ({ ...p, m: v }))}
+            />
+            <PercentField
+              label={t("yellow")}
+              value={cmyk.y}
+              onChange={(v) => setCmyk((p) => ({ ...p, y: v }))}
+            />
+            <PercentField
+              label={t("black")}
+              value={cmyk.k}
+              onChange={(v) => setCmyk((p) => ({ ...p, k: v }))}
+            />
           </div>
         )}
 
-        {space === "gray" && (
-          <PercentField label={t("gray")} value={gray} onChange={setGray} />
-        )}
+        {space === "gray" && <PercentField label={t("gray")} value={gray} onChange={setGray} />}
 
         {space === "separation" && (
           <div className="space-y-2">
             <label className="block">
-              <span className="block text-[10px] text-muted-foreground mb-0.5">{t("spotName")}</span>
+              <span className="text-muted-foreground mb-0.5 block text-[10px]">
+                {t("spotName")}
+              </span>
               <input
                 type="text"
                 value={spotName}
@@ -1685,29 +1641,51 @@ function PrepressColorSection({
               />
             </label>
             <PercentField label={t("tint")} value={spotTint} onChange={setSpotTint} />
-            <span className="block text-[10px] text-muted-foreground">{t("approxCmyk")}</span>
+            <span className="text-muted-foreground block text-[10px]">{t("approxCmyk")}</span>
             <div className="grid grid-cols-2 gap-2">
-              <PercentField label={t("cyan")} value={spotCmyk.c} onChange={(v) => setSpotCmyk((p) => ({ ...p, c: v }))} />
-              <PercentField label={t("magenta")} value={spotCmyk.m} onChange={(v) => setSpotCmyk((p) => ({ ...p, m: v }))} />
-              <PercentField label={t("yellow")} value={spotCmyk.y} onChange={(v) => setSpotCmyk((p) => ({ ...p, y: v }))} />
-              <PercentField label={t("black")} value={spotCmyk.k} onChange={(v) => setSpotCmyk((p) => ({ ...p, k: v }))} />
+              <PercentField
+                label={t("cyan")}
+                value={spotCmyk.c}
+                onChange={(v) => setSpotCmyk((p) => ({ ...p, c: v }))}
+              />
+              <PercentField
+                label={t("magenta")}
+                value={spotCmyk.m}
+                onChange={(v) => setSpotCmyk((p) => ({ ...p, m: v }))}
+              />
+              <PercentField
+                label={t("yellow")}
+                value={spotCmyk.y}
+                onChange={(v) => setSpotCmyk((p) => ({ ...p, y: v }))}
+              />
+              <PercentField
+                label={t("black")}
+                value={spotCmyk.k}
+                onChange={(v) => setSpotCmyk((p) => ({ ...p, k: v }))}
+              />
             </div>
           </div>
         )}
 
         {/* Rect (pre-filled from the selected element, editable) */}
         <div>
-          <label className="text-[10px] text-muted-foreground block mb-1">{t("rect")}</label>
+          <label className="text-muted-foreground mb-1 block text-[10px]">{t("rect")}</label>
           <RectFields
             rect={rect}
             onChange={(field, value) => setRect((prev) => ({ ...prev, [field]: value }))}
-            labels={{ x: t("x"), y: t("y"), width: t("width"), height: t("height"), unit: t("unit") }}
+            labels={{
+              x: t("x"),
+              y: t("y"),
+              width: t("width"),
+              height: t("height"),
+              unit: t("unit"),
+            }}
           />
         </div>
 
         {/* Opacity */}
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">{t("opacity")}</label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("opacity")}</label>
           <input
             type="range"
             min={0}
@@ -1721,54 +1699,56 @@ function PrepressColorSection({
 
         {/* Overprint (trapping) */}
         <div className="space-y-1.5">
-          <span className="text-xs text-muted-foreground block">{t("overprint")}</span>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <span className="text-muted-foreground block text-xs">{t("overprint")}</span>
+          <label className="flex cursor-pointer items-center gap-2 select-none">
             <input
               type="checkbox"
               checked={overprintFill}
               onChange={(e) => setOverprintFill(e.target.checked)}
-              className="w-4 h-4"
+              className="h-4 w-4"
             />
-            <span className="text-xs text-muted-foreground">{t("overprintFill")}</span>
+            <span className="text-muted-foreground text-xs">{t("overprintFill")}</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <label className="flex cursor-pointer items-center gap-2 select-none">
             <input
               type="checkbox"
               checked={overprintStroke}
               onChange={(e) => setOverprintStroke(e.target.checked)}
-              className="w-4 h-4"
+              className="h-4 w-4"
             />
-            <span className="text-xs text-muted-foreground">{t("overprintStroke")}</span>
+            <span className="text-muted-foreground text-xs">{t("overprintStroke")}</span>
           </label>
-          <label className="flex items-center gap-2 cursor-pointer select-none">
+          <label className="flex cursor-pointer items-center gap-2 select-none">
             <input
               type="checkbox"
               checked={overprintMode}
               onChange={(e) => setOverprintMode(e.target.checked)}
-              className="w-4 h-4"
+              className="h-4 w-4"
             />
-            <span className="text-xs text-muted-foreground">{t("overprintMode")}</span>
+            <span className="text-muted-foreground text-xs">{t("overprintMode")}</span>
           </label>
         </div>
 
-        {!parsedRect && <p className="text-[10px] text-destructive">{t("invalidRect")}</p>}
-        {status === "error" && <p className="text-[10px] text-destructive">{t("error")}</p>}
+        {!parsedRect && <p className="text-destructive text-[10px]">{t("invalidRect")}</p>}
+        {status === "error" && <p className="text-destructive text-[10px]">{t("error")}</p>}
 
         <button
           type="button"
           disabled={!parsedRect || status === "applying"}
           onClick={() => void apply()}
-          className="w-full px-2 py-1.5 text-xs rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-md px-2 py-1.5 text-xs disabled:opacity-50"
         >
           {status === "applying" ? t("applying") : t("apply")}
         </button>
 
         {/* ICC output intent — independent document-level embed */}
-        <div className="pt-2 border-t">
-          <h5 className="text-xs font-medium mb-0.5">{t("outputIntent")}</h5>
-          <p className="text-[10px] text-muted-foreground mb-1.5">{t("outputIntentDescription")}</p>
-          <label className="block mb-1.5">
-            <span className="block text-[10px] text-muted-foreground mb-0.5">{t("iccProfile")}</span>
+        <div className="border-t pt-2">
+          <h5 className="mb-0.5 text-xs font-medium">{t("outputIntent")}</h5>
+          <p className="text-muted-foreground mb-1.5 text-[10px]">{t("outputIntentDescription")}</p>
+          <label className="mb-1.5 block">
+            <span className="text-muted-foreground mb-0.5 block text-[10px]">
+              {t("iccProfile")}
+            </span>
             <input
               type="file"
               accept=".icc,.icm,application/vnd.iccprofile"
@@ -1776,8 +1756,8 @@ function PrepressColorSection({
               className="w-full text-[11px]"
             />
           </label>
-          <label className="block mb-1.5">
-            <span className="block text-[10px] text-muted-foreground mb-0.5">{t("condition")}</span>
+          <label className="mb-1.5 block">
+            <span className="text-muted-foreground mb-0.5 block text-[10px]">{t("condition")}</span>
             <input
               type="text"
               value={iccCondition}
@@ -1786,12 +1766,14 @@ function PrepressColorSection({
               className={BAKE_INPUT_CLASS}
             />
           </label>
-          {iccStatus === "error" && <p className="text-[10px] text-destructive mb-1">{t("embedError")}</p>}
+          {iccStatus === "error" && (
+            <p className="text-destructive mb-1 text-[10px]">{t("embedError")}</p>
+          )}
           <button
             type="button"
             disabled={!iccFile || iccCondition.trim() === "" || iccStatus === "applying"}
             onClick={() => void embedIcc()}
-            className="w-full px-2 py-1 text-xs rounded-md border bg-background hover:bg-accent disabled:opacity-50"
+            className="bg-background hover:bg-accent w-full rounded-md border px-2 py-1 text-xs disabled:opacity-50"
           >
             {iccStatus === "applying" ? t("embedding") : t("embed")}
           </button>
@@ -1859,13 +1841,13 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
   };
 
   return (
-    <div className="border-t pt-2 mt-2">
+    <div className="mt-2 border-t pt-2">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex items-center gap-1 w-full text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+        className="text-muted-foreground hover:text-foreground flex w-full items-center gap-1 text-xs font-medium transition-colors"
       >
-        {expanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+        {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         {t("text.advanced")}
       </button>
 
@@ -1873,7 +1855,7 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
         <div className="mt-2 space-y-3 pl-4">
           {/* Fill opacity (fillAlpha) — 0..1 slider displayed as percentage */}
           <div className="space-y-1">
-            <label className="text-[10px] text-muted-foreground block">
+            <label className="text-muted-foreground block text-[10px]">
               {t("text.fillOpacity")} ({Math.round(fillAlpha * 100)}%)
             </label>
             <input
@@ -1889,13 +1871,13 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
 
           {/* Rendering mode (Tr operator) */}
           <div className="space-y-1">
-            <label className="text-[10px] text-muted-foreground block">
+            <label className="text-muted-foreground block text-[10px]">
               {t("text.renderingMode")}
             </label>
             <select
               value={renderingMode}
               onChange={(e) => updateStyle({ renderingMode: parseInt(e.target.value, 10) })}
-              className="w-full px-2 py-1 text-xs rounded border bg-background"
+              className="bg-background w-full rounded border px-2 py-1 text-xs"
             >
               {RENDERING_MODE_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -1908,7 +1890,7 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
           {/* Skew X / Y (degrees) */}
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <label className="text-[10px] text-muted-foreground block">
+              <label className="text-muted-foreground block text-[10px]">
                 {t("text.skewX")} (°)
               </label>
               <input
@@ -1916,11 +1898,11 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
                 step={0.1}
                 value={skewX}
                 onChange={(e) => updateStyle({ skewX: parseFloat(e.target.value) || 0 })}
-                className="w-full px-2 py-1 text-xs rounded border bg-background"
+                className="bg-background w-full rounded border px-2 py-1 text-xs"
               />
             </div>
             <div className="space-y-1">
-              <label className="text-[10px] text-muted-foreground block">
+              <label className="text-muted-foreground block text-[10px]">
                 {t("text.skewY")} (°)
               </label>
               <input
@@ -1928,20 +1910,23 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
                 step={0.1}
                 value={skewY}
                 onChange={(e) => updateStyle({ skewY: parseFloat(e.target.value) || 0 })}
-                className="w-full px-2 py-1 text-xs rounded border bg-background"
+                className="bg-background w-full rounded border px-2 py-1 text-xs"
               />
             </div>
           </div>
 
           {/* Blend mode — informational; Fabric does not natively support PDF blend modes on text */}
           <div className="space-y-1">
-            <label className="text-[10px] text-muted-foreground block" title={t("text.blendModeTooltip")}>
+            <label
+              className="text-muted-foreground block text-[10px]"
+              title={t("text.blendModeTooltip")}
+            >
               {t("text.blendMode")}
             </label>
             <select
               value={blendMode}
               onChange={(e) => updateStyle({ blendMode: e.target.value })}
-              className="w-full px-2 py-1 text-xs rounded border bg-background"
+              className="bg-background w-full rounded border px-2 py-1 text-xs"
               title={t("text.blendModeTooltip")}
             >
               {BLEND_MODE_OPTIONS.map((opt) => (
@@ -1950,14 +1935,14 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
                 </option>
               ))}
             </select>
-            <p className="text-[9px] leading-tight text-muted-foreground/70">
+            <p className="text-muted-foreground/70 text-[9px] leading-tight">
               {t("text.blendModeHint")}
             </p>
           </div>
 
           {/* Character spacing (1/1000 em) — from first segment or element-level fallback */}
           <div className="space-y-1">
-            <label className="text-[10px] text-muted-foreground block">
+            <label className="text-muted-foreground block text-[10px]">
               {t("text.charSpacing")} (1/1000 em)
             </label>
             <input
@@ -1976,13 +1961,15 @@ function AdvancedTextSection({ element, onElementUpdate }: AdvancedTextSectionPr
                     { ...first, charSpacing: val },
                     ...element.segments.slice(1),
                   ];
-                  onElementUpdate?.(element.elementId, { segments: updatedSegments } as Partial<TextElement>);
+                  onElementUpdate?.(element.elementId, {
+                    segments: updatedSegments,
+                  } as Partial<TextElement>);
                 } else {
                   // No segments — persist as a style-level hint for future engine use.
                   updateStyle({ letterSpacing: val } as Partial<typeof style>);
                 }
               }}
-              className="w-full px-2 py-1 text-xs rounded border bg-background"
+              className="bg-background w-full rounded border px-2 py-1 text-xs"
             />
           </div>
         </div>
@@ -1999,7 +1986,11 @@ interface GradientStopDraft {
 }
 
 /** Derive the shading axis (`coords`) from the rect + kind/direction. */
-function deriveGradientCoords(kind: GradientKind, direction: LinearDirection, r: PdfRect): number[] {
+function deriveGradientCoords(
+  kind: GradientKind,
+  direction: LinearDirection,
+  r: PdfRect
+): number[] {
   const cx = r.x + r.w / 2;
   const cy = r.y + r.h / 2;
   if (kind === "radial") return [cx, cy, 0, cx, cy, Math.max(r.w, r.h) / 2];
@@ -2020,7 +2011,13 @@ function deriveGradientCoords(kind: GradientKind, direction: LinearDirection, r:
  * from the rect. Self-contained like {@link PrepressColorSection}; mounted with
  * `key={elementId}` so the draft resets on each selection change.
  */
-function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onApplied }: BakeSectionProps) {
+function GradientSection({
+  element,
+  pageInfo,
+  pageNumber,
+  getDocumentBytes,
+  onApplied,
+}: BakeSectionProps) {
   const t = useTranslations("editor.gradients");
   const [kind, setKind] = useState<GradientKind>("linear");
   const [direction, setDirection] = useState<LinearDirection>("horizontal");
@@ -2031,7 +2028,7 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
   const [opacity, setOpacity] = useState(100);
   const [extend, setExtend] = useState(true);
   const [rect, setRect] = useState<RectDraft>(() =>
-    pdfRectToDraft(webBoundsToPdfRect(element.bounds, pageInfo)),
+    pdfRectToDraft(webBoundsToPdfRect(element.bounds, pageInfo))
   );
   const [status, setStatus] = useState<"idle" | "applying" | "error">("idle");
 
@@ -2072,18 +2069,18 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
   };
 
   return (
-    <div className="mt-4 pt-4 border-t">
-      <h4 className="font-medium text-sm mb-1">{t("title")}</h4>
-      <p className="text-[11px] text-muted-foreground mb-2">{t("description")}</p>
+    <div className="mt-4 border-t pt-4">
+      <h4 className="mb-1 text-sm font-medium">{t("title")}</h4>
+      <p className="text-muted-foreground mb-2 text-[11px]">{t("description")}</p>
 
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="text-xs text-muted-foreground block mb-1">{t("kind")}</label>
+            <label className="text-muted-foreground mb-1 block text-xs">{t("kind")}</label>
             <select
               value={kind}
               onChange={(e) => setKind(e.target.value as GradientKind)}
-              className="w-full h-8 px-2 rounded border bg-background text-sm"
+              className="bg-background h-8 w-full rounded border px-2 text-sm"
               aria-label={t("kind")}
             >
               <option value="linear">{t("linear")}</option>
@@ -2092,11 +2089,11 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
           </div>
           {kind === "linear" && (
             <div>
-              <label className="text-xs text-muted-foreground block mb-1">{t("direction")}</label>
+              <label className="text-muted-foreground mb-1 block text-xs">{t("direction")}</label>
               <select
                 value={direction}
                 onChange={(e) => setDirection(e.target.value as LinearDirection)}
-                className="w-full h-8 px-2 rounded border bg-background text-sm"
+                className="bg-background h-8 w-full rounded border px-2 text-sm"
                 aria-label={t("direction")}
               >
                 <option value="horizontal">{t("horizontal")}</option>
@@ -2109,14 +2106,14 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
 
         {/* Colour stops (≥ 2) */}
         <div>
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs text-muted-foreground">{t("stops")}</label>
+          <div className="mb-1 flex items-center justify-between">
+            <label className="text-muted-foreground text-xs">{t("stops")}</label>
             <button
               type="button"
               onClick={addStop}
               title={t("addStop")}
               aria-label={t("addStop")}
-              className="h-6 w-6 flex items-center justify-center rounded border hover:bg-accent transition-colors"
+              className="hover:bg-accent flex h-6 w-6 items-center justify-center rounded border transition-colors"
             >
               <Plus size={12} />
             </button>
@@ -2129,7 +2126,7 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
                   value={stop.hex}
                   onChange={(e) => updateStop(index, { hex: e.target.value })}
                   aria-label={t("color")}
-                  className="h-7 w-8 rounded border bg-background shrink-0"
+                  className="bg-background h-7 w-8 shrink-0 rounded border"
                 />
                 <input
                   type="number"
@@ -2144,7 +2141,7 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
                     });
                   }}
                   aria-label={t("offset")}
-                  className="flex-1 h-7 px-2 rounded border bg-background text-xs min-w-0"
+                  className="bg-background h-7 min-w-0 flex-1 rounded border px-2 text-xs"
                 />
                 <button
                   type="button"
@@ -2152,28 +2149,34 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
                   disabled={stops.length <= 2}
                   title={t("removeStop")}
                   aria-label={t("removeStop")}
-                  className="h-7 w-6 flex items-center justify-center rounded border hover:bg-accent text-destructive transition-colors disabled:opacity-40"
+                  className="hover:bg-accent text-destructive flex h-7 w-6 items-center justify-center rounded border transition-colors disabled:opacity-40"
                 >
                   <Trash2 size={11} />
                 </button>
               </div>
             ))}
           </div>
-          {stops.length < 2 && <p className="mt-1 text-[10px] text-destructive">{t("minStops")}</p>}
+          {stops.length < 2 && <p className="text-destructive mt-1 text-[10px]">{t("minStops")}</p>}
         </div>
 
         {/* Rect (pre-filled from the selected element, editable) */}
         <div>
-          <label className="text-[10px] text-muted-foreground block mb-1">{t("rect")}</label>
+          <label className="text-muted-foreground mb-1 block text-[10px]">{t("rect")}</label>
           <RectFields
             rect={rect}
             onChange={(field, value) => setRect((prev) => ({ ...prev, [field]: value }))}
-            labels={{ x: t("x"), y: t("y"), width: t("width"), height: t("height"), unit: t("unit") }}
+            labels={{
+              x: t("x"),
+              y: t("y"),
+              width: t("width"),
+              height: t("height"),
+              unit: t("unit"),
+            }}
           />
         </div>
 
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">{t("opacity")}</label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("opacity")}</label>
           <input
             type="range"
             min={0}
@@ -2185,23 +2188,23 @@ function GradientSection({ element, pageInfo, pageNumber, getDocumentBytes, onAp
           />
         </div>
 
-        <label className="flex items-center gap-2 cursor-pointer select-none">
+        <label className="flex cursor-pointer items-center gap-2 select-none">
           <input
             type="checkbox"
             checked={extend}
             onChange={(e) => setExtend(e.target.checked)}
-            className="w-4 h-4"
+            className="h-4 w-4"
           />
-          <span className="text-xs text-muted-foreground">{t("extend")}</span>
+          <span className="text-muted-foreground text-xs">{t("extend")}</span>
         </label>
 
-        {status === "error" && <p className="text-[10px] text-destructive">{t("error")}</p>}
+        {status === "error" && <p className="text-destructive text-[10px]">{t("error")}</p>}
 
         <button
           type="button"
           disabled={!canApply || status === "applying"}
           onClick={() => void apply()}
-          className="w-full px-2 py-1.5 text-xs rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-md px-2 py-1.5 text-xs disabled:opacity-50"
         >
           {status === "applying" ? t("applying") : t("apply")}
         </button>
@@ -2225,14 +2228,13 @@ export function PropertiesPanel({
   onPageBoxesApplied,
   onApplyTextStyle,
   onReplaceImage,
+  onSetImageAlt,
 }: PropertiesPanelProps) {
   const t = useTranslations("editor.properties");
 
   // Map face name → option, so a selection on a document font can also write
   // the run's `originalFont` (the renderer's variant-aware resolution key).
-  const documentFontByFace = new Map(
-    documentFonts.map((font) => [font.faceName, font] as const),
-  );
+  const documentFontByFace = new Map(documentFonts.map((font) => [font.faceName, font] as const));
 
   const selectedElement = selectedElements.length === 1 ? selectedElements[0] : null;
   const hasMultipleSelection = selectedElements.length > 1;
@@ -2280,9 +2282,7 @@ export function PropertiesPanel({
           (replaceText) via le même chemin que les autres propriétés. La key
           réinitialise le textarea quand on change d'élément sélectionné. */}
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("text.content")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("text.content")}</label>
         <textarea
           key={element.elementId}
           dir={element.style?.direction ?? "ltr"}
@@ -2297,14 +2297,12 @@ export function PropertiesPanel({
           }}
           rows={3}
           placeholder={t("text.contentPlaceholder")}
-          className="w-full px-2 py-1.5 rounded border bg-background text-sm resize-y"
+          className="bg-background w-full resize-y rounded border px-2 py-1.5 text-sm"
         />
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("text.direction")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("text.direction")}</label>
         <select
           value={element.style?.direction ?? "ltr"}
           onChange={(e) =>
@@ -2315,7 +2313,7 @@ export function PropertiesPanel({
               },
             } as Partial<TextElement>)
           }
-          className="w-full h-8 px-2 rounded border bg-background text-sm"
+          className="bg-background h-8 w-full rounded border px-2 text-sm"
         >
           <option value="ltr">{t("text.ltr")}</option>
           <option value="rtl">{t("text.rtl")}</option>
@@ -2323,13 +2321,11 @@ export function PropertiesPanel({
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("text.fontFamily")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("text.fontFamily")}</label>
         <select
           value={selectedFontValue(element)}
           onChange={(e) => applyFontSelection(element, e.target.value)}
-          className="w-full h-8 px-2 rounded border bg-background text-sm"
+          className="bg-background h-8 w-full rounded border px-2 text-sm"
         >
           {/* Polices du document (faces réelles) — en tête pour un rendu 1:1. */}
           {documentFonts.length > 0 && (
@@ -2354,9 +2350,7 @@ export function PropertiesPanel({
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("text.fontSize")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("text.fontSize")}</label>
           <input
             type="number"
             value={element.style?.fontSize || 12}
@@ -2367,13 +2361,11 @@ export function PropertiesPanel({
             }
             min={1}
             max={200}
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("text.color")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("text.color")}</label>
           <input
             type="color"
             value={element.style?.color || "#000000"}
@@ -2382,15 +2374,13 @@ export function PropertiesPanel({
                 style: { ...element.style, color: e.target.value },
               } as Partial<TextElement>)
             }
-            className="w-full h-8 rounded border bg-background"
+            className="bg-background h-8 w-full rounded border"
           />
         </div>
       </div>
 
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("text.opacity")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("text.opacity")}</label>
         <input
           type="range"
           value={(element.style?.opacity || 1) * 100}
@@ -2414,7 +2404,7 @@ export function PropertiesPanel({
         typeof element.index === "number" &&
         element.index >= 0 &&
         (element.content?.length ?? 0) > 0 && (
-          <div className="pt-2 border-t space-y-1">
+          <div className="space-y-1 border-t pt-2">
             <button
               type="button"
               onClick={() => {
@@ -2436,11 +2426,11 @@ export function PropertiesPanel({
                 if (style?.strikethrough) span.strike = true;
                 onApplyTextStyle({ page: pageNumber, index: runIndex, spans: [span] });
               }}
-              className="w-full px-2 py-1.5 text-xs rounded-md bg-primary text-primary-foreground hover:bg-primary/90"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 w-full rounded-md px-2 py-1.5 text-xs"
             >
               {t("text.applyRunStyle")}
             </button>
-            <p className="text-[10px] leading-snug text-muted-foreground">
+            <p className="text-muted-foreground text-[10px] leading-snug">
               {t("text.applyRunStyleHint")}
             </p>
           </div>
@@ -2450,10 +2440,7 @@ export function PropertiesPanel({
           These map to TextStyle optional fields surfaced by gigapdf-lib ≥ 0.122.
           Updates go through onElementUpdate with a spread of the existing style
           so the scene graph and the serialisation pipeline stay in sync. */}
-      <AdvancedTextSection
-        element={element}
-        onElementUpdate={onElementUpdate}
-      />
+      <AdvancedTextSection element={element} onElementUpdate={onElementUpdate} />
     </div>
   );
 
@@ -2461,13 +2448,11 @@ export function PropertiesPanel({
   const renderAnnotationProperties = (element: AnnotationElement) => (
     <div className="space-y-3">
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("annotation.type")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("annotation.type")}</label>
         <div className="text-sm capitalize">{element.annotationType}</div>
       </div>
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
+        <label className="text-muted-foreground mb-1 block text-xs">
           {t("annotation.content")}
         </label>
         <textarea
@@ -2478,13 +2463,11 @@ export function PropertiesPanel({
             } as Partial<AnnotationElement>)
           }
           rows={3}
-          className="w-full px-2 py-1 rounded border bg-background text-sm resize-y"
+          className="bg-background w-full resize-y rounded border px-2 py-1 text-sm"
         />
       </div>
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
-          {t("annotation.color")}
-        </label>
+        <label className="text-muted-foreground mb-1 block text-xs">{t("annotation.color")}</label>
         <input
           type="color"
           value={element.style?.color ?? "#ffff00"}
@@ -2493,11 +2476,11 @@ export function PropertiesPanel({
               style: { ...element.style, color: e.target.value },
             } as Partial<AnnotationElement>)
           }
-          className="w-full h-8 rounded border bg-background"
+          className="bg-background h-8 w-full rounded border"
         />
       </div>
       <div>
-        <label className="text-xs text-muted-foreground block mb-1">
+        <label className="text-muted-foreground mb-1 block text-xs">
           {t("annotation.opacity")}
         </label>
         <input
@@ -2528,10 +2511,15 @@ export function PropertiesPanel({
       typeof pageNumber === "number" &&
       typeof imgIndex === "number" &&
       imgIndex >= 0;
+    const canEditAlt =
+      !!onSetImageAlt &&
+      typeof pageNumber === "number" &&
+      typeof imgIndex === "number" &&
+      imgIndex >= 0;
     return (
       <div className="space-y-3">
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
+          <label className="text-muted-foreground mb-1 block text-xs">
             {t("image.dimensions")}
           </label>
           <div className="text-sm">
@@ -2540,9 +2528,7 @@ export function PropertiesPanel({
         </div>
 
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">
-            {t("image.opacity")}
-          </label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("image.opacity")}</label>
           <input
             type="range"
             value={(element.style?.opacity || 1) * 100}
@@ -2558,7 +2544,7 @@ export function PropertiesPanel({
         </div>
 
         {canReplace ? (
-          <label className="inline-flex w-full items-center justify-center gap-2 cursor-pointer rounded border px-3 py-1.5 text-sm hover:bg-accent">
+          <label className="hover:bg-accent inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded border px-3 py-1.5 text-sm">
             <ImageUp size={14} />
             <span>{t("image.replace")}</span>
             <input
@@ -2576,17 +2562,27 @@ export function PropertiesPanel({
             />
           </label>
         ) : null}
+
+        {canEditAlt ? (
+          <ImageAltEditor
+            key={`${element.elementId}:${element.alt ?? ""}`}
+            imageIndex={imgIndex!}
+            pageNumber={pageNumber!}
+            initialAlt={element.alt ?? null}
+            onSave={onSetImageAlt!}
+          />
+        ) : null}
       </div>
     );
   };
 
   // Render propriétés communes (position, taille)
   const renderCommonProperties = (element: Element) => (
-    <div className="space-y-3 mb-4">
-      <h4 className="font-medium text-sm">{t("position")}</h4>
+    <div className="mb-4 space-y-3">
+      <h4 className="text-sm font-medium">{t("position")}</h4>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">X</label>
+          <label className="text-muted-foreground mb-1 block text-xs">X</label>
           <input
             type="number"
             value={element.bounds.x.toFixed(0)}
@@ -2595,11 +2591,11 @@ export function PropertiesPanel({
                 bounds: { ...element.bounds, x: parseFloat(e.target.value) },
               })
             }
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">Y</label>
+          <label className="text-muted-foreground mb-1 block text-xs">Y</label>
           <input
             type="number"
             value={element.bounds.y.toFixed(0)}
@@ -2608,15 +2604,15 @@ export function PropertiesPanel({
                 bounds: { ...element.bounds, y: parseFloat(e.target.value) },
               })
             }
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
           />
         </div>
       </div>
 
-      <h4 className="font-medium text-sm">{t("size")}</h4>
+      <h4 className="text-sm font-medium">{t("size")}</h4>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">{t("width")}</label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("width")}</label>
           <input
             type="number"
             value={element.bounds.width.toFixed(0)}
@@ -2625,11 +2621,11 @@ export function PropertiesPanel({
                 bounds: { ...element.bounds, width: parseFloat(e.target.value) },
               })
             }
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
           />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground block mb-1">{t("height")}</label>
+          <label className="text-muted-foreground mb-1 block text-xs">{t("height")}</label>
           <input
             type="number"
             value={element.bounds.height.toFixed(0)}
@@ -2638,7 +2634,7 @@ export function PropertiesPanel({
                 bounds: { ...element.bounds, height: parseFloat(e.target.value) },
               })
             }
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
           />
         </div>
       </div>
@@ -2647,13 +2643,11 @@ export function PropertiesPanel({
           l'appelant fournit l'action ET au moins un calque existe. */}
       {onAssignElementToLayer && sortedUserLayers.length > 0 && (
         <>
-          <h4 className="font-medium text-sm">{t("layer")}</h4>
+          <h4 className="text-sm font-medium">{t("layer")}</h4>
           <select
             value={element.layerId ?? ""}
-            onChange={(e) =>
-              onAssignElementToLayer(element.elementId, e.target.value || null)
-            }
-            className="w-full h-8 px-2 rounded border bg-background text-sm"
+            onChange={(e) => onAssignElementToLayer(element.elementId, e.target.value || null)}
+            className="bg-background h-8 w-full rounded border px-2 text-sm"
             aria-label={t("layer")}
           >
             <option value="">{t("layerNone")}</option>
@@ -2669,22 +2663,20 @@ export function PropertiesPanel({
   );
 
   return (
-    <div className="properties-panel w-64 bg-muted/30 border-l flex flex-col h-full">
+    <div className="properties-panel bg-muted/30 flex h-full w-64 flex-col border-l">
       {/* Header */}
-      <div className="p-3 border-b">
-        <h3 className="font-medium text-sm">{t("title")}</h3>
+      <div className="border-b p-3">
+        <h3 className="text-sm font-medium">{t("title")}</h3>
       </div>
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto p-3">
         {!selectedElement && !hasMultipleSelection ? (
-          <div className="text-sm text-muted-foreground text-center py-8">
-            {t("noSelection")}
-          </div>
+          <div className="text-muted-foreground py-8 text-center text-sm">{t("noSelection")}</div>
         ) : hasMultipleSelection ? (
           <div>
             {/* Compteur existant conservé en tête de section */}
-            <div className="text-sm text-muted-foreground text-center py-2 mb-3 border-b">
+            <div className="text-muted-foreground mb-3 border-b py-2 text-center text-sm">
               {t("multipleSelection", { count: selectedElements.length })}
             </div>
             <BatchProperties
@@ -2697,7 +2689,7 @@ export function PropertiesPanel({
           <div>
             {/* Type badge */}
             <div className="mb-4">
-              <span className="inline-block px-2 py-1 bg-primary/10 text-primary text-xs rounded">
+              <span className="bg-primary/10 text-primary inline-block rounded px-2 py-1 text-xs">
                 {t(`types.${selectedElement.type}`)}
               </span>
             </div>
@@ -2707,7 +2699,8 @@ export function PropertiesPanel({
 
             {/* Propriétés spécifiques par type */}
             <div className="border-t pt-3">
-              {selectedElement.type === "text" && renderTextProperties(selectedElement as TextElement)}
+              {selectedElement.type === "text" &&
+                renderTextProperties(selectedElement as TextElement)}
               {selectedElement.type === "shape" && (
                 <ShapeStyleProperties
                   key={selectedElement.elementId}
@@ -2715,16 +2708,17 @@ export function PropertiesPanel({
                   onElementUpdate={onElementUpdate}
                 />
               )}
-              {selectedElement.type === "image" && renderImageProperties(selectedElement as ImageElement)}
-              {selectedElement.type === "annotation" && renderAnnotationProperties(selectedElement as AnnotationElement)}
+              {selectedElement.type === "image" &&
+                renderImageProperties(selectedElement as ImageElement)}
+              {selectedElement.type === "annotation" &&
+                renderAnnotationProperties(selectedElement as AnnotationElement)}
               {selectedElement.type === "form_field" && (
                 <FormFieldProperties
                   key={selectedElement.elementId}
                   element={selectedElement as FormFieldElement}
                   onElementUpdate={onElementUpdate}
                   otherFieldNames={allFieldNames.filter(
-                    (name) =>
-                      name !== (selectedElement as FormFieldElement).fieldName,
+                    (name) => name !== (selectedElement as FormFieldElement).fieldName
                   )}
                 />
               )}
@@ -2761,13 +2755,15 @@ export function PropertiesPanel({
 
         {/* Page info */}
         {pageInfo && (
-          <div className="mt-4 pt-4 border-t">
-            <h4 className="font-medium text-sm mb-2">{t("pageInfo")}</h4>
-            <div className="space-y-1 text-xs text-muted-foreground">
+          <div className="mt-4 border-t pt-4">
+            <h4 className="mb-2 text-sm font-medium">{t("pageInfo")}</h4>
+            <div className="text-muted-foreground space-y-1 text-xs">
               <div>
                 {t("pageDimensions")}: {pageInfo.width} x {pageInfo.height}
               </div>
-              <div>{t("zoom")}: {Math.round(zoom * 100)}%</div>
+              <div>
+                {t("zoom")}: {Math.round(zoom * 100)}%
+              </div>
             </div>
           </div>
         )}

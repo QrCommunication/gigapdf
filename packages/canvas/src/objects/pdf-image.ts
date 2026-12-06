@@ -87,6 +87,8 @@ export class PDFImage extends fabric.Image {
     return {
       elementId: this.elementId,
       type: "image",
+      index: this.element?.index,
+      alt: this.element?.alt ?? null,
       bounds: {
         x: this.left || 0,
         y: this.top || 0,
@@ -104,14 +106,15 @@ export class PDFImage extends fabric.Image {
         opacity: this.opacity || 1,
         blendMode: "normal",
       },
-      crop: this.cropX || this.cropY
-        ? {
-            x: this.cropX || 0,
-            y: this.cropY || 0,
-            width: this.width || 0,
-            height: this.height || 0,
-          }
-        : null,
+      crop:
+        this.cropX || this.cropY
+          ? {
+              x: this.cropX || 0,
+              y: this.cropY || 0,
+              width: this.width || 0,
+              height: this.height || 0,
+            }
+          : null,
       locked: this.lockMovementX || false,
       visible: this.visible || true,
     };
@@ -163,6 +166,9 @@ export class PDFImage extends fabric.Image {
     }
     if (element.visible !== undefined) {
       this.set("visible", element.visible);
+    }
+    if (element.alt !== undefined && this.element) {
+      this.element.alt = element.alt;
     }
   }
 

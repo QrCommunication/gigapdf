@@ -14,6 +14,7 @@ giga-pdf.com      → Next.js Web  (port 3000) → systemd gigapdf-web
 admin.giga-pdf.com → Next.js Admin (port 3001) → systemd gigapdf-admin
 api.giga-pdf.com   → FastAPI      (port 8000) → systemd gigapdf-api
 Celery workers     → systemd gigapdf-celery, gigapdf-celery-billing
+Celery scheduler   → systemd gigapdf-celery-beat
 ```
 
 Nginx (géré par Ploi) proxy vers les ports locaux. Les certificats SSL sont
@@ -34,7 +35,7 @@ ajouter de directive `listen 443` dans le site pour éviter les conflits.
 
 ```bash
 sudo apt update && sudo apt install -y \
-  python3.14-venv postgresql-18-pgvector redis-server nginx curl git
+  python3.14-venv postgresql-18-pgvector redis-server nginx curl git awscli
 sudo corepack enable
 sudo corepack prepare pnpm@9 --activate
 ```
@@ -118,7 +119,7 @@ sudo sed -i "s|/opt/gigapdf|/home/ploi/giga-pdf.com|g" /etc/systemd/system/gigap
 sudo sed -i "s|User=gigapdf|User=ploi|g" /etc/systemd/system/gigapdf-*.service
 sudo sed -i "s|Group=gigapdf|Group=ploi|g" /etc/systemd/system/gigapdf-*.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing
+sudo systemctl enable --now gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
 ```
 
 > ⚠️ Les directives `ProtectSystem=strict`, `PrivateTmp=true`, `ReadWritePaths`
@@ -155,9 +156,9 @@ for app in web admin; do
   [ -d "apps/$app/public" ] && rsync -a --delete "apps/$app/public/" "$STANDALONE/public/"
 done
 .venv/bin/alembic upgrade head
-sudo systemctl restart gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing
+sudo systemctl restart gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
 sleep 5
-systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing
+systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
 ```
 
 ---
@@ -165,7 +166,7 @@ systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf
 ## Surveillance
 
 ```bash
-systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing
+systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
 sudo journalctl -u gigapdf-api -f --no-pager -n 50
 sudo journalctl -u gigapdf-web -f --no-pager -n 50
 curl -s http://localhost:8000/health

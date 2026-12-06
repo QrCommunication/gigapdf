@@ -32,7 +32,7 @@ vi.mock("@/lib/api", () => ({
 }));
 
 import { api } from "@/lib/api";
-import { useDocument } from "../use-document";
+import { useDocument, LOAD_PARSE_TIMEOUT_MS } from "../use-document";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -138,7 +138,7 @@ describe("useDocument().loadProgress", () => {
     const d1 = deferred<{ elements: [] }>();
     const d2 = deferred<{ elements: [] }>();
     getPageElementsMock.mockImplementation((_doc: string, pageNumber: number) =>
-      pageNumber === 1 ? d1.promise : d2.promise,
+      pageNumber === 1 ? d1.promise : d2.promise
     );
 
     const { result } = renderHook(() => useDocument({ storedDocumentId: "s1" }));
@@ -195,9 +195,52 @@ describe("useDocument().loadProgress", () => {
     expect(result.current.loadProgress.phase).toBe("building");
   });
 
+  it("skips backend merges for pending pages and hydrates a visible page once", async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        okResponse({
+          pages: [page(1), { ...page(2), pageId: "shell-2" }],
+          pendingPages: [2],
+        })
+      )
+      .mockResolvedValueOnce(
+        okResponse({ pages: [{ ...page(2), pageId: "full-2" }] })
+      ) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      useDocument({ storedDocumentId: "s1", visiblePages: new Set([1]) })
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.document?.pages[1]?.pageId).toBe("full-2"));
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(getPageElementsMock).toHaveBeenCalledTimes(2);
+    expect(getPageElementsMock).not.toHaveBeenCalledWith("doc-1", 3, {
+      per_page: 200,
+    });
+  });
+
+  it("does not merge every pending page during initial load", async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      okResponse({
+        pages: [page(1), page(2), page(3)],
+        pendingPages: [2, 3],
+      })
+    ) as unknown as typeof fetch;
+
+    const { result } = renderHook(() => useDocument({ storedDocumentId: "s1" }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(getPageElementsMock).toHaveBeenCalledTimes(1);
+    expect(getPageElementsMock).toHaveBeenCalledWith("doc-1", 1, {
+      per_page: 200,
+    });
+  });
+
   it("sets phase 'error' when the parse request fails", async () => {
     global.fetch = vi.fn(
-      async () => ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response,
+      async () => ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response
     ) as unknown as typeof fetch;
 
     const { result } = renderHook(() => useDocument({ storedDocumentId: "s1" }));
@@ -212,5 +255,71 @@ describe("useDocument().loadProgress", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.loadProgress.phase).toBe("idle");
     expect(result.current.loadProgress.value).toBe(0);
+  });
+
+  it("fails with a timeout error when the parse never responds (image-heavy PDF hang)", async () => {
+    vi.useFakeTimers();
+    try {
+      // Parse fetch pendu indéfiniment, mais qui respecte l'AbortSignal —
+      // reproduit le blocage d'un PDF tout-image côté moteur.
+      global.fetch = vi.fn(
+        (_input: unknown, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError"))
+            );
+          })
+      ) as unknown as typeof fetch;
+
+      const { result } = renderHook(() => useDocument({ storedDocumentId: "s1" }));
+
+      // Laisser la phase A (loadDocument mock) se résoudre et la phase B démarrer.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.loadProgress.phase).toBe("analyzing");
+      expect(result.current.loading).toBe(true);
+
+      // Après le timeout du parse, le chargement doit basculer en erreur au
+      // lieu de pendre indéfiniment.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(LOAD_PARSE_TIMEOUT_MS + 1_000);
+      });
+
+      expect(result.current.loading).toBe(false);
+      expect(result.current.loadProgress.phase).toBe("error");
+      expect(result.current.error).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("aborts the in-flight parse fetch when reloading (annulation)", async () => {
+    const first = deferred<Response>();
+    const second = deferred<Response>();
+    const signals: Array<AbortSignal | undefined> = [];
+    let call = 0;
+    global.fetch = vi.fn((_input: unknown, init?: RequestInit) => {
+      signals.push(init?.signal ?? undefined);
+      return call++ === 0 ? first.promise : second.promise;
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() => useDocument({ storedDocumentId: "s1" }));
+    await waitFor(() => expect(result.current.loadProgress.phase).toBe("analyzing"));
+    expect(signals).toHaveLength(1);
+
+    // Recharger pendant le parse : la requête en vol doit être annulée.
+    await act(async () => {
+      void result.current.reload();
+    });
+    expect(signals[0]?.aborted).toBe(true);
+
+    // Le second fetch résout normalement → pas d'état d'erreur résiduel.
+    await act(async () => {
+      second.resolve(okResponse({ pages: [page(1)] }));
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.loadProgress.phase).toBe("building");
+    expect(result.current.error).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ export function Logo({
   showText = true,
   size = "md",
   href = "/",
-  variant = "horizontal"
+  variant = "horizontal",
 }: LogoProps) {
   const { width, height, icon } = sizes[size];
   const { resolvedTheme } = useTheme();
@@ -58,7 +58,7 @@ export function Logo({
           alt="GigaPDF - Éditeur PDF Open Source"
           width={width}
           height={height}
-          className="h-auto"
+          className="h-auto w-auto"
           priority
         />
       ) : (
@@ -67,7 +67,7 @@ export function Logo({
           alt="GigaPDF"
           width={icon}
           height={icon}
-          className="h-auto"
+          className="h-auto w-auto"
           priority
         />
       )}
@@ -93,9 +93,8 @@ export function LogoIcon({ className, size = 24 }: { className?: string; size?: 
     setMounted(true);
   }, []);
 
-  const logoSrc = mounted && resolvedTheme === "dark"
-    ? "/logo-icon-dark.svg"
-    : "/logo-icon-light.svg";
+  const logoSrc =
+    mounted && resolvedTheme === "dark" ? "/logo-icon-dark.svg" : "/logo-icon-light.svg";
 
   return (
     <Image

@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDialog } from "@/hooks/use-modal-dialog";
+
 import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMutation } from "@tanstack/react-query";
@@ -206,6 +208,8 @@ export function SignDialog({
     finishBinary(blob);
   };
 
+  const dialogRef = useModalDialog(open, handleClose);
+
   if (!open) return null;
 
   // Mode-aware error message.
@@ -227,29 +231,22 @@ export function SignDialog({
   }
 
   const submitDisabled =
-    !currentFile ||
-    isPending ||
-    (mode === "sign" && (!p12File || p12TooLarge));
+    !currentFile || isPending || (mode === "sign" && (!p12File || p12TooLarge));
 
   const submitLabel =
-    mode === "verify"
-      ? t("verifyButton")
-      : mode === "certify"
-        ? t("certifyButton")
-        : t("submit");
+    mode === "verify" ? t("verifyButton") : mode === "certify" ? t("certifyButton") : t("submit");
 
   const verifyResult = verify.data;
 
-  const tabs: ReadonlyArray<{ value: DialogMode; Icon: typeof PenLine; label: string }> =
-    [
-      { value: "sign", Icon: FileSignature, label: t("tabSign") },
-      { value: "certify", Icon: Stamp, label: t("tabCertify") },
-      { value: "verify", Icon: ListChecks, label: t("tabVerify") },
-    ];
+  const tabs: ReadonlyArray<{ value: DialogMode; Icon: typeof PenLine; label: string }> = [
+    { value: "sign", Icon: FileSignature, label: t("tabSign") },
+    { value: "certify", Icon: Stamp, label: t("tabCertify") },
+    { value: "verify", Icon: ListChecks, label: t("tabVerify") },
+  ];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sign-dialog-title"
@@ -257,14 +254,14 @@ export function SignDialog({
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="relative w-full max-w-md rounded-xl border border-border bg-background shadow-2xl flex flex-col max-h-[90vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-xl border shadow-2xl"
+      >
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <FileSignature size={18} className="text-muted-foreground" />
-            <h2
-              id="sign-dialog-title"
-              className="text-lg font-semibold text-foreground"
-            >
+            <h2 id="sign-dialog-title" className="text-foreground text-lg font-semibold">
               {t("headerTitle")}
             </h2>
           </div>
@@ -272,7 +269,7 @@ export function SignDialog({
             type="button"
             onClick={handleClose}
             aria-label={t("close")}
-            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
           >
             <X size={16} />
           </button>
@@ -282,7 +279,7 @@ export function SignDialog({
         <div
           role="tablist"
           aria-label={t("headerTitle")}
-          className="mx-6 mt-1 mb-2 grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/40 p-1"
+          className="border-border bg-muted/40 mx-6 mt-1 mb-2 grid grid-cols-3 gap-1 rounded-lg border p-1"
         >
           {tabs.map((tab) => (
             <button
@@ -303,13 +300,13 @@ export function SignDialog({
           ))}
         </div>
 
-        <form onSubmit={submit} className="px-6 pb-6 pt-2 space-y-4">
+        <form onSubmit={submit} className="space-y-4 px-6 pt-2 pb-6">
           {mode === "sign" && (
             <>
               <div>
                 <label
                   htmlFor="sign-p12-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("certificateLabel")}
                 </label>
@@ -318,20 +315,18 @@ export function SignDialog({
                   type="file"
                   accept=".p12,.pfx,application/x-pkcs12"
                   onChange={(e) => setP12File(e.target.files?.[0] ?? null)}
-                  className="w-full text-sm text-foreground file:mr-3 file:px-3 file:py-2 file:rounded-md file:border file:border-input file:bg-background file:text-sm file:font-medium file:text-foreground hover:file:bg-muted file:cursor-pointer"
+                  className="text-foreground file:border-input file:bg-background file:text-foreground hover:file:bg-muted w-full text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:px-3 file:py-2 file:text-sm file:font-medium"
                   required
                 />
                 {p12TooLarge && (
-                  <p className="mt-1 text-xs text-destructive">
-                    {t("errors.certificateTooLarge")}
-                  </p>
+                  <p className="text-destructive mt-1 text-xs">{t("errors.certificateTooLarge")}</p>
                 )}
               </div>
 
               <div>
                 <label
                   htmlFor="sign-passphrase-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("passphraseLabel")}
                 </label>
@@ -341,14 +336,14 @@ export function SignDialog({
                   autoComplete="off"
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="sign-reason-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("reasonLabel")}
                 </label>
@@ -358,14 +353,14 @@ export function SignDialog({
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={255}
                   placeholder={t("reasonPlaceholder")}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="sign-location-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("locationLabel")}
                 </label>
@@ -375,14 +370,14 @@ export function SignDialog({
                   onChange={(e) => setLocation(e.target.value)}
                   maxLength={255}
                   placeholder={t("locationPlaceholder")}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="sign-contact-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("contactLabel")}
                 </label>
@@ -392,12 +387,12 @@ export function SignDialog({
                   onChange={(e) => setContactInfo(e.target.value)}
                   maxLength={255}
                   placeholder={t("contactPlaceholder")}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
               </div>
 
               <fieldset>
-                <legend className="block text-sm font-medium text-foreground mb-1">
+                <legend className="text-foreground mb-1 block text-sm font-medium">
                   {t("levelLabel")}
                 </legend>
                 <div className="space-y-2">
@@ -425,7 +420,7 @@ export function SignDialog({
                   ).map((option) => (
                     <label
                       key={option.value}
-                      className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
+                      className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
                         level === option.value
                           ? "border-primary bg-primary/5"
                           : "border-input hover:bg-muted"
@@ -437,28 +432,26 @@ export function SignDialog({
                         value={option.value}
                         checked={level === option.value}
                         onChange={() => setLevel(option.value)}
-                        className="mt-0.5 accent-primary"
+                        className="accent-primary mt-0.5"
                       />
                       <span className="min-w-0">
-                        <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                          <option.Icon size={14} className="shrink-0 text-muted-foreground" />
+                        <span className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+                          <option.Icon size={14} className="text-muted-foreground shrink-0" />
                           {option.label}
                         </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {option.hint}
-                        </span>
+                        <span className="text-muted-foreground block text-xs">{option.hint}</span>
                       </span>
                     </label>
                   ))}
                 </div>
                 {level === "ltv" && (
-                  <p className="mt-2 text-xs text-muted-foreground">{t("ltvCaHint")}</p>
+                  <p className="text-muted-foreground mt-2 text-xs">{t("ltvCaHint")}</p>
                 )}
               </fieldset>
 
-              <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
-                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-                <p className="text-xs text-muted-foreground">{t("privacyNote")}</p>
+              <div className="border-border bg-muted/40 flex items-start gap-2 rounded-md border px-3 py-2">
+                <ShieldCheck size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                <p className="text-muted-foreground text-xs">{t("privacyNote")}</p>
               </div>
 
               <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2">
@@ -472,12 +465,12 @@ export function SignDialog({
 
           {mode === "certify" && (
             <>
-              <p className="text-sm text-muted-foreground">{t("certifyIntro")}</p>
+              <p className="text-muted-foreground text-sm">{t("certifyIntro")}</p>
 
               <div>
                 <label
                   htmlFor="certify-name-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("signerNameLabel")}
                 </label>
@@ -487,14 +480,14 @@ export function SignDialog({
                   onChange={(e) => setSignerName(e.target.value)}
                   maxLength={255}
                   placeholder={t("signerNamePlaceholder")}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="certify-reason-input"
-                  className="block text-sm font-medium text-foreground mb-1"
+                  className="text-foreground mb-1 block text-sm font-medium"
                 >
                   {t("reasonLabel")}
                 </label>
@@ -504,12 +497,12 @@ export function SignDialog({
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={255}
                   placeholder={t("reasonPlaceholder")}
-                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
                 />
               </div>
 
               <fieldset>
-                <legend className="block text-sm font-medium text-foreground mb-1">
+                <legend className="text-foreground mb-1 block text-sm font-medium">
                   {t("docmdpLabel")}
                 </legend>
                 <div className="space-y-2">
@@ -522,7 +515,7 @@ export function SignDialog({
                   ).map((option) => (
                     <label
                       key={option.value}
-                      className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
+                      className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
                         docmdpLevel === option.value
                           ? "border-primary bg-primary/5"
                           : "border-input hover:bg-muted"
@@ -534,24 +527,22 @@ export function SignDialog({
                         value={option.value}
                         checked={docmdpLevel === option.value}
                         onChange={() => setDocmdpLevel(option.value)}
-                        className="mt-0.5 accent-primary"
+                        className="accent-primary mt-0.5"
                       />
                       <span className="min-w-0">
-                        <span className="block text-sm font-medium text-foreground">
+                        <span className="text-foreground block text-sm font-medium">
                           {option.label}
                         </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {option.hint}
-                        </span>
+                        <span className="text-muted-foreground block text-xs">{option.hint}</span>
                       </span>
                     </label>
                   ))}
                 </div>
               </fieldset>
 
-              <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
-                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-                <p className="text-xs text-muted-foreground">{t("certifySelfSignedHint")}</p>
+              <div className="border-border bg-muted/40 flex items-start gap-2 rounded-md border px-3 py-2">
+                <ShieldCheck size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                <p className="text-muted-foreground text-xs">{t("certifySelfSignedHint")}</p>
               </div>
 
               <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2">
@@ -565,12 +556,12 @@ export function SignDialog({
 
           {mode === "verify" && (
             <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">{t("verifyIntro")}</p>
+              <p className="text-muted-foreground text-sm">{t("verifyIntro")}</p>
 
               {verifyResult && verifyResult.reports.length === 0 && (
-                <div className="flex items-start gap-2 rounded-md border border-border bg-muted/40 px-3 py-3">
-                  <ShieldHalf size={16} className="mt-0.5 shrink-0 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">{t("verifyEmpty")}</p>
+                <div className="border-border bg-muted/40 flex items-start gap-2 rounded-md border px-3 py-3">
+                  <ShieldHalf size={16} className="text-muted-foreground mt-0.5 shrink-0" />
+                  <p className="text-muted-foreground text-sm">{t("verifyEmpty")}</p>
                 </div>
               )}
 
@@ -578,14 +569,11 @@ export function SignDialog({
                 <ul className="space-y-2">
                   {verifyResult.reports.map((report, i) => {
                     const meta: SignatureMetaRow | undefined =
-                      verifyResult.signatures.find(
-                        (s) => s.fieldName === report.fieldName,
-                      ) ?? verifyResult.signatures[i];
+                      verifyResult.signatures.find((s) => s.fieldName === report.fieldName) ??
+                      verifyResult.signatures[i];
                     const status = signatureStatus(report);
                     const signer =
-                      meta?.signerName ||
-                      report.signerCommonName ||
-                      t("verifyUnknownSigner");
+                      meta?.signerName || report.signerCommonName || t("verifyUnknownSigner");
                     const date = formatPdfDate(meta?.date ?? null);
                     const badge =
                       status === "valid"
@@ -608,10 +596,10 @@ export function SignDialog({
                     return (
                       <li
                         key={report.fieldName || `sig-${i}`}
-                        className="rounded-md border border-border bg-muted/30 px-3 py-2.5"
+                        className="border-border bg-muted/30 rounded-md border px-3 py-2.5"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-medium text-foreground">
+                          <span className="text-foreground truncate text-sm font-medium">
                             {signer}
                           </span>
                           <span
@@ -621,7 +609,7 @@ export function SignDialog({
                             {badge.label}
                           </span>
                         </div>
-                        <dl className="mt-1.5 space-y-0.5 text-xs text-muted-foreground">
+                        <dl className="text-muted-foreground mt-1.5 space-y-0.5 text-xs">
                           {meta?.reason && (
                             <div className="flex gap-1">
                               <dt className="font-medium">{t("verifyReason")}:</dt>
@@ -658,7 +646,7 @@ export function SignDialog({
           {/* Output target — sign + certify only. */}
           {mode !== "verify" && canApplyToDocument && (
             <fieldset>
-              <legend className="block text-sm font-medium text-foreground mb-1">
+              <legend className="text-foreground mb-1 block text-sm font-medium">
                 {t("modeLabel")}
               </legend>
               <div className="space-y-2">
@@ -678,7 +666,7 @@ export function SignDialog({
                 ).map((option) => (
                   <label
                     key={option.value}
-                    className={`flex items-start gap-3 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
+                    className={`flex cursor-pointer items-start gap-3 rounded-md border px-3 py-2 transition-colors ${
                       outputMode === option.value
                         ? "border-primary bg-primary/5"
                         : "border-input hover:bg-muted"
@@ -690,15 +678,13 @@ export function SignDialog({
                       value={option.value}
                       checked={outputMode === option.value}
                       onChange={() => setOutputMode(option.value)}
-                      className="mt-0.5 accent-primary"
+                      className="accent-primary mt-0.5"
                     />
                     <span className="min-w-0">
-                      <span className="block text-sm font-medium text-foreground">
+                      <span className="text-foreground block text-sm font-medium">
                         {option.label}
                       </span>
-                      <span className="block text-xs text-muted-foreground">
-                        {option.hint}
-                      </span>
+                      <span className="text-muted-foreground block text-xs">{option.hint}</span>
                     </span>
                   </label>
                 ))}
@@ -706,20 +692,20 @@ export function SignDialog({
             </fieldset>
           )}
 
-          {errorMessage && <p className="text-sm text-destructive">{errorMessage}</p>}
+          {errorMessage && <p className="text-destructive text-sm">{errorMessage}</p>}
 
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
+              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
             >
               {mode === "verify" && verifyResult ? t("done") : t("cancel")}
             </button>
             <button
               type="submit"
               disabled={submitDisabled}
-              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50"
             >
               {isPending && <Loader2 size={14} className="animate-spin" />}
               {submitLabel}

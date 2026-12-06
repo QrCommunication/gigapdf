@@ -93,7 +93,7 @@ export interface ParseOptions {
   includeThumbnails?: boolean;
   /** Scale factor used when generating thumbnails (0 < scale ≤ 1). Default: 0.2 */
   thumbnailScale?: number;
-  /** Maximum number of pages to process. Default: 500 */
+  /** Maximum number of pages to process. Default: every page. */
   maxPages?: number;
   /** Base URL used to build image src URLs. */
   baseUrl?: string | null;
@@ -390,7 +390,7 @@ export async function parseDocument(
   ]);
 
   // Step 3 — Determine which pages to process.
-  const maxPages = options.maxPages ?? 500;
+  const maxPages = options.maxPages ?? pageCount;
 
   let pageNumbers: number[];
   if (options.pages && options.pages.length > 0) {

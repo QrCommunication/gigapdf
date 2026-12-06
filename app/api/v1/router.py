@@ -23,6 +23,7 @@ from app.api.v1 import (
     sharing,
     storage,
     tenant_documents,
+    webhook_endpoints,
 )
 from app.api.v1.admin import admin_router
 
@@ -111,6 +112,12 @@ api_router.include_router(
     api_keys.router,
     prefix="/api-keys",
     tags=["API Keys"],
+)
+
+api_router.include_router(
+    webhook_endpoints.router,
+    prefix="/webhooks",
+    tags=["Webhooks"],
 )
 
 api_router.include_router(
