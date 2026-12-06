@@ -110,6 +110,8 @@ documents/versions).
 - PDF editable-model conversion carries the source font programs, aliases, exact
   weights and italics, including base-14-named faces with Unicode glyphs. Regular
   runs explicitly reset inherited heading weight so they keep the intended face.
+  Inline layout measures spaces in the preceding run's font, preserves real
+  boundary spaces and never invents gaps between adjacent spans.
 - Axial PDF shading patterns retain their colour stops and exact axis; non-white
   full-page backgrounds survive the PDF → model → PDF round-trip. Additive block
   paint keys preserve text/image/vector z-order without changing Office reading
