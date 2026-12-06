@@ -38,11 +38,11 @@ Development: http://localhost:8000/api/v1
 
 ### Interactive Documentation / Documentation interactive
 
-| URL | Description |
-|-----|-------------|
-| `/api/docs` | Swagger UI (interactive) |
-| `/api/redoc` | ReDoc (reference) |
-| `/api/v1/openapi.json` | OpenAPI specification |
+| URL                    | Description              |
+| ---------------------- | ------------------------ |
+| `/api/docs`            | Swagger UI (interactive) |
+| `/api/redoc`           | ReDoc (reference)        |
+| `/api/v1/openapi.json` | OpenAPI specification    |
 
 ### Response Format / Format de réponse
 
@@ -101,12 +101,12 @@ curl -X GET "https://api.your-domain.com/api/v1/documents" \
 #### JavaScript
 
 ```javascript
-const response = await fetch('https://api.your-domain.com/api/v1/documents', {
-  method: 'GET',
+const response = await fetch("https://api.your-domain.com/api/v1/documents", {
+  method: "GET",
   headers: {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
-  }
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  },
 });
 
 const data = await response.json();
@@ -165,14 +165,15 @@ Content-Type: multipart/form-data
 
 #### Parameters / Paramètres
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `file` | file | Yes | PDF file to upload |
-| `name` | string | No | Custom document name |
+| Parameter | Type   | Required | Description          |
+| --------- | ------ | -------- | -------------------- |
+| `file`    | file   | Yes      | PDF file to upload   |
+| `name`    | string | No       | Custom document name |
 
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X POST "https://api.your-domain.com/api/v1/documents/upload" \
   -H "Authorization: Bearer $TOKEN" \
@@ -181,21 +182,23 @@ curl -X POST "https://api.your-domain.com/api/v1/documents/upload" \
 ```
 
 **JavaScript:**
+
 ```javascript
 const formData = new FormData();
-formData.append('file', fileInput.files[0]);
-formData.append('name', 'My Document');
+formData.append("file", fileInput.files[0]);
+formData.append("name", "My Document");
 
-const response = await fetch('/api/v1/documents/upload', {
-  method: 'POST',
+const response = await fetch("/api/v1/documents/upload", {
+  method: "POST",
   headers: {
-    'Authorization': `Bearer ${token}`
+    Authorization: `Bearer ${token}`,
   },
-  body: formData
+  body: formData,
 });
 ```
 
 **Python:**
+
 ```python
 import requests
 
@@ -211,6 +214,7 @@ response = requests.post(
 ```
 
 **PHP:**
+
 ```php
 <?php
 $ch = curl_init();
@@ -258,19 +262,22 @@ GET /api/v1/documents/{document_id}
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X GET "https://api.your-domain.com/api/v1/documents/doc_123abc" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
 **JavaScript:**
+
 ```javascript
 const response = await fetch(`/api/v1/documents/${documentId}`, {
-  headers: { 'Authorization': `Bearer ${token}` }
+  headers: { Authorization: `Bearer ${token}` },
 });
 ```
 
 **Python:**
+
 ```python
 response = requests.get(
     f'https://api.your-domain.com/api/v1/documents/{document_id}',
@@ -279,6 +286,7 @@ response = requests.get(
 ```
 
 **PHP:**
+
 ```php
 <?php
 $ch = curl_init();
@@ -326,6 +334,7 @@ GET /api/v1/documents/{document_id}/download
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X GET "https://api.your-domain.com/api/v1/documents/doc_123abc/download" \
   -H "Authorization: Bearer $TOKEN" \
@@ -333,15 +342,17 @@ curl -X GET "https://api.your-domain.com/api/v1/documents/doc_123abc/download" \
 ```
 
 **JavaScript:**
+
 ```javascript
 const response = await fetch(`/api/v1/documents/${documentId}/download`, {
-  headers: { 'Authorization': `Bearer ${token}` }
+  headers: { Authorization: `Bearer ${token}` },
 });
 const blob = await response.blob();
 const url = URL.createObjectURL(blob);
 ```
 
 **Python:**
+
 ```python
 response = requests.get(
     f'https://api.your-domain.com/api/v1/documents/{document_id}/download',
@@ -362,6 +373,7 @@ DELETE /api/v1/documents/{document_id}
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X DELETE "https://api.your-domain.com/api/v1/documents/doc_123abc" \
   -H "Authorization: Bearer $TOKEN"
@@ -387,14 +399,15 @@ GET /api/v1/documents/{document_id}/pages/{page_number}/preview
 
 #### Query Parameters / Paramètres de requête
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `dpi` | integer | 150 | Resolution (72-600) |
-| `format` | string | "png" | Image format (png, jpeg) |
+| Parameter | Type    | Default | Description              |
+| --------- | ------- | ------- | ------------------------ |
+| `dpi`     | integer | 150     | Resolution (72-600)      |
+| `format`  | string  | "png"   | Image format (png, jpeg) |
 
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X GET "https://api.your-domain.com/api/v1/documents/doc_123abc/pages/1/preview?dpi=300&format=png" \
   -H "Authorization: Bearer $TOKEN" \
@@ -549,13 +562,13 @@ POST /api/v1/documents/{document_id}/text/search
 
 #### Parameters / Paramètres
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `query` | string | — | Text to search for |
-| `regex` | boolean | false | Use regex pattern matching |
-| `case_sensitive` | boolean | false | Case sensitive search |
-| `whole_word` | boolean | false | Match whole words only |
-| `page_range` | string | null | Page range filter (e.g., "1-5,10") |
+| Parameter        | Type    | Default | Description                        |
+| ---------------- | ------- | ------- | ---------------------------------- |
+| `query`          | string  | —       | Text to search for                 |
+| `regex`          | boolean | false   | Use regex pattern matching         |
+| `case_sensitive` | boolean | false   | Case sensitive search              |
+| `whole_word`     | boolean | false   | Match whole words only             |
+| `page_range`     | string  | null    | Page range filter (e.g., "1-5,10") |
 
 #### Response / Réponse
 
@@ -567,7 +580,7 @@ POST /api/v1/documents/{document_id}/text/search
       {
         "page_number": 1,
         "element_id": "txt-001-abc123",
-        "bounds": {"x": 100, "y": 200, "width": 50, "height": 20},
+        "bounds": { "x": 100, "y": 200, "width": 50, "height": 20 },
         "matched_text": "introduction",
         "context": "...the introduction to this chapter covers..."
       }
@@ -626,11 +639,11 @@ GET /api/v1/documents/{document_id}/text/extract
 
 #### Query Parameters / Paramètres de requête
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `page_range` | string | null | Page range filter |
-| `include_formatting` | boolean | false | Include font/style information |
-| `preserve_layout` | boolean | true | Preserve original text layout |
+| Parameter            | Type    | Default | Description                    |
+| -------------------- | ------- | ------- | ------------------------------ |
+| `page_range`         | string  | null    | Page range filter              |
+| `include_formatting` | boolean | false   | Include font/style information |
+| `preserve_layout`    | boolean | true    | Preserve original text layout  |
 
 #### Response / Réponse
 
@@ -646,8 +659,8 @@ GET /api/v1/documents/{document_id}/text/extract
           {
             "element_id": "txt-001-abc123",
             "content": "Chapter 1: Introduction",
-            "bounds": {"x": 100, "y": 50, "width": 200, "height": 24},
-            "style": {"font": "Helvetica-Bold", "size": 18}
+            "bounds": { "x": 100, "y": 50, "width": 200, "height": 24 },
+            "style": { "font": "Helvetica-Bold", "size": 18 }
           }
         ]
       }
@@ -682,7 +695,7 @@ POST /api/v1/documents/{document_id}/modify
       "page_number": 1,
       "element": {
         "content": "Hello World",
-        "bounds": {"x": 100, "y": 200, "width": 300, "height": 50},
+        "bounds": { "x": 100, "y": 200, "width": 300, "height": 50 },
         "style": {
           "font_family": "Helvetica",
           "font_size": 14,
@@ -697,10 +710,10 @@ POST /api/v1/documents/{document_id}/modify
       "element_id": "txt-001-abc123",
       "element": {
         "content": "Updated text",
-        "bounds": {"x": 100, "y": 200, "width": 300, "height": 50},
-        "style": {"font_size": 16}
+        "bounds": { "x": 100, "y": 200, "width": 300, "height": 50 },
+        "style": { "font_size": 16 }
       },
-      "old_bounds": {"x": 100, "y": 200, "width": 300, "height": 50}
+      "old_bounds": { "x": 100, "y": 200, "width": 300, "height": 50 }
     },
     {
       "action": "delete",
@@ -714,31 +727,32 @@ POST /api/v1/documents/{document_id}/modify
 
 #### Operation Fields / Champs d'opération
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | string | Yes | `add`, `update`, or `delete` |
-| `element_type` | string | Yes | `text`, `image`, `shape`, or `annotation` |
-| `page_number` | integer | Yes | Target page (1-indexed) |
-| `element` | object | add/update | Element data with `content`, `bounds`, `style` |
-| `element_id` | string | update/delete | ID of existing element |
-| `old_bounds` | object | update | Previous position/dimensions |
+| Field          | Type    | Required      | Description                                    |
+| -------------- | ------- | ------------- | ---------------------------------------------- |
+| `action`       | string  | Yes           | `add`, `update`, or `delete`                   |
+| `element_type` | string  | Yes           | `text`, `image`, `shape`, or `annotation`      |
+| `page_number`  | integer | Yes           | Target page (1-indexed)                        |
+| `element`      | object  | add/update    | Element data with `content`, `bounds`, `style` |
+| `element_id`   | string  | update/delete | ID of existing element                         |
+| `old_bounds`   | object  | update        | Previous position/dimensions                   |
 
 #### Element Style / Style d'élément
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `font_family` | string | Font name (e.g., "Helvetica") |
-| `font_size` | number | Size in points (1-1000) |
-| `color` | string | Hex color (#RRGGBB) |
-| `opacity` | number | 0.0 to 1.0 |
-| `bold` | boolean | Bold text |
-| `italic` | boolean | Italic text |
-| `fill_color` | string | Shape fill color |
-| `line_width` | number | Stroke width |
+| Property      | Type    | Description                   |
+| ------------- | ------- | ----------------------------- |
+| `font_family` | string  | Font name (e.g., "Helvetica") |
+| `font_size`   | number  | Size in points (1-1000)       |
+| `color`       | string  | Hex color (#RRGGBB)           |
+| `opacity`     | number  | 0.0 to 1.0                    |
+| `bold`        | boolean | Bold text                     |
+| `italic`      | boolean | Italic text                   |
+| `fill_color`  | string  | Shape fill color              |
+| `line_width`  | number  | Stroke width                  |
 
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X POST "https://api.your-domain.com/api/v1/documents/doc_123abc/modify" \
   -H "Authorization: Bearer $TOKEN" \
@@ -761,30 +775,32 @@ curl -X POST "https://api.your-domain.com/api/v1/documents/doc_123abc/modify" \
 ```
 
 **JavaScript:**
+
 ```javascript
 const response = await fetch(`/api/v1/documents/${documentId}/modify`, {
-  method: 'POST',
+  method: "POST",
   headers: {
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
   },
   body: JSON.stringify({
     operations: [
       {
-        action: 'add',
-        element_type: 'image',
+        action: "add",
+        element_type: "image",
         page_number: 1,
         element: {
-          content: 'data:image/png;base64,...',
-          bounds: { x: 400, y: 50, width: 100, height: 100 }
-        }
-      }
-    ]
-  })
+          content: "data:image/png;base64,...",
+          bounds: { x: 400, y: 50, width: 100, height: 100 },
+        },
+      },
+    ],
+  }),
 });
 ```
 
 **Python:**
+
 ```python
 response = requests.post(
     f'https://api.your-domain.com/api/v1/documents/{document_id}/modify',
@@ -885,15 +901,15 @@ POST /api/v1/documents/{document_id}/pages/{page_number}/elements
 
 #### Annotation Types / Types d'annotations
 
-| Type | Description |
-|------|-------------|
-| `highlight` | Text highlight |
-| `underline` | Text underline |
-| `strikeout` | Text strikethrough |
-| `note` | Sticky note |
-| `stamp` | Stamp annotation |
-| `link` | Hyperlink |
-| `freetext` | Free text annotation |
+| Type        | Description          |
+| ----------- | -------------------- |
+| `highlight` | Text highlight       |
+| `underline` | Text underline       |
+| `strikeout` | Text strikethrough   |
+| `note`      | Sticky note          |
+| `stamp`     | Stamp annotation     |
+| `link`      | Hyperlink            |
+| `freetext`  | Free text annotation |
 
 Annotations can also be added or removed via the [PDF Modification](#pdf-modification) endpoint using batch operations.
 
@@ -946,9 +962,9 @@ POST /api/v1/documents/{document_id}/split
 ```json
 {
   "ranges": [
-    {"start": 1, "end": 3},
-    {"start": 5, "end": 5},
-    {"start": 8, "end": 10}
+    { "start": 1, "end": 3 },
+    { "start": 5, "end": 5 },
+    { "start": 8, "end": 10 }
   ]
 }
 ```
@@ -960,9 +976,9 @@ POST /api/v1/documents/{document_id}/split
   "success": true,
   "data": {
     "documents": [
-      {"id": "doc_split_1", "page_count": 3},
-      {"id": "doc_split_2", "page_count": 1},
-      {"id": "doc_split_3", "page_count": 3}
+      { "id": "doc_split_1", "page_count": 3 },
+      { "id": "doc_split_2", "page_count": 1 },
+      { "id": "doc_split_3", "page_count": 3 }
     ]
   }
 }
@@ -994,14 +1010,14 @@ POST /api/v1/documents/{document_id}/export
 
 #### Supported Formats / Formats supportés
 
-| Format | Description |
-|--------|-------------|
-| `png` | PNG images (one per page) |
+| Format | Description                |
+| ------ | -------------------------- |
+| `png`  | PNG images (one per page)  |
 | `jpeg` | JPEG images (one per page) |
-| `docx` | Microsoft Word |
-| `html` | HTML document |
-| `txt` | Plain text |
-| `svg` | SVG vector graphics |
+| `docx` | Microsoft Word             |
+| `html` | HTML document              |
+| `txt`  | Plain text                 |
+| `svg`  | SVG vector graphics        |
 
 ---
 
@@ -1029,9 +1045,7 @@ POST /api/v1/storage/documents/{stored_document_id}/ocr-blocks
 
 ```json
 {
-  "blocks": [
-    { "page": 1, "bbox": [12.0, 34.0, 210.0, 48.0], "text": "Invoice #123" }
-  ]
+  "blocks": [{ "page": 1, "bbox": [12.0, 34.0, 210.0, 48.0], "text": "Invoice #123" }]
 }
 ```
 
@@ -1050,12 +1064,12 @@ GET /api/v1/storage/documents
 
 #### Query Parameters / Paramètres de requête
 
-| Parameter | Type | Default | Description |
-|-----------|------|---------|-------------|
-| `page` | integer | 1 | Page number |
-| `per_page` | integer | 20 | Items per page (max 100) |
-| `sort` | string | "created_at" | Sort field |
-| `order` | string | "desc" | Sort order (asc/desc) |
+| Parameter  | Type    | Default      | Description              |
+| ---------- | ------- | ------------ | ------------------------ |
+| `page`     | integer | 1            | Page number              |
+| `per_page` | integer | 20           | Items per page (max 100) |
+| `sort`     | string  | "created_at" | Sort field               |
+| `order`    | string  | "desc"       | Sort order (asc/desc)    |
 
 ---
 
@@ -1094,13 +1108,13 @@ Les webhooks sortants exigent une session ou une clé API avec le scope `admin`.
 Les destinations HTTPS publiques sont revérifiées avant chaque envoi. Le secret
 de signature n'est retourné qu'à la création et est chiffré au repos.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/v1/webhooks/endpoints` | Create an endpoint; returns `data.secret` once |
-| `GET` | `/api/v1/webhooks/endpoints` | List the caller's endpoints |
-| `PATCH` | `/api/v1/webhooks/endpoints/{id}` | Update name, URL, events or active state |
-| `DELETE` | `/api/v1/webhooks/endpoints/{id}` | Delete the endpoint and its delivery history |
-| `GET` | `/api/v1/webhooks/deliveries` | List delivery status, attempts and sanitized errors |
+| Method   | Endpoint                          | Description                                         |
+| -------- | --------------------------------- | --------------------------------------------------- |
+| `POST`   | `/api/v1/webhooks/endpoints`      | Create an endpoint; returns `data.secret` once      |
+| `GET`    | `/api/v1/webhooks/endpoints`      | List the caller's endpoints                         |
+| `PATCH`  | `/api/v1/webhooks/endpoints/{id}` | Update name, URL, events or active state            |
+| `DELETE` | `/api/v1/webhooks/endpoints/{id}` | Delete the endpoint and its delivery history        |
+| `GET`    | `/api/v1/webhooks/deliveries`     | List delivery status, attempts and sanitized errors |
 
 Creation body:
 
@@ -1114,12 +1128,12 @@ Creation body:
 
 ### Webhook Events / Événements Webhook
 
-| Event | Description |
-|-------|-------------|
-| `document.created` | Document saved or duplicated |
-| `document.updated` | Document content or metadata modified |
+| Event              | Description                             |
+| ------------------ | --------------------------------------- |
+| `document.created` | Document saved or duplicated            |
+| `document.updated` | Document content or metadata modified   |
 | `document.deleted` | Document trashed or permanently deleted |
-| `ocr.completed` | OCR blocks successfully indexed |
+| `ocr.completed`    | OCR blocks successfully indexed         |
 
 Exports run locally in the browser; there is no server-side `export.completed`
 event. The previous documentation row advertising that event was stale.
@@ -1176,18 +1190,18 @@ survive broker outages and process restarts.
 
 ### Error Codes / Codes d'erreur
 
-| Code | HTTP Status | Description |
-|------|-------------|-------------|
-| `UNAUTHORIZED` | 401 | Invalid or missing token |
-| `FORBIDDEN` | 403 | Insufficient permissions |
-| `DOCUMENT_NOT_FOUND` | 404 | Document does not exist |
-| `PAGE_NOT_FOUND` | 404 | Page does not exist |
-| `ELEMENT_NOT_FOUND` | 404 | Element does not exist |
-| `VALIDATION_ERROR` | 422 | Invalid request data |
-| `QUOTA_EXCEEDED` | 429 | Storage quota exceeded |
-| `FILE_TOO_LARGE` | 413 | File exceeds size limit |
-| `INVALID_FILE_TYPE` | 415 | Not a valid PDF file |
-| `INTERNAL_ERROR` | 500 | Server error |
+| Code                 | HTTP Status | Description              |
+| -------------------- | ----------- | ------------------------ |
+| `UNAUTHORIZED`       | 401         | Invalid or missing token |
+| `FORBIDDEN`          | 403         | Insufficient permissions |
+| `DOCUMENT_NOT_FOUND` | 404         | Document does not exist  |
+| `PAGE_NOT_FOUND`     | 404         | Page does not exist      |
+| `ELEMENT_NOT_FOUND`  | 404         | Element does not exist   |
+| `VALIDATION_ERROR`   | 422         | Invalid request data     |
+| `QUOTA_EXCEEDED`     | 429         | Storage quota exceeded   |
+| `FILE_TOO_LARGE`     | 413         | File exceeds size limit  |
+| `INVALID_FILE_TYPE`  | 415         | Not a valid PDF file     |
+| `INTERNAL_ERROR`     | 500         | Server error             |
 
 ### Error Response Example / Exemple de réponse d'erreur
 
@@ -1209,12 +1223,12 @@ survive broker outages and process restarts.
 
 ## Rate Limits / Limites de débit
 
-| Plan | Requests/minute | Requests/hour |
-|------|-----------------|---------------|
-| Free | 60 | 1,000 |
-| Starter | 120 | 5,000 |
-| Pro | 300 | 20,000 |
-| Enterprise | Custom | Custom |
+| Plan       | Requests/minute | Requests/hour |
+| ---------- | --------------- | ------------- |
+| Free       | 60              | 1,000         |
+| Starter    | 120             | 5,000         |
+| Pro        | 300             | 20,000        |
+| Enterprise | Custom          | Custom        |
 
 Rate limit headers:
 
@@ -1260,14 +1274,15 @@ JPG/JPEG, PNG, GIF, WebP, AVIF, HTML, TXT, RTF
 
 #### Parameters / Paramètres
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `files[]` | file[] | Yes | Files to merge (heterogeneous types allowed) |
-| `outputName` | string | No | Name of the resulting PDF file |
+| Parameter    | Type   | Required | Description                                  |
+| ------------ | ------ | -------- | -------------------------------------------- |
+| `files[]`    | file[] | Yes      | Files to merge (heterogeneous types allowed) |
+| `outputName` | string | No       | Name of the resulting PDF file               |
 
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X POST "https://giga-pdf.com/api/pdf/merge-universal" \
   -b "session=$SESSION" \
@@ -1279,23 +1294,61 @@ curl -X POST "https://giga-pdf.com/api/pdf/merge-universal" \
 ```
 
 **JavaScript:**
+
 ```javascript
 const formData = new FormData();
-formData.append('files[]', pdfFile);
-formData.append('files[]', xlsxFile);
-formData.append('files[]', pngFile);
-formData.append('outputName', 'merged.pdf');
+formData.append("files[]", pdfFile);
+formData.append("files[]", xlsxFile);
+formData.append("files[]", pngFile);
+formData.append("outputName", "merged.pdf");
 
-const response = await fetch('/api/pdf/merge-universal', {
-  method: 'POST',
+const response = await fetch("/api/pdf/merge-universal", {
+  method: "POST",
   body: formData,
-  credentials: 'include'   // sends session cookie
+  credentials: "include", // sends session cookie
 });
 
 const blob = await response.blob();
 ```
 
 **Response / Réponse:** `200 OK` — `application/pdf` binary
+
+---
+
+### Set image alternative text / Définir le texte alternatif d'une image
+
+Set the description of an existing image and return an accessible, tagged PDF.
+The image is selected by its page and the unified index returned by the engine's
+`imageElements(page)` API.
+
+Définir la description d'une image existante et retourner un PDF tagué et
+accessible. L'image est identifiée par sa page et son index unifié.
+
+```http
+POST /api/pdf/image-alt
+Content-Type: multipart/form-data
+Cookie: session=<session_cookie>
+```
+
+| Parameter    | Type    | Required | Description                                    |
+| ------------ | ------- | -------- | ---------------------------------------------- |
+| `file`       | file    | Yes      | Source PDF                                     |
+| `page`       | integer | Yes      | 1-based page number                            |
+| `imageIndex` | integer | Yes      | Non-negative unified image index               |
+| `alt`        | string  | Yes      | Non-empty description, at most 2000 characters |
+
+```bash
+curl -X POST "https://giga-pdf.com/api/pdf/image-alt" \
+  -b "session=$SESSION" \
+  -F "file=@document.pdf" \
+  -F "page=1" \
+  -F "imageIndex=4" \
+  -F "alt=Sales growth by region" \
+  --output accessible.pdf
+```
+
+**Response / Réponse:** `200 OK` — `application/pdf`; `400` for invalid input,
+`401` without a valid session and `422` when the image cannot be resolved.
 
 ---
 
@@ -1317,14 +1370,15 @@ Cookie: session=<session_cookie>
 
 #### Parameters / Paramètres
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `files[]` | file[] | Yes | Image files (one page per image) |
-| `outputName` | string | No | Name of the resulting PDF file |
+| Parameter    | Type   | Required | Description                      |
+| ------------ | ------ | -------- | -------------------------------- |
+| `files[]`    | file[] | Yes      | Image files (one page per image) |
+| `outputName` | string | No       | Name of the resulting PDF file   |
 
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X POST "https://giga-pdf.com/api/pdf/image-to-pdf" \
   -b "session=$SESSION" \
@@ -1335,15 +1389,16 @@ curl -X POST "https://giga-pdf.com/api/pdf/image-to-pdf" \
 ```
 
 **JavaScript:**
+
 ```javascript
 const formData = new FormData();
-images.forEach(img => formData.append('files[]', img));
-formData.append('outputName', 'images.pdf');
+images.forEach((img) => formData.append("files[]", img));
+formData.append("outputName", "images.pdf");
 
-const response = await fetch('/api/pdf/image-to-pdf', {
-  method: 'POST',
+const response = await fetch("/api/pdf/image-to-pdf", {
+  method: "POST",
   body: formData,
-  credentials: 'include'
+  credentials: "include",
 });
 ```
 
@@ -1365,14 +1420,15 @@ Cookie: session=<session_cookie>
 
 #### Parameters / Paramètres
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `file` | file | Yes | PDF file to rasterize |
-| `scale` | number | No | Render scale factor (default `2.0`) |
+| Parameter | Type   | Required | Description                         |
+| --------- | ------ | -------- | ----------------------------------- |
+| `file`    | file   | Yes      | PDF file to rasterize               |
+| `scale`   | number | No       | Render scale factor (default `2.0`) |
 
 #### Examples / Exemples
 
 **cURL:**
+
 ```bash
 curl -X POST "https://giga-pdf.com/api/pdf/to-image" \
   -b "session=$SESSION" \
@@ -1382,18 +1438,19 @@ curl -X POST "https://giga-pdf.com/api/pdf/to-image" \
 ```
 
 **JavaScript:**
+
 ```javascript
 const formData = new FormData();
-formData.append('file', pdfFile);
-formData.append('scale', '2');
+formData.append("file", pdfFile);
+formData.append("scale", "2");
 
-const response = await fetch('/api/pdf/to-image', {
-  method: 'POST',
+const response = await fetch("/api/pdf/to-image", {
+  method: "POST",
   body: formData,
-  credentials: 'include'
+  credentials: "include",
 });
 
-const blob = await response.blob();   // ZIP containing page-1.png, page-2.png …
+const blob = await response.blob(); // ZIP containing page-1.png, page-2.png …
 ```
 
 **Response / Réponse:** `200 OK` — `application/zip`

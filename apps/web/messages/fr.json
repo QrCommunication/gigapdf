@@ -2277,7 +2277,13 @@
         "dimensions": "Dimensions",
         "opacity": "Opacité",
         "replace": "Remplacer l'image",
-        "replacing": "Remplacement…"
+        "replacing": "Remplacement…",
+        "altLabel": "Texte alternatif",
+        "altHint": "Décrivez le contenu utile de l'image pour les lecteurs d'écran.",
+        "altSave": "Enregistrer la description",
+        "altSaving": "Enregistrement…",
+        "altSaved": "Description enregistrée.",
+        "altError": "Impossible d'enregistrer la description."
       },
       "annotation": {
         "type": "Type",
@@ -3145,6 +3151,12 @@
       "appliedDescription": "L'image sélectionnée a été remplacée dans le document.",
       "errorTitle": "Échec du remplacement",
       "errorDescription": "Impossible de remplacer l'image. Le fichier doit être un PNG ou un JPEG valide."
+    },
+    "imageAlt": {
+      "appliedTitle": "Description enregistrée",
+      "appliedDescription": "Le texte alternatif de l'image a été ajouté au document accessible.",
+      "errorTitle": "Échec de l'enregistrement",
+      "errorDescription": "Impossible d'enregistrer le texte alternatif de cette image."
     },
     "ink": {
       "appliedTitle": "Tracé ajouté",

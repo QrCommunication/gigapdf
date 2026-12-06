@@ -1,0 +1,74 @@
+# Conversion fidelity and accessible images
+
+## Supported flows
+
+GigaPDF uses `@qrcommunication/gigapdf-lib` for the same document model in the
+editor, dashboard tools and server routes.
+
+- Import to PDF: PDF, DOC/DOCX, XLS/XLSX, PPT/PPTX, ODT/ODS/ODP, HTML, RTF,
+  Markdown, CSV, plain text and raster images.
+- Export from the current model: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, HTML, RTF,
+  Markdown, CSV, EPUB and plain text.
+- Existing DOC/XLS/PPT readers preserve the structures the engine understands:
+  typed cells, formatting, images, tables, notes and slide/master content. BIFF
+  column charts become vector graphics plus an accessible data table.
+- Image alternative text survives Office, RTF and tagged-PDF round-trips. `alt` is
+  read from the figure structure and shown in the editor.
+
+The fidelity contract is measured per fixture and per output. A structurally valid
+export alone does not prove visual equivalence; visual checks compare page images,
+text positions and clipping. Do not describe a format as pixel-perfect merely
+because its content survives. Animations, editable pivot caches and non-column
+legacy XLS chart types remain documented limitations.
+
+## Edit an image's alternative text
+
+In the editor, select an existing image and open **Properties**. For a parsed image
+with a unified engine index, the panel shows **Texte alternatif** (English:
+**Alternative text**). Enter a useful description, then explicitly choose
+**Enregistrer la description**. The form has a persistent label and help text, uses
+native required/max-length validation and announces success or failure.
+
+The field is available in both the desktop properties panel and the compact/mobile
+drawer. Images added during the current edit must first be saved and re-parsed so
+that they receive an engine index.
+
+### Application flow
+
+1. `imageElements(page)` in the SDK exposes `alt` and the image's unified `index`.
+2. `packages/pdf-engine/src/parse/image-extractor.ts` copies both into the editor's
+   `ImageElement`.
+3. `ImageAltEditor` calls the page handler with `{ page, index, alt }`.
+4. `POST /api/pdf/image-alt` accepts multipart fields `file`, `page`, `imageIndex`
+   and `alt` (non-empty, at most 2000 characters), requires a session and calls
+   `doc.setImageAlt(page, imageIndex, alt)`.
+5. The route returns `doc.toTagged({ pdfUa: true })`; the editor adopts that PDF and
+   re-parses it. No invisible overlay or duplicate image is created.
+
+## Validation
+
+From the library repository:
+
+```bash
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cd sdk && pnpm build:wasm && pnpm test && pnpm build
+```
+
+From the application repository:
+
+```bash
+pnpm --filter @giga-pdf/types build
+pnpm --filter @giga-pdf/pdf-engine test
+pnpm --filter @giga-pdf/pdf-engine type-check
+pnpm --filter @giga-pdf/canvas build
+cd apps/web
+pnpm exec vitest run \
+  src/components/editor/__tests__/image-alt-editor.test.tsx \
+  src/app/api/pdf/__tests__/image-alt.test.ts
+```
+
+For conversion changes, also run the conversion matrix on the production WASM and
+open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the
+change affects layout, compare original and produced page images at identical size
+and resolution, and inspect clipping as well as pixel differences.

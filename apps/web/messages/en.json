@@ -2277,7 +2277,13 @@
         "dimensions": "Dimensions",
         "opacity": "Opacity",
         "replace": "Replace image",
-        "replacing": "Replacing…"
+        "replacing": "Replacing…",
+        "altLabel": "Alternative text",
+        "altHint": "Describe the image's meaningful content for screen-reader users.",
+        "altSave": "Save description",
+        "altSaving": "Saving…",
+        "altSaved": "Description saved.",
+        "altError": "Could not save the description."
       },
       "annotation": {
         "type": "Type",
@@ -3145,6 +3151,12 @@
       "appliedDescription": "The selected image was replaced in the document.",
       "errorTitle": "Replacement failed",
       "errorDescription": "Could not replace the image. The file must be a valid PNG or JPEG."
+    },
+    "imageAlt": {
+      "appliedTitle": "Description saved",
+      "appliedDescription": "The image's alternative text was added to the accessible document.",
+      "errorTitle": "Save failed",
+      "errorDescription": "Could not save this image's alternative text."
     },
     "ink": {
       "appliedTitle": "Stroke added",
