@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { parseDocument, parsePage, parseMetadata, parseBookmarks } from '../../src/parse/parser';
 import { loadFixture, SIMPLE_PDF, MULTI_PAGE_PDF, WITH_FORMS_PDF } from '../helpers';
 import { PDFPageOutOfRangeError } from '../../src/errors';
+import { GigaPdfEngine } from '@qrcommunication/gigapdf-lib';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -126,6 +127,26 @@ describe('parseDocument', () => {
       const page = doc.pages[0]!;
       const formFields = page.elements.filter((el) => el.type === 'form_field');
       expect(formFields).toHaveLength(4);
+    });
+  });
+
+  describe('documents above the historical 500-page cap', () => {
+    it('returns every page without silently truncating the document', async () => {
+      const giga = await GigaPdfEngine.loadDefault();
+      const source = giga.open(giga.txtToPdf('seed'));
+      for (let page = 2; page <= 501; page++) source.addPage(612, 792, page - 1);
+      const bytes = source.save();
+      source.close();
+
+      const doc = await parseDocument(bytes, {
+        extractText: false,
+        extractImages: false,
+        extractDrawings: false,
+        extractAnnotations: false,
+        extractFormFields: false,
+      });
+      expect(doc.pages).toHaveLength(501);
+      expect(doc.pages[500]!.pageNumber).toBe(501);
     });
   });
 

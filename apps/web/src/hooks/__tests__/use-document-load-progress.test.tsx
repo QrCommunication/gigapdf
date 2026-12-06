@@ -195,6 +195,49 @@ describe("useDocument().loadProgress", () => {
     expect(result.current.loadProgress.phase).toBe("building");
   });
 
+  it("skips backend merges for pending pages and hydrates a visible page once", async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        okResponse({
+          pages: [page(1), { ...page(2), pageId: "shell-2" }],
+          pendingPages: [2],
+        })
+      )
+      .mockResolvedValueOnce(
+        okResponse({ pages: [{ ...page(2), pageId: "full-2" }] })
+      ) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      useDocument({ storedDocumentId: "s1", visiblePages: new Set([1]) })
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(result.current.document?.pages[1]?.pageId).toBe("full-2"));
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(getPageElementsMock).toHaveBeenCalledTimes(2);
+    expect(getPageElementsMock).not.toHaveBeenCalledWith("doc-1", 3, {
+      per_page: 200,
+    });
+  });
+
+  it("does not merge every pending page during initial load", async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      okResponse({
+        pages: [page(1), page(2), page(3)],
+        pendingPages: [2, 3],
+      })
+    ) as unknown as typeof fetch;
+
+    const { result } = renderHook(() => useDocument({ storedDocumentId: "s1" }));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(getPageElementsMock).toHaveBeenCalledTimes(1);
+    expect(getPageElementsMock).toHaveBeenCalledWith("doc-1", 1, {
+      per_page: 200,
+    });
+  });
+
   it("sets phase 'error' when the parse request fails", async () => {
     global.fetch = vi.fn(
       async () => ({ ok: false, status: 500, json: async () => ({}) }) as unknown as Response

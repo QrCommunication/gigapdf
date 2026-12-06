@@ -80,7 +80,15 @@ pnpm exec vitest run \
 
 For image-only documents above 50 pages, automatic editable OCR is not started on
 load. The OCR dialog can still process the current page on demand, without making
-initial preview depend on a whole-document OCR job.
+initial preview depend on a whole-document OCR job. Parsing no longer truncates
+at 500 pages: an explicit `maxPages` option is required for an intentional cap.
+The continuous-view background cache retains at most 40 entries and the thumbnail
+cache 60. Thumbnails render only for visible, active and neighbouring pages.
+The initial editor load parses the first page and returns geometric shells for
+all others. `POST /api/pdf/parse-from-s3` accepts an optional non-empty `pages`
+array of 1-based integers and reports the remaining `pendingPages`. Visible pages
+hydrate on demand with request deduplication, and backend user elements are
+merged only for loaded pages rather than through an N+1 initial request loop.
 
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the

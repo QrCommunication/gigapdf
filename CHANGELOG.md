@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **No silent 500-page truncation.** `parseDocument` now returns every page by
+  default; an explicit `maxPages` still limits the result intentionally.
+- **Bounded rendering memory on large documents.** The continuous-view background
+  cache is LRU-capped at 40 entries and thumbnails at 60. Thumbnails render only
+  for visible, active and neighbouring pages instead of the whole document.
+- **Lazy page loading.** The initial editor load parses the first page and returns
+  geometric shells for the rest. Visible pages hydrate on demand through the
+  existing parse route, with request deduplication and stale-response protection;
+  backend user elements are merged only for loaded pages instead of N+1 calls.
 - **Image-only PDF loading no longer hangs without feedback.** Parsing has a
   120-second timeout with abort on reload/unmount, stale-load protection and a
   visible timeout error. The loading screen names the real pipeline phase and

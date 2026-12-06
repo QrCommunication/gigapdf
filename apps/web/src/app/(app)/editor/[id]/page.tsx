@@ -405,6 +405,7 @@ export default function EditorPage() {
       setActivePageIndex: s.setActivePageIndex,
     }))
   );
+  const visiblePages = useViewStore((s) => s.visiblePages);
 
   // Imperative handle to the continuous scroller (scrollToPage on jumps).
   const continuousViewRef = useRef<ContinuousPageViewHandle>(null);
@@ -624,10 +625,7 @@ export default function EditorPage() {
     restoreLayers,
     embeddedFiles,
     flattenedPdfFile,
-  } = useDocument({ storedDocumentId, flatten: true });
-
-  // Client-side thumbnails generated via pdfjs (durable solution — no server roundtrip)
-  const thumbnails = usePageThumbnails(currentPdfFile, pages.length, { scale: 0.18 });
+  } = useDocument({ storedDocumentId, flatten: true, visiblePages });
 
   // ── Continuous vs single view ─────────────────────────────────────────────
   // In continuous mode the page-scoped panels (Properties / Content edit /
@@ -645,6 +643,22 @@ export default function EditorPage() {
     () => pages[effectivePageIndex] ?? null,
     [pages, effectivePageIndex]
   );
+  const thumbnailPageNumbers = useMemo(() => {
+    const indices = new Set<number>(visiblePages);
+    indices.add(effectivePageIndex);
+    for (const offset of [-2, -1, 1, 2]) {
+      const neighbour = effectivePageIndex + offset;
+      if (neighbour >= 0 && neighbour < pages.length) indices.add(neighbour);
+    }
+    return Array.from(indices)
+      .filter((index) => index >= 0 && index < pages.length)
+      .map((index) => index + 1);
+  }, [visiblePages, effectivePageIndex, pages.length]);
+  const thumbnails = usePageThumbnails(currentPdfFile, pages.length, {
+    scale: 0.18,
+    pageNumbers: thumbnailPageNumbers,
+    maxCached: 60,
+  });
 
   // Surlignage du mode Remplir : UN rect PAR WIDGET, issu du SCENE GRAPH (le
   // parse produit un élément form_field par widget — pages dupliquées et

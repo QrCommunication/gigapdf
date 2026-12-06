@@ -59,6 +59,15 @@ const RequestBodySchema = z.object({
    * the embed page) omit it, so viewing never rewrites the PDF.
    */
   flatten: z.boolean().optional().default(false),
+  /**
+   * Lazy page loading: when provided, only these 1-based pages are parsed
+   * fully; every other page is returned as a geometry-only shell and listed
+   * in the top-level `pendingPages` field.
+   */
+  pages: z
+    .array(z.number().int("pages must contain integers").min(1, "page numbers start at 1"))
+    .min(1, "pages cannot be empty")
+    .optional(),
 });
 
 // ─── Route Handler ─────────────────────────────────────────────────────────────
@@ -94,7 +103,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     );
   }
 
-  const { documentId, flatten } = parsed.data;
+  const { documentId, flatten, pages: lazyPages } = parsed.data;
 
   // ── 3. Fetch PDF bytes from Python backend ───────────────────────────────────
   const downloadUrl = `${PYTHON_BACKEND_URL}/api/v1/documents/${encodeURIComponent(documentId)}/download`;
@@ -240,12 +249,46 @@ export async function POST(request: NextRequest): Promise<Response> {
       extractFormFields: true,
       extractDrawings: true,
       documentId,
+      ...(lazyPages ? { pages: lazyPages } : {}),
     });
 
     serverLogger.info("[api/pdf/parse-from-s3] Parse complete", {
       documentId,
       pageCount: documentObject.pages?.length ?? 0,
+      lazyPages: lazyPages ?? null,
     });
+
+    // Lazy page loading: rebuild the full page list as geometry-only shells
+    // (a second parse with every extractor disabled), then swap in the pages
+    // that were actually parsed, matched by pageNumber.
+    let lazyPendingPages: number[] | null = null;
+    let mergedPages = documentObject.pages;
+    if (lazyPages && Array.isArray(documentObject.pages)) {
+      const shellDocument = await parseDocument(bytesToParse, {
+        extractText: false,
+        extractImages: false,
+        extractAnnotations: false,
+        extractFormFields: false,
+        extractDrawings: false,
+        extractBookmarks: false,
+        documentId,
+      });
+
+      const parsedByNumber = new Map(documentObject.pages.map((page) => [page.pageNumber, page]));
+      const selected = new Set(lazyPages);
+      mergedPages = (shellDocument.pages ?? []).map(
+        (shell) => parsedByNumber.get(shell.pageNumber) ?? shell
+      );
+      lazyPendingPages = (shellDocument.pages ?? [])
+        .map((shell) => shell.pageNumber)
+        .filter((pageNumber) => !selected.has(pageNumber));
+
+      serverLogger.info("[api/pdf/parse-from-s3] Lazy pages merged", {
+        documentId,
+        parsedPages: lazyPages,
+        pendingPages: lazyPendingPages,
+      });
+    }
 
     // Editor load (`flatten` set): attach the native engine's STRUCTURAL block
     // grouping per page so the editor coalesces paragraphs/headings from the
@@ -262,10 +305,20 @@ export async function POST(request: NextRequest): Promise<Response> {
       });
     }
 
+    // Compose the response shape additively: without `pages` or inlining it
+    // stays byte-identical to before.
+    let responseBody: Record<string, unknown> = documentObject as unknown as Record<
+      string,
+      unknown
+    >;
+    if (lazyPendingPages) {
+      responseBody = { ...responseBody, pages: mergedPages, pendingPages: lazyPendingPages };
+    }
     // Only attach flatten fields when something was actually inlined, so the
     // form-less response shape is unchanged from before.
-    const responseBody =
-      flattenCount > 0 ? { ...documentObject, flattenCount, flattenedPdfBase64 } : documentObject;
+    if (flattenCount > 0) {
+      responseBody = { ...responseBody, flattenCount, flattenedPdfBase64 };
+    }
 
     return NextResponse.json(responseBody, { status: 200 });
   } catch (error: unknown) {

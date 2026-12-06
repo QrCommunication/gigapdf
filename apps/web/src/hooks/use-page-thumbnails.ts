@@ -1,69 +1,97 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clientLogger } from "@/lib/client-logger";
 
+const DEFAULT_MAX_THUMBNAILS = 60;
+
 /**
- * Hook qui génère les thumbnails client-side depuis un Blob PDF via pdfjs.
- *
- * Charge le document une fois, génère toutes les thumbnails en parallèle,
- * et retourne un map pageNumber (1-indexed) → dataUrl PNG.
- *
- * Sans auth requise (rendering 100% client-side), économise des aller-retours
- * serveur par rapport au chargement d'images via endpoint distant.
+ * Génère les vignettes côté client, uniquement pour `pageNumbers` quand cette
+ * liste est fournie. Le cache conserve les autres vignettes déjà calculées et
+ * reste borné à `maxCached` entrées (les plus anciennes sont évincées).
  */
 export function usePageThumbnails(
   pdfFile: File | null,
   pageCount: number,
-  options: { scale?: number } = {},
+  options: {
+    scale?: number;
+    pageNumbers?: readonly number[];
+    maxCached?: number;
+  } = {}
 ): Map<number, string> {
-  const { scale = 0.18 } = options;
+  const { scale = 0.18, pageNumbers, maxCached = DEFAULT_MAX_THUMBNAILS } = options;
   const [thumbnails, setThumbnails] = useState<Map<number, string>>(new Map());
+  const previousFile = useRef<File | null>(null);
+  const targetKey = pageNumbers?.join(",") ?? "*";
+  const targetCache = useRef<{
+    key: string;
+    pageCount: number;
+    pages: number[];
+  } | null>(null);
+  if (targetCache.current?.key !== targetKey || targetCache.current.pageCount !== pageCount) {
+    targetCache.current = {
+      key: targetKey,
+      pageCount,
+      pages: Array.from(
+        new Set(pageNumbers ?? Array.from({ length: pageCount }, (_, index) => index + 1))
+      )
+        .filter((page) => Number.isInteger(page) && page >= 1 && page <= pageCount)
+        .sort((a, b) => a - b),
+    };
+  }
+  const targetPages = targetCache.current.pages;
 
   useEffect(() => {
-    if (!pdfFile || pageCount === 0) return;
+    if (!pdfFile || targetPages.length === 0) return;
     let cancelled = false;
+    if (previousFile.current !== pdfFile) {
+      previousFile.current = pdfFile;
+      setThumbnails(new Map());
+    }
+    const cacheLimit = Math.max(1, maxCached);
 
     (async () => {
+      let renderer: import("@giga-pdf/canvas").PDFRenderer | null = null;
       try {
         const arrayBuffer = await pdfFile.arrayBuffer();
         if (cancelled) return;
 
         const { PDFRenderer } = await import("@giga-pdf/canvas");
-        const renderer = new PDFRenderer();
+        renderer = new PDFRenderer();
         await renderer.loadDocument(arrayBuffer);
-        if (cancelled) {
-          renderer.dispose();
-          return;
-        }
 
-        // Generate thumbnails page-by-page (not parallel — pdfjs prefers serial
-        // for memory reasons on large documents)
-        const map = new Map<number, string>();
-        for (let pageNum = 1; pageNum <= pageCount; pageNum++) {
+        for (const pageNum of targetPages) {
           if (cancelled) break;
           try {
             const dataUrl = await renderer.renderPageToDataURL(pageNum, { scale });
-            map.set(pageNum, dataUrl);
-            // Incrémental update: l'UI voit les thumbnails apparaître une par une
             if (!cancelled) {
-              setThumbnails(new Map(map));
+              setThumbnails((current) => {
+                const next = new Map(current);
+                next.delete(pageNum);
+                next.set(pageNum, dataUrl);
+                while (next.size > cacheLimit) {
+                  const oldest = next.keys().next().value;
+                  if (oldest === undefined) break;
+                  next.delete(oldest);
+                }
+                return next;
+              });
             }
           } catch (err) {
             clientLogger.warn(`[useThumbnails] failed for page ${pageNum}:`, err);
           }
         }
-
-        renderer.dispose();
       } catch (err) {
         clientLogger.error("[useThumbnails] rendering failed:", err);
+      } finally {
+        renderer?.dispose();
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [pdfFile, pageCount, scale]);
+  }, [pdfFile, targetPages, scale, maxCached]);
 
   return thumbnails;
 }

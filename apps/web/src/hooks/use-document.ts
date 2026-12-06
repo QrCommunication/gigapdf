@@ -90,6 +90,8 @@ export interface UseDocumentOptions {
    * (embed) laissent ce flag à false pour ne JAMAIS réécrire le PDF.
    */
   flatten?: boolean;
+  /** Pages visibles (0-based) à hydrater à la demande quand elles sont en coquille. */
+  visiblePages?: ReadonlySet<number>;
 }
 
 /** Phase courante du chargement d'un document (jalons réels du pipeline). */
@@ -248,7 +250,7 @@ function generateLayerId(): string {
  * const { document, pages } = useDocument({ sessionDocumentId: "xyz789" });
  */
 export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
-  const { storedDocumentId, sessionDocumentId, flatten = false } = options;
+  const { storedDocumentId, sessionDocumentId, flatten = false, visiblePages } = options;
 
   const [document, setDocument] = useState<DocumentObject | null>(null);
   const [name, setName] = useState<string>("");
@@ -279,6 +281,8 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   // plus jamais l'état (garde de génération ci-dessous).
   const abortRef = useRef<AbortController | null>(null);
   const loadGenRef = useRef(0);
+  const pendingPagesRef = useRef<Set<number>>(new Set());
+  const hydratingPagesRef = useRef<Set<number>>(new Set());
 
   const stopEstimator = useCallback(() => {
     if (estimatorRef.current !== null) {
@@ -376,7 +380,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
             "Content-Type": "application/json",
             ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
           },
-          body: JSON.stringify({ documentId: docId, flatten }),
+          body: JSON.stringify({ documentId: docId, flatten, pages: [1] }),
           credentials: "include",
           signal: controller.signal,
         });
@@ -401,7 +405,9 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
         pages: Array<Record<string, unknown>>;
         document_id?: string;
         metadata?: Record<string, unknown>;
+        pendingPages?: number[];
       };
+      pendingPagesRef.current = new Set(docData.pendingPages ?? []);
 
       // Adopt the flattened binary when the route inlined Form XObjects. The
       // returned `elements` correspond to these bytes, so the editor must use
@@ -444,11 +450,14 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       // C — elements : la fusion Redis de chaque page incrémente la barre
       // sur [60, 92]. Le compteur `done` vit dans un finally pour rester exact
       // même quand une page échoue ; advanceProgress garantit la monotonie.
-      const pagesTotal = parsedPages.length;
+      const pagesTotal = parsedPages.filter(
+        (page) => !pendingPagesRef.current.has(page.pageNumber)
+      ).length;
       let done = 0;
       advanceProgress({ phase: "elements", pagesTotal, pagesParsed: 0 });
       const mergedPages = await Promise.all(
         parsedPages.map(async (page) => {
+          if (pendingPagesRef.current.has(page.pageNumber)) return page;
           try {
             const { elements: backendElements } = await api.getPageElements(
               docId!,
@@ -587,6 +596,79 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     startAnalyzingEstimator,
     stopEstimator,
   ]);
+
+  const hydratePage = useCallback(
+    async (pageNumber: number) => {
+      if (!documentId || !pendingPagesRef.current.has(pageNumber)) return;
+      if (hydratingPagesRef.current.has(pageNumber)) return;
+      hydratingPagesRef.current.add(pageNumber);
+      const generation = loadGenRef.current;
+      try {
+        const { getAuthToken } = await import("@/lib/api");
+        const authToken = await getAuthToken();
+        const response = await fetch("/api/pdf/parse-from-s3", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: JSON.stringify({ documentId, flatten, pages: [pageNumber] }),
+          credentials: "include",
+        });
+        if (!response.ok) throw new Error(`Page parse failed: ${response.status}`);
+        const payload = (await response.json()) as Record<string, unknown>;
+        const data = (payload.data ?? payload) as { pages?: PageObject[] };
+        const loadedPage = data.pages?.find((page) => page.pageNumber === pageNumber);
+        if (!loadedPage) throw new Error(`Page ${pageNumber} missing from parse response`);
+
+        let mergedElements = loadedPage.elements;
+        try {
+          const { elements: backendElements } = await api.getPageElements(documentId, pageNumber, {
+            per_page: 200,
+          });
+          mergedElements = mergeBackendElements(
+            loadedPage.elements,
+            backendElements as unknown as Element[]
+          );
+        } catch (err) {
+          clientLogger.warn(
+            `[useDocument] getPageElements failed during page ${pageNumber} hydration:`,
+            err
+          );
+        }
+        if (generation !== loadGenRef.current) return;
+        setDocument((current) =>
+          current
+            ? {
+                ...current,
+                pages: current.pages.map((page) =>
+                  page.pageNumber === pageNumber
+                    ? { ...loadedPage, elements: mergedElements }
+                    : page
+                ),
+              }
+            : current
+        );
+        pendingPagesRef.current.delete(pageNumber);
+      } catch (err) {
+        if (generation === loadGenRef.current) {
+          clientLogger.warn(`[useDocument] page ${pageNumber} hydration failed:`, err);
+        }
+      } finally {
+        hydratingPagesRef.current.delete(pageNumber);
+      }
+    },
+    [documentId, flatten]
+  );
+
+  useEffect(() => {
+    if (loading || !document) return;
+    const targets = new Set<number>([currentPageIndex + 1]);
+    visiblePages?.forEach((index) => targets.add(index + 1));
+    targets.forEach((pageNumber) => {
+      void hydratePage(pageNumber);
+    });
+  }, [loading, document, currentPageIndex, visiblePages, hydratePage]);
 
   // Nettoyage au démontage : estimateur + annulation du chargement en vol.
   useEffect(() => {
