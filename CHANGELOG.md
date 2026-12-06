@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Mesh shadings no longer become flat fills.** Gouraud and Coons/tensor mesh
+  regions are rasterised into cropped RGBA images at their original coordinates,
+  preserving their appearance in existing conversion flows. These regions are
+  not editable vector meshes. (lib 0.125.10)
+
 ### Added
 
 - **Two-circle radial gradients keep both radii.** PDF type-3 shadings now retain
