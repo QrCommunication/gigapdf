@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { ADMIN_BASE_PATH, withAdminBasePath } from "./lib/base-path";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -16,41 +15,37 @@ export async function proxy(request: NextRequest) {
   }
 
   // Check for session cookie
-  const sessionCookie =
-    request.cookies.get("__Secure-better-auth.session_token") ||
-    request.cookies.get("better-auth.session_token");
+  const sessionCookie = request.cookies.get("better-auth.session_token");
 
   if (!sessionCookie) {
     // No session, redirect to login
-    return NextResponse.redirect(new URL(`${ADMIN_BASE_PATH}/login`, request.url));
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 
   // Verify session by calling the auth API
   try {
-    const baseUrl = withAdminBasePath(process.env.BETTER_AUTH_URL || "http://localhost:3001");
+    const baseUrl = process.env.BETTER_AUTH_URL || "http://localhost:3001";
     const response = await fetch(`${baseUrl}/api/auth/get-session`, {
       headers: {
-        cookie: request.headers.get("cookie") || "",
+        cookie: `better-auth.session_token=${sessionCookie.value}`,
       },
     });
 
     if (!response.ok) {
       // Session invalid, redirect to login
-      return NextResponse.redirect(new URL(`${ADMIN_BASE_PATH}/login`, request.url));
+      return NextResponse.redirect(new URL("/login", request.url));
     }
 
     const session = await response.json();
 
     if (!session || !session.user) {
-      return NextResponse.redirect(new URL(`${ADMIN_BASE_PATH}/login`, request.url));
+      return NextResponse.redirect(new URL("/login", request.url));
     }
 
     // Verify the user has admin or super_admin role
     const userRole = session.user.role as string | undefined;
     if (userRole !== "admin" && userRole !== "super_admin") {
-      return NextResponse.redirect(
-        new URL(`${ADMIN_BASE_PATH}/login?error=forbidden`, request.url)
-      );
+      return NextResponse.redirect(new URL("/login?error=forbidden", request.url));
     }
 
     // Session is valid and user has admin role, allow access
@@ -58,7 +53,7 @@ export async function proxy(request: NextRequest) {
   } catch (error) {
     console.error("Proxy auth error:", error);
     // On error, redirect to login
-    return NextResponse.redirect(new URL(`${ADMIN_BASE_PATH}/login`, request.url));
+    return NextResponse.redirect(new URL("/login", request.url));
   }
 }
 

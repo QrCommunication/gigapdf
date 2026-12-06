@@ -232,7 +232,7 @@ def create_application() -> FastAPI:
         },
         {
             "name": "Webhooks",
-            "description": "Signed outgoing document events and inbound Stripe billing events",
+            "description": "Inbound webhooks (e.g. Stripe billing events)",
         },
         {
             "name": "Health",
@@ -294,7 +294,7 @@ Endpoints accept either of two credentials:
 - **API key** — `X-API-Key: <key>` for server-to-server and embed integrations.
   Keys are created from the dashboard and SHA-256 hashed at rest. A secret key
   (`giga_pk_*`) acts as its owner on `/api/v1` within its scopes: `read` for
-  GET/HEAD, `write` for other methods, `admin` for `/api-keys`, `/billing` and `/webhooks`;
+  GET/HEAD, `write` for other methods, `admin` for `/api-keys` and `/billing`;
   `/admin/*` is never reachable with a key. A publishable key (`giga_pub_*`)
   only reaches `/embed`. When both headers are sent, the Bearer token decides
   the identity and the key's scopes still apply.

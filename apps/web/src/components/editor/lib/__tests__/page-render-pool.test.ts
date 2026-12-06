@@ -50,18 +50,12 @@ function makeEl(): HTMLCanvasElement {
 }
 
 function makePool(
-  opts: Partial<{
-    maxLive: number;
-    maxBackgrounds: number;
-    renderer: FakeRenderer;
-    withBytes: boolean;
-  }> = {}
+  opts: Partial<{ maxLive: number; renderer: FakeRenderer; withBytes: boolean }> = {},
 ) {
   const renderer = opts.renderer ?? new FakeRenderer();
   const pool = new PageRenderPool({
     ...(opts.withBytes === false ? {} : { pdfBytes: new Uint8Array([1, 2, 3]) }),
     ...(opts.maxLive !== undefined ? { maxLive: opts.maxLive } : {}),
-    ...(opts.maxBackgrounds !== undefined ? { maxBackgrounds: opts.maxBackgrounds } : {}),
     fabric: fakeFabric(),
     createRenderer: () => renderer as unknown as never,
   });
@@ -158,18 +152,6 @@ describe("PageRenderPool.renderBackground", () => {
     await pool.renderBackground(0, 1);
     await pool.renderBackground(0, 3);
     expect(renderer.renderCalls).toHaveLength(2);
-  });
-
-  it("evicts the least-recently-used background beyond maxBackgrounds", async () => {
-    const { pool, renderer } = makePool({ maxBackgrounds: 2 });
-    await pool.renderBackground(0, 2);
-    await pool.renderBackground(1, 2);
-    await pool.renderBackground(0, 2); // refresh page 0; page 1 becomes LRU
-    await pool.renderBackground(2, 2); // evicts page 1
-
-    await pool.renderBackground(0, 2);
-    await pool.renderBackground(1, 2); // evicted page must re-render
-    expect(renderer.renderCalls.map((call) => call.page)).toEqual([1, 2, 3, 2]);
   });
 
   it("rejects when no pdfBytes were provided", async () => {

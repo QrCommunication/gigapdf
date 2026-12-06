@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, Loader2, FileCheck2, AlertCircle, Accessibility } from "lucide-react";
@@ -25,7 +23,14 @@ export interface PdfADialogProps {
 type Variant = "pdfa-1b" | "pdfa-1a" | "pdfa-2b" | "pdfa-2u" | "pdfa-2a" | "pdfa-3b";
 
 /** Display order: recommended first, then the rest by ISO part. */
-const VARIANTS: Variant[] = ["pdfa-2u", "pdfa-2b", "pdfa-2a", "pdfa-1b", "pdfa-1a", "pdfa-3b"];
+const VARIANTS: Variant[] = [
+  "pdfa-2u",
+  "pdfa-2b",
+  "pdfa-2a",
+  "pdfa-1b",
+  "pdfa-1a",
+  "pdfa-3b",
+];
 
 /** Level-A PDF/A variants carry a logical structure tree (Tagged PDF). */
 const TAGGED_VARIANTS = new Set<Variant>(["pdfa-1a", "pdfa-2a"]);
@@ -118,15 +123,13 @@ export function PdfADialog({
     }
   };
 
-  const dialogRef = useModalDialog(open, onClose);
-
   if (!open) return null;
 
   const detectedLang = documentLanguage?.lang;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pdfa-dialog-title"
@@ -134,14 +137,14 @@ export function PdfADialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-md flex-col rounded-xl border shadow-2xl"
-      >
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5 pb-2">
+      <div className="relative w-full max-w-md max-h-[90vh] rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2 shrink-0">
           <div className="flex items-center gap-2">
             <FileCheck2 size={18} className="text-muted-foreground" />
-            <h2 id="pdfa-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="pdfa-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               {t("title")}
             </h2>
           </div>
@@ -149,17 +152,20 @@ export function PdfADialog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
         </div>
 
-        <form onSubmit={submit} className="min-h-0 space-y-4 overflow-y-auto px-6 pt-2 pb-6">
+        <form
+          onSubmit={submit}
+          className="px-6 pb-6 pt-2 space-y-4 overflow-y-auto min-h-0"
+        >
           <div>
             <label
               htmlFor="pdfa-variant"
-              className="text-foreground mb-1 block text-sm font-medium"
+              className="block text-sm font-medium text-foreground mb-1"
             >
               {t("variantLabel")}
             </label>
@@ -169,7 +175,7 @@ export function PdfADialog({
               onChange={(e) => setVariant(e.target.value as Variant)}
               disabled={pdfUa}
               title={pdfUa ? t("variantDisabledByUa") : undefined}
-              className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none disabled:opacity-50"
+              className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
             >
               {VARIANTS.map((v) => (
                 <option key={v} value={v}>
@@ -177,38 +183,42 @@ export function PdfADialog({
                 </option>
               ))}
             </select>
-            <p className="text-muted-foreground mt-1.5 text-xs">
+            <p className="mt-1.5 text-xs text-muted-foreground">
               {pdfUa ? t("variantDisabledByUa") : t(`level.${variant}.desc`)}
             </p>
           </div>
 
           {/* PDF/UA — accessible tagged PDF (supersedes the PDF/A level). */}
-          <label className="flex cursor-pointer items-start gap-2">
+          <label className="flex items-start gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={pdfUa}
               onChange={(e) => setPdfUa(e.target.checked)}
-              className="accent-primary mt-0.5"
+              className="mt-0.5 accent-primary"
             />
             <span className="min-w-0">
-              <span className="text-foreground flex items-center gap-1.5 text-sm font-medium">
+              <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">
                 <Accessibility size={14} className="text-muted-foreground" />
                 {t("pdfUaLabel")}
               </span>
-              <span className="text-muted-foreground block text-xs">{t("pdfUaHint")}</span>
+              <span className="block text-xs text-muted-foreground">
+                {t("pdfUaHint")}
+              </span>
             </span>
           </label>
 
           {/* Accessibility extras — only meaningful for a tagged output. */}
           {isTagged && (
-            <div className="border-border/60 bg-muted/20 space-y-3 rounded-md border p-3">
-              <p className="text-muted-foreground text-xs">
-                {detectedLang ? t("languageDetected", { lang: detectedLang }) : t("languageAuto")}
+            <div className="space-y-3 rounded-md border border-border/60 bg-muted/20 p-3">
+              <p className="text-xs text-muted-foreground">
+                {detectedLang
+                  ? t("languageDetected", { lang: detectedLang })
+                  : t("languageAuto")}
               </p>
               <div>
                 <label
                   htmlFor="pdfa-figure-alts"
-                  className="text-foreground mb-1 block text-xs font-medium"
+                  className="block text-xs font-medium text-foreground mb-1"
                 >
                   {t("figureAltsLabel")}
                 </label>
@@ -218,17 +228,22 @@ export function PdfADialog({
                   onChange={(e) => setFigureAltsText(e.target.value)}
                   rows={3}
                   placeholder={t("figureAltsPlaceholder")}
-                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-xs focus:ring-2 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs focus:outline-none focus:ring-2 focus:ring-ring"
                 />
-                <p className="text-muted-foreground mt-1 text-xs">{t("figureAltsHint")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("figureAltsHint")}
+                </p>
               </div>
             </div>
           )}
 
           {error && (
-            <div className="bg-destructive/10 border-destructive/20 flex items-start gap-2 rounded-md border p-3">
-              <AlertCircle size={16} className="text-destructive mt-0.5 shrink-0" />
-              <p className="text-destructive text-xs">{error}</p>
+            <div className="flex items-start gap-2 p-3 rounded-md bg-destructive/10 border border-destructive/20">
+              <AlertCircle
+                size={16}
+                className="text-destructive shrink-0 mt-0.5"
+              />
+              <p className="text-xs text-destructive">{error}</p>
             </div>
           )}
 
@@ -236,14 +251,14 @@ export function PdfADialog({
             <button
               type="button"
               onClick={onClose}
-              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
+              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
             >
               {t("cancel")}
             </button>
             <button
               type="submit"
               disabled={!currentFile || busy}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50"
+              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
             >
               {busy && <Loader2 size={14} className="animate-spin" />}
               {t("convert")}

@@ -164,7 +164,7 @@ interface FetchOptions {
   fetchImpl: typeof fetch;
   timeoutMs: number;
   headers?: Record<string, string>;
-  shouldBlock?: (url: string) => boolean | Promise<boolean>;
+  shouldBlock?: (url: string) => boolean;
 }
 
 /**
@@ -176,7 +176,7 @@ interface FetchOptions {
 async function safeFetchBytes(url: string, opts: FetchOptions): Promise<Uint8Array | null> {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (isBlockedFetchUrl(current) || (await opts.shouldBlock?.(current))) return null;
+    if (isBlockedFetchUrl(current) || opts.shouldBlock?.(current)) return null;
     let res: Response;
     try {
       res = await opts.fetchImpl(current, {
@@ -221,7 +221,7 @@ interface FetchedResources {
 async function fetchResources(
   needs: HtmlResourceNeed[],
   options: ConvertOptions,
-  shouldBlock?: (url: string) => boolean | Promise<boolean>,
+  shouldBlock?: (url: string) => boolean,
 ): Promise<FetchedResources> {
   const fetchImpl = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeout ?? DEFAULT_TIMEOUT_MS;
@@ -298,7 +298,7 @@ function buildRenderOptions(
 async function renderHtml(
   html: string,
   options: ConvertOptions,
-  shouldBlock?: (url: string) => boolean | Promise<boolean>,
+  shouldBlock?: (url: string) => boolean,
 ): Promise<Buffer> {
   const giga = await getEngine();
 
@@ -338,7 +338,7 @@ export interface UrlToPDFSafeOptions extends ConvertOptions {
    * every external resource). Return `true` to block it. Used by the route
    * handler to enforce its DNS-aware SSRF policy on top of the baseline guard.
    */
-  shouldBlockRequest?: (requestUrl: string) => boolean | Promise<boolean>;
+  shouldBlockRequest?: (requestUrl: string) => boolean;
 }
 
 /**
@@ -353,7 +353,7 @@ export async function urlToPDFSafe(url: string, options: UrlToPDFSafeOptions = {
 async function fetchAndRender(
   url: string,
   options: ConvertOptions,
-  shouldBlock?: (url: string) => boolean | Promise<boolean>,
+  shouldBlock?: (url: string) => boolean,
 ): Promise<Buffer> {
   const parsed = new URL(url);
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {

@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { X, PenLine, Type, Upload, Trash2, FileSignature } from "lucide-react";
@@ -61,7 +59,8 @@ export interface SignatureCaptureDialogProps {
 }
 
 /** Handwriting-style font stack used to render typed signatures. */
-const HANDWRITING_FONT = "'Segoe Script','Brush Script MT','Lucida Handwriting',cursive";
+const HANDWRITING_FONT =
+  "'Segoe Script','Brush Script MT','Lucida Handwriting',cursive";
 
 /** Route-aligned cap on uploaded image size (3 MB). */
 const MAX_UPLOAD_BYTES = 3 * 1024 * 1024;
@@ -99,19 +98,21 @@ export function SignatureCaptureDialog({
   const [kind, setKind] = useState<SignatureKind>(defaultKind ?? "signature");
   const [pads, setPads] = useState<Record<SignatureKind, PadState>>(emptyPads);
 
-  const patchPad = useCallback((k: SignatureKind, patch: Partial<PadState>) => {
-    setPads((prev) => ({ ...prev, [k]: { ...prev[k], ...patch } }));
-  }, []);
+  const patchPad = useCallback(
+    (k: SignatureKind, patch: Partial<PadState>) => {
+      setPads((prev) => ({ ...prev, [k]: { ...prev[k], ...patch } }));
+    },
+    [],
+  );
 
   // Draw state — one full set per kind (the pads are independent).
   const canvasRefs = useRef<Record<SignatureKind, HTMLCanvasElement | null>>({
     signature: null,
     initials: null,
   });
-  const ctxRefs = useRef<Record<SignatureKind, CanvasRenderingContext2D | null>>({
-    signature: null,
-    initials: null,
-  });
+  const ctxRefs = useRef<
+    Record<SignatureKind, CanvasRenderingContext2D | null>
+  >({ signature: null, initials: null });
   const strokeRefs = useRef<
     Record<SignatureKind, { drawing: boolean; points: { x: number; y: number }[] }>
   >({
@@ -180,7 +181,10 @@ export function SignatureCaptureDialog({
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   };
 
-  const handlePointerDown = (k: SignatureKind, e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = (
+    k: SignatureKind,
+    e: React.PointerEvent<HTMLCanvasElement>,
+  ) => {
     const ctx = ctxRefs.current[k];
     if (!ctx) return;
     // Optional chaining: setPointerCapture is absent in jsdom (same guard as
@@ -197,7 +201,10 @@ export function SignatureCaptureDialog({
     if (!pads[k].hasInk) patchPad(k, { hasInk: true });
   };
 
-  const handlePointerMove = (k: SignatureKind, e: React.PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (
+    k: SignatureKind,
+    e: React.PointerEvent<HTMLCanvasElement>,
+  ) => {
     const st = strokeRefs.current[k];
     if (!st.drawing) return;
     const ctx = ctxRefs.current[k];
@@ -418,8 +425,6 @@ export function SignatureCaptureDialog({
     }
   };
 
-  const dialogRef = useModalDialog(open, onClose);
-
   if (!open) return null;
 
   const savedForKind = saved.filter((s) => s.kind === kind);
@@ -429,15 +434,16 @@ export function SignatureCaptureDialog({
     { value: "initials", label: t("kindInitials") },
   ];
 
-  const tabs: ReadonlyArray<{ value: CaptureTab; Icon: typeof PenLine; label: string }> = [
-    { value: "draw", Icon: PenLine, label: t("tabDraw") },
-    { value: "type", Icon: Type, label: t("tabType") },
-    { value: "upload", Icon: Upload, label: t("tabUpload") },
-  ];
+  const tabs: ReadonlyArray<{ value: CaptureTab; Icon: typeof PenLine; label: string }> =
+    [
+      { value: "draw", Icon: PenLine, label: t("tabDraw") },
+      { value: "type", Icon: Type, label: t("tabType") },
+      { value: "upload", Icon: Upload, label: t("tabUpload") },
+    ];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="signature-capture-title"
@@ -445,26 +451,26 @@ export function SignatureCaptureDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex max-h-[90dvh] w-full max-w-[calc(100vw-2rem)] flex-col overflow-y-auto rounded-xl border shadow-2xl sm:max-w-lg"
-      >
+      <div className="relative w-full max-w-[calc(100vw-2rem)] sm:max-w-lg rounded-xl border border-border bg-background shadow-2xl flex flex-col max-h-[90dvh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2">
           <div className="flex items-center gap-2">
             <FileSignature size={18} className="text-muted-foreground" />
             <div>
-              <h2 id="signature-capture-title" className="text-foreground text-lg font-semibold">
+              <h2
+                id="signature-capture-title"
+                className="text-lg font-semibold text-foreground"
+              >
                 {t("title")}
               </h2>
-              <p className="text-muted-foreground text-xs">{t("subtitle")}</p>
+              <p className="text-xs text-muted-foreground">{t("subtitle")}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("cancel")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
@@ -475,7 +481,7 @@ export function SignatureCaptureDialog({
         <div
           role="group"
           aria-label={t("title")}
-          className="border-border bg-muted/40 mx-6 mt-1 grid grid-cols-2 gap-1 rounded-lg border p-1"
+          className="mx-6 mt-1 grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/40 p-1"
         >
           {kinds.map((k) => (
             <button
@@ -498,7 +504,7 @@ export function SignatureCaptureDialog({
         <div
           role="tablist"
           aria-label={t("title")}
-          className="border-border bg-muted/40 mx-6 mt-2 mb-2 grid grid-cols-3 gap-1 rounded-lg border p-1"
+          className="mx-6 mt-2 mb-2 grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/40 p-1"
         >
           {tabs.map((tabItem) => (
             <button
@@ -519,16 +525,18 @@ export function SignatureCaptureDialog({
           ))}
         </div>
 
-        <div className="space-y-4 px-6 pt-2 pb-6">
+        <div className="px-6 pb-6 pt-2 space-y-4">
           {/* Draw — BOTH kinds' canvases stay mounted so each keeps its ink;
               only the active kind's (when its pad is on Draw) is visible. */}
           {KINDS.map((k) => (
             <div
               key={k}
               data-testid={`signature-draw-pad-${k}`}
-              className={kind === k && pads[k].tab === "draw" ? "space-y-2" : "hidden"}
+              className={
+                kind === k && pads[k].tab === "draw" ? "space-y-2" : "hidden"
+              }
             >
-              <p className="text-muted-foreground text-xs">{t("drawHint")}</p>
+              <p className="text-xs text-muted-foreground">{t("drawHint")}</p>
               {/* Adaptive drawing height: shorter on small screens so the
                   dialog (kind toggle + tabs + footer) fits a 360×740 viewport
                   without clipping. The init effect sizes the DPR backing store
@@ -538,7 +546,7 @@ export function SignatureCaptureDialog({
                 ref={(el) => {
                   canvasRefs.current[k] = el;
                 }}
-                className="border-input h-[160px] w-full cursor-crosshair touch-none rounded-md border bg-white sm:h-[200px]"
+                className="h-[160px] sm:h-[200px] w-full rounded-md border border-input bg-white touch-none cursor-crosshair"
                 onPointerDown={(e) => handlePointerDown(k, e)}
                 onPointerMove={(e) => handlePointerMove(k, e)}
                 onPointerUp={() => handlePointerUp(k)}
@@ -550,7 +558,7 @@ export function SignatureCaptureDialog({
                   type="button"
                   onClick={() => clearDrawing(k)}
                   disabled={!pads[k].hasInk}
-                  className="border-input hover:bg-muted rounded-md border px-3 py-1.5 text-sm disabled:opacity-50"
+                  className="px-3 py-1.5 text-sm rounded-md border border-input hover:bg-muted disabled:opacity-50"
                 >
                   {t("clear")}
                 </button>
@@ -567,10 +575,10 @@ export function SignatureCaptureDialog({
                 onChange={(e) => patchPad(kind, { typeText: e.target.value })}
                 placeholder={t("typePlaceholder")}
                 aria-label={t("tabType")}
-                className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-sm focus:ring-2 focus:outline-none"
+                className="w-full px-3 py-2 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               />
               <div
-                className="border-input flex items-center justify-center overflow-hidden rounded-md border bg-white px-4 py-6 text-black"
+                className="flex items-center justify-center rounded-md border border-input bg-white px-4 py-6 text-black overflow-hidden"
                 style={{ minHeight: 96 }}
                 aria-hidden="true"
               >
@@ -592,14 +600,16 @@ export function SignatureCaptureDialog({
                 accept="image/png,image/jpeg,image/webp"
                 onChange={handleFileChange}
                 aria-label={t("tabUpload")}
-                className="text-foreground file:border-input file:bg-background file:text-foreground hover:file:bg-muted w-full text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border file:px-3 file:py-2 file:text-sm file:font-medium"
+                className="w-full text-sm text-foreground file:mr-3 file:px-3 file:py-2 file:rounded-md file:border file:border-input file:bg-background file:text-sm file:font-medium file:text-foreground hover:file:bg-muted file:cursor-pointer"
               />
-              <p className="text-muted-foreground text-xs">{t("uploadHint")}</p>
+              <p className="text-xs text-muted-foreground">{t("uploadHint")}</p>
               {activePad.uploadError && (
-                <p className="text-destructive text-xs">{activePad.uploadError}</p>
+                <p className="text-xs text-destructive">
+                  {activePad.uploadError}
+                </p>
               )}
               {activePad.upload && (
-                <div className="border-input flex items-center justify-center rounded-md border bg-white p-4">
+                <div className="flex items-center justify-center rounded-md border border-input bg-white p-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={activePad.upload.dataUrl}
@@ -612,7 +622,7 @@ export function SignatureCaptureDialog({
           )}
 
           {/* Save to account */}
-          <label className="text-foreground flex cursor-pointer items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
             <input
               type="checkbox"
               checked={saveToAccount}
@@ -624,13 +634,16 @@ export function SignatureCaptureDialog({
 
           {/* Saved signatures */}
           <div className="space-y-2">
-            <p className="text-foreground text-sm font-medium">{t("savedTitle")}</p>
+            <p className="text-sm font-medium text-foreground">{t("savedTitle")}</p>
             {savedForKind.length === 0 ? (
-              <p className="text-muted-foreground text-xs">{t("savedEmpty")}</p>
+              <p className="text-xs text-muted-foreground">{t("savedEmpty")}</p>
             ) : (
               <ul className="grid grid-cols-2 gap-2">
                 {savedForKind.map((sig) => (
-                  <li key={sig.id} className="border-input relative rounded-md border bg-white p-2">
+                  <li
+                    key={sig.id}
+                    className="relative rounded-md border border-input bg-white p-2"
+                  >
                     <button
                       type="button"
                       onClick={() => handleInsertSaved(sig)}
@@ -638,13 +651,17 @@ export function SignatureCaptureDialog({
                       aria-label={t("insert")}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={sig.dataUrl} alt="" className="h-14 w-full object-contain" />
+                      <img
+                        src={sig.dataUrl}
+                        alt=""
+                        className="h-14 w-full object-contain"
+                      />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteSaved(sig.id)}
                       aria-label={t("delete")}
-                      className="text-muted-foreground hover:bg-muted hover:text-destructive absolute top-1 right-1 rounded-md p-1"
+                      className="absolute right-1 top-1 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -659,7 +676,7 @@ export function SignatureCaptureDialog({
             <button
               type="button"
               onClick={onClose}
-              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
+              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
             >
               {t("cancel")}
             </button>
@@ -667,7 +684,7 @@ export function SignatureCaptureDialog({
               type="button"
               onClick={handleInsert}
               disabled={insertDisabled}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-md px-4 py-2 text-sm disabled:opacity-50"
+              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {t("insert")}
             </button>

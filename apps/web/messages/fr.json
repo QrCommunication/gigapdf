@@ -1615,7 +1615,6 @@
     "loadingScreen": {
       "connecting": "Connexion au document…",
       "analyzing": "Analyse du PDF…",
-      "slowAnalysis": "Document volumineux : l'analyse des pages peut prendre plus de temps…",
       "elements": "Chargement du contenu des pages…",
       "building": "Préparation de l'éditeur…",
       "ready": "Prêt",
@@ -2278,13 +2277,7 @@
         "dimensions": "Dimensions",
         "opacity": "Opacité",
         "replace": "Remplacer l'image",
-        "replacing": "Remplacement…",
-        "altLabel": "Texte alternatif",
-        "altHint": "Décrivez le contenu utile de l'image pour les lecteurs d'écran.",
-        "altSave": "Enregistrer la description",
-        "altSaving": "Enregistrement…",
-        "altSaved": "Description enregistrée.",
-        "altError": "Impossible d'enregistrer la description."
+        "replacing": "Remplacement…"
       },
       "annotation": {
         "type": "Type",
@@ -2447,10 +2440,10 @@
       "add": "Ajouter une pièce jointe",
       "remove": "Supprimer la pièce jointe",
       "empty": "Aucune pièce jointe. Ajoutez-en une (PDF, XML Factur-X/ZUGFeRD, image…).",
-      "added": "{count} pièce(s) jointe(s) ajoutée(s)",
-      "addFailed": "Échec de l'ajout de la pièce jointe",
-      "removed": "Pièce jointe supprimée",
-      "removeFailed": "Échec de la suppression de la pièce jointe"
+      "toasts.added": "{count} pièce(s) jointe(s) ajoutée(s)",
+      "toasts.addFailed": "Échec de l'ajout de la pièce jointe",
+      "toasts.removed": "Pièce jointe supprimée",
+      "toasts.removeFailed": "Échec de la suppression de la pièce jointe"
     },
     "exportDialog": {
       "title": "Exporter le document",
@@ -3152,12 +3145,6 @@
       "appliedDescription": "L'image sélectionnée a été remplacée dans le document.",
       "errorTitle": "Échec du remplacement",
       "errorDescription": "Impossible de remplacer l'image. Le fichier doit être un PNG ou un JPEG valide."
-    },
-    "imageAlt": {
-      "appliedTitle": "Description enregistrée",
-      "appliedDescription": "Le texte alternatif de l'image a été ajouté au document accessible.",
-      "errorTitle": "Échec de l'enregistrement",
-      "errorDescription": "Impossible d'enregistrer le texte alternatif de cette image."
     },
     "ink": {
       "appliedTitle": "Tracé ajouté",

@@ -12,19 +12,13 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
-from app.api.dependencies.admin import AdminUser
 from app.core.database import get_db_session
-from app.middleware.auth import CurrentUser, OptionalUser
 from app.middleware.request_id import get_request_id
 from app.models.database import Plan
 from app.schemas.responses.common import APIResponse, MetaInfo
 from app.utils.helpers import now_utc
 
 router = APIRouter()
-
-
-def _is_admin(user: CurrentUser | None) -> bool:
-    return user is not None and "admin" in (user.roles or [])
 
 
 # Pydantic schemas
@@ -56,9 +50,7 @@ class PlanCreate(BaseModel):
     document_limit: int = Field(default=100, description="Document limit")
     is_tenant_plan: bool = Field(default=False, description="Is this a tenant/enterprise plan")
     max_members: int = Field(default=1, description="Max members for tenant plans")
-    linked_tenant_id: str | None = Field(
-        None, description="If set, plan is exclusive to this tenant"
-    )
+    linked_tenant_id: str | None = Field(None, description="If set, plan is exclusive to this tenant")
     features: PlanFeatures | None = Field(None, description="Plan features")
     is_active: bool = Field(default=True, description="Plan is active")
     is_popular: bool = Field(default=False, description="Mark as popular plan")
@@ -198,8 +190,8 @@ Retrieve the list of subscription plans available on the platform.
 
 Returns active non-tenant plans by default, sorted by `display_order`.
 Use `include_inactive=true` to also retrieve disabled plans (admin only).
-Use `include_tenant_plans=true` to include organization-specific plans (admin only).
-Use `tenant_id` to also return private plans associated with a specific tenant (admin only).
+Use `include_tenant_plans=true` to include organization-specific plans.
+Use `tenant_id` to also return private plans associated with a specific tenant.
 
 **No authentication required** for public plan listing.
 """,
@@ -237,7 +229,6 @@ async def list_plans(
     include_inactive: bool = False,
     include_tenant_plans: bool = False,
     tenant_id: str | None = Query(None, description="Filter to include plans for this tenant"),
-    user: OptionalUser = None,
 ) -> APIResponse[dict]:
     """
     List all subscription plans.
@@ -250,12 +241,6 @@ async def list_plans(
     Returns:
         List of plans wrapped in { plans: [...] }.
     """
-    if (include_inactive or include_tenant_plans or tenant_id) and not _is_admin(user):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required for non-public plan listings",
-        )
-
     async with get_db_session() as session:
         stmt = select(Plan)
         if not include_inactive:
@@ -298,8 +283,7 @@ The `plan_id` path parameter accepts either:
 - A plan **UUID** (e.g. `3f6a1c2e-...`)
 - A plan **slug** (e.g. `starter`, `pro`, `enterprise`)
 
-**No authentication required** for active public plans. Inactive, tenant-specific
-and privately linked plans are visible to administrators only.
+**No authentication required.**
 """,
     response_description="Plan object with all pricing and feature details",
     responses={
@@ -331,7 +315,7 @@ and privately linked plans are visible to administrators only.
         ]
     },
 )
-async def get_plan(plan_id: str, user: OptionalUser = None) -> APIResponse[PlanResponse]:
+async def get_plan(plan_id: str) -> APIResponse[PlanResponse]:
     """
     Get a plan by ID or slug.
 
@@ -347,10 +331,7 @@ async def get_plan(plan_id: str, user: OptionalUser = None) -> APIResponse[PlanR
         result = await session.execute(stmt)
         plan = result.scalar_one_or_none()
 
-        if not plan or (
-            not _is_admin(user)
-            and (not plan.is_active or plan.is_tenant_plan or plan.linked_tenant_id is not None)
-        ):
+        if not plan:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Plan not found: {plan_id}",
@@ -412,10 +393,7 @@ Set `linked_tenant_id` to make the plan exclusive to a specific organization.
         ]
     },
 )
-async def create_plan(
-    plan_data: PlanCreate,
-    _admin: AdminUser,
-) -> APIResponse[PlanResponse]:
+async def create_plan(plan_data: PlanCreate) -> APIResponse[PlanResponse]:
     """
     Create a new subscription plan.
 
@@ -520,9 +498,7 @@ The `plan_id` accepts either a UUID or a slug.
     },
 )
 async def update_plan(
-    plan_id: str,
-    plan_data: PlanUpdate,
-    _admin: AdminUser,
+    plan_id: str, plan_data: PlanUpdate
 ) -> APIResponse[PlanResponse]:
     """
     Update an existing plan.
@@ -612,7 +588,7 @@ The `plan_id` accepts either a UUID or a slug.
         ]
     },
 )
-async def delete_plan(plan_id: str, _admin: AdminUser) -> APIResponse[dict]:
+async def delete_plan(plan_id: str) -> APIResponse[dict]:
     """
     Delete a plan.
 

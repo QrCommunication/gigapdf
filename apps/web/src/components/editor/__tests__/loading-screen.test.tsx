@@ -34,7 +34,7 @@ vi.mock("next-intl", () => ({
       }
       if (typeof node !== "string") return `${namespace}.${key}`; // manquant → détectable
       return node.replace(/\{(\w+)\}/g, (_m, name: string) =>
-        vars && name in vars ? String(vars[name]) : `{${name}}`
+        vars && name in vars ? String(vars[name]) : `{${name}}`,
       );
     };
   },
@@ -42,7 +42,10 @@ vi.mock("next-intl", () => ({
 
 // Progress minimal : conserve role/aria + value, sans tirer tout le barrel UI.
 vi.mock("@giga-pdf/ui", () => ({
-  Progress: ({ value, ...props }: { value?: number } & React.HTMLAttributes<HTMLDivElement>) => (
+  Progress: ({
+    value,
+    ...props
+  }: { value?: number } & React.HTMLAttributes<HTMLDivElement>) => (
     <div role="progressbar" aria-valuenow={value} {...props} />
   ),
 }));
@@ -51,10 +54,10 @@ import { LoadingScreen } from "../loading-screen";
 
 // vitest `root` = apps/web (cf. vitest.config.ts), donc cwd pointe sur le package.
 const frMessages = JSON.parse(
-  readFileSync(resolve(process.cwd(), "messages/fr.json"), "utf8")
+  readFileSync(resolve(process.cwd(), "messages/fr.json"), "utf8"),
 ) as Record<string, unknown>;
 const enMessages = JSON.parse(
-  readFileSync(resolve(process.cwd(), "messages/en.json"), "utf8")
+  readFileSync(resolve(process.cwd(), "messages/en.json"), "utf8"),
 ) as Record<string, unknown>;
 
 const USED_KEYS = [
@@ -67,7 +70,6 @@ const USED_KEYS = [
   "percent",
   "aria",
   "srStatus",
-  "slowAnalysis",
 ] as const;
 
 afterEach(cleanup);
@@ -89,7 +91,7 @@ describe("LoadingScreen", () => {
   it("shows 'Page X sur N' only in the elements phase", () => {
     i18n.messages = frMessages;
     const { rerender } = render(
-      <LoadingScreen value={76} phase="elements" pagesParsed={2} pagesTotal={5} />
+      <LoadingScreen value={76} phase="elements" pagesParsed={2} pagesTotal={5} />,
     );
     expect(screen.getByText("Page 2 sur 5")).toBeInTheDocument();
 
@@ -101,7 +103,7 @@ describe("LoadingScreen", () => {
   it("exposes an accessible polite status describing phase + value", () => {
     i18n.messages = frMessages;
     const { container } = render(
-      <LoadingScreen value={8} phase="connecting" pagesParsed={0} pagesTotal={0} />
+      <LoadingScreen value={8} phase="connecting" pagesParsed={0} pagesTotal={0} />,
     );
     const status = container.querySelector('[aria-live="polite"]');
     expect(status).not.toBeNull();
@@ -121,27 +123,6 @@ describe("LoadingScreen", () => {
     render(<LoadingScreen value={50} phase="building" pagesParsed={0} pagesTotal={0} />);
     expect(screen.getByText("Preparing the editor…")).toBeInTheDocument();
     expect(screen.getByText("50 %")).toBeInTheDocument();
-  });
-
-  it("shows a slow-analysis hint when the analyzing phase drags on", async () => {
-    vi.useFakeTimers();
-    try {
-      i18n.messages = frMessages;
-      const slowHint = (frMessages.editor as Record<string, Record<string, string>>).loadingScreen!
-        .slowAnalysis!;
-      render(<LoadingScreen value={30} phase="analyzing" pagesParsed={0} pagesTotal={0} />);
-      // Avant le seuil : pas d'indice.
-      expect(screen.queryByText(slowHint)).toBeNull();
-
-      // Après le seuil : l'indice rassure sur un document volumineux.
-      const { act } = await import("@testing-library/react");
-      act(() => {
-        vi.advanceTimersByTime(35_000);
-      });
-      expect(screen.getByText(slowHint)).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("has every used loadingScreen key present in FR and EN", () => {

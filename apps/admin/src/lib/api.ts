@@ -1,10 +1,8 @@
-import { ADMIN_BASE_PATH } from "@/lib/base-path";
-
 /**
  * API client for admin panel.
  */
 
-const API_BASE_URL = `${ADMIN_BASE_PATH}/api/backend`;
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 // ============ Types ============
 
@@ -126,7 +124,6 @@ interface User {
   api_calls_used: number;
   api_calls_limit: number;
   status: string;
-  email_verified: boolean;
   created_at?: string;
   updated_at: string;
 }
@@ -400,20 +397,6 @@ export const usersApi = {
     return fetchApi<{ documents: Document[]; total: number }>(
       `/api/v1/admin/users/${userId}/documents?page=${page}&page_size=${pageSize}`
     );
-  },
-
-  resetPassword: async (userId: string, password: string): Promise<{ success: boolean }> => {
-    return fetchApi<{ success: boolean }>(`/user-actions/${userId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ action: "reset-password", password }),
-    });
-  },
-
-  verifyEmail: async (userId: string): Promise<{ success: boolean }> => {
-    return fetchApi<{ success: boolean }>(`/user-actions/${userId}`, {
-      method: "PATCH",
-      body: JSON.stringify({ action: "verify-email" }),
-    });
   },
 };
 
@@ -828,52 +811,16 @@ interface CurrentCosts {
   billing_period: string;
   by_category: CategoryCost[];
   resources: ResourceCost[];
-  downloaded_bytes: number;
-  free_bandwidth_bytes: number;
-  bandwidth_overage_bytes: number;
-  bandwidth_overage_usd: number;
-  storage_tb_started: number;
-  storage_cost_eur: number;
-  hosting_cost_eur: number;
 }
 
 interface MonthCost {
   period: string;
   total: number;
   by_category: Record<string, number>;
-  downloaded_bytes: number;
-  free_bandwidth_bytes: number;
-  bandwidth_overage_usd: number;
-  storage_tb_started: number;
-  storage_cost_eur: number;
-  hosting_cost_eur: number;
 }
 
 interface CostHistory {
   history: MonthCost[];
-}
-
-interface BackupRun {
-  id: number;
-  run_type: string;
-  status: string;
-  started_at: string;
-  finished_at: string | null;
-  filename: string | null;
-  size_bytes: number | null;
-  destination: string | null;
-  details: string | null;
-}
-
-interface UserBandwidth {
-  period: string;
-  user_id: string;
-  email: string | null;
-  name: string | null;
-  storage_bytes: number;
-  downloaded_bytes: number;
-  free_bandwidth_bytes: number;
-  bandwidth_overage_usd: number;
 }
 
 interface MemoryMetrics {
@@ -939,14 +886,6 @@ export const infrastructureApi = {
     return fetchApi<CostHistory>(`/api/v1/admin/infrastructure/costs/history?months=${months}`);
   },
 
-  getBandwidthUsers: async (period?: string, userId?: string): Promise<UserBandwidth[]> => {
-    const params = new URLSearchParams();
-    if (period) params.set("period", period);
-    if (userId) params.set("user_id", userId);
-    params.set("limit", userId ? "1" : "10");
-    return fetchApi<UserBandwidth[]>(`/api/v1/admin/infrastructure/bandwidth/users?${params}`);
-  },
-
   // Metrics
   getCurrentMetrics: async (): Promise<CurrentMetrics> => {
     return fetchApi<CurrentMetrics>("/api/v1/admin/infrastructure/metrics/current");
@@ -961,25 +900,6 @@ export const infrastructureApi = {
       "/api/v1/admin/infrastructure/metrics/collect",
       { method: "POST" }
     );
-  },
-};
-
-// ============ Backup API ============
-export const backupApi = {
-  listRuns: async (): Promise<BackupRun[]> => {
-    return fetchApi<BackupRun[]>("/api/v1/admin/backups/runs");
-  },
-
-  runBackup: async (): Promise<{ success: boolean; message: string }> => {
-    return fetchApi<{ success: boolean; message: string }>("/api/v1/admin/backups/run", {
-      method: "POST",
-    });
-  },
-
-  runRestoreTest: async (): Promise<{ success: boolean; message: string }> => {
-    return fetchApi<{ success: boolean; message: string }>("/api/v1/admin/backups/test", {
-      method: "POST",
-    });
   },
 };
 
@@ -1074,8 +994,6 @@ export type {
   CurrentCosts,
   MonthCost,
   CostHistory,
-  BackupRun,
-  UserBandwidth,
   MemoryMetrics,
   DiskMetrics,
   S3Metrics,

@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -228,15 +226,21 @@ export function PresentationDialog({
     setDisplayDuration(tr.displayDuration != null ? String(tr.displayDuration) : "");
     const dir = tr.direction == null ? "" : String(tr.direction);
     setDirection(
-      (DIRECTIONS as readonly string[]).includes(dir) ? (dir as (typeof DIRECTIONS)[number]) : ""
+      (DIRECTIONS as readonly string[]).includes(dir)
+        ? (dir as (typeof DIRECTIONS)[number])
+        : "",
     );
     const dim = tr.dimension == null ? "" : String(tr.dimension);
     setDimension(
-      (DIMENSIONS as readonly string[]).includes(dim) ? (dim as (typeof DIMENSIONS)[number]) : ""
+      (DIMENSIONS as readonly string[]).includes(dim)
+        ? (dim as (typeof DIMENSIONS)[number])
+        : "",
     );
     const mot = tr.motion == null ? "" : String(tr.motion);
     setMotion(
-      (MOTIONS as readonly string[]).includes(mot) ? (mot as (typeof MOTIONS)[number]) : ""
+      (MOTIONS as readonly string[]).includes(mot)
+        ? (mot as (typeof MOTIONS)[number])
+        : "",
     );
     setFlyScale(tr.scale != null ? String(tr.scale) : "");
     setFlyAreaOpaque(Boolean(tr.flyAreaOpaque));
@@ -350,7 +354,10 @@ export function PresentationDialog({
         await onApply(bytes);
       } else {
         const blob = await response.blob();
-        downloadBlob(blob, baseFilename.replace(/\.pdf$/i, "") + ".presentation.pdf");
+        downloadBlob(
+          blob,
+          baseFilename.replace(/\.pdf$/i, "") + ".presentation.pdf",
+        );
       }
       onClose();
     } catch (err) {
@@ -405,8 +412,6 @@ export function PresentationDialog({
     void run(fields);
   };
 
-  const dialogRef = useModalDialog(open, onClose);
-
   if (!open) return null;
 
   const inputClass =
@@ -415,7 +420,7 @@ export function PresentationDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="presentation-dialog-title"
@@ -423,14 +428,14 @@ export function PresentationDialog({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-md flex-col rounded-xl border shadow-2xl"
-      >
-        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-5 pb-2">
+      <div className="relative w-full max-w-md max-h-[90vh] rounded-xl border border-border bg-background shadow-2xl flex flex-col">
+        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-2 shrink-0">
           <div className="flex items-center gap-2">
             <Presentation size={18} className="text-muted-foreground" />
-            <h2 id="presentation-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="presentation-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               {t("title")}
             </h2>
           </div>
@@ -438,7 +443,7 @@ export function PresentationDialog({
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-md p-1.5"
+            className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X size={16} />
           </button>
@@ -448,7 +453,7 @@ export function PresentationDialog({
         <div
           role="tablist"
           aria-label={t("title")}
-          className="border-border bg-muted/40 mx-6 mt-1 mb-2 grid shrink-0 grid-cols-4 gap-1 rounded-lg border p-1"
+          className="mx-6 mt-1 mb-2 grid grid-cols-4 gap-1 rounded-lg border border-border bg-muted/40 p-1 shrink-0"
         >
           {tabs.map((item) => (
             <button
@@ -469,7 +474,10 @@ export function PresentationDialog({
           ))}
         </div>
 
-        <form onSubmit={submit} className="min-h-0 space-y-4 overflow-y-auto px-6 pt-2 pb-6">
+        <form
+          onSubmit={submit}
+          className="px-6 pb-6 pt-2 space-y-4 overflow-y-auto min-h-0"
+        >
           {tab === "transitions" && (
             <>
               <div>
@@ -479,7 +487,9 @@ export function PresentationDialog({
                 <select
                   id="pres-style"
                   value={style}
-                  onChange={(e) => setStyle(e.target.value as (typeof TRANSITION_STYLES)[number])}
+                  onChange={(e) =>
+                    setStyle(e.target.value as (typeof TRANSITION_STYLES)[number])
+                  }
                   className={inputClass}
                 >
                   {TRANSITION_STYLES.map((s) => (
@@ -528,16 +538,14 @@ export function PresentationDialog({
                   <select
                     id="pres-direction"
                     value={direction}
-                    onChange={(e) => setDirection(e.target.value as (typeof DIRECTIONS)[number])}
+                    onChange={(e) =>
+                      setDirection(e.target.value as (typeof DIRECTIONS)[number])
+                    }
                     className={inputClass}
                   >
                     {DIRECTIONS.map((d) => (
                       <option key={d || "auto"} value={d}>
-                        {d === ""
-                          ? t("transitions.directionAuto")
-                          : d === "none"
-                            ? t("transitions.directionNone")
-                            : `${d}°`}
+                        {d === "" ? t("transitions.directionAuto") : d === "none" ? t("transitions.directionNone") : `${d}°`}
                       </option>
                     ))}
                   </select>
@@ -552,14 +560,14 @@ export function PresentationDialog({
                   <select
                     id="pres-dimension"
                     value={dimension}
-                    onChange={(e) => setDimension(e.target.value as (typeof DIMENSIONS)[number])}
+                    onChange={(e) =>
+                      setDimension(e.target.value as (typeof DIMENSIONS)[number])
+                    }
                     className={inputClass}
                   >
                     {DIMENSIONS.map((d) => (
                       <option key={d || "auto"} value={d}>
-                        {d === ""
-                          ? t("transitions.dimensionAuto")
-                          : t(`transitions.dimension.${d}`)}
+                        {d === "" ? t("transitions.dimensionAuto") : t(`transitions.dimension.${d}`)}
                       </option>
                     ))}
                   </select>
@@ -574,7 +582,9 @@ export function PresentationDialog({
                   <select
                     id="pres-motion"
                     value={motion}
-                    onChange={(e) => setMotion(e.target.value as (typeof MOTIONS)[number])}
+                    onChange={(e) =>
+                      setMotion(e.target.value as (typeof MOTIONS)[number])
+                    }
                     className={inputClass}
                   >
                     {MOTIONS.map((m) => (
@@ -587,7 +597,7 @@ export function PresentationDialog({
               )}
 
               {showFlyExtras && (
-                <div className="grid grid-cols-2 items-end gap-3">
+                <div className="grid grid-cols-2 gap-3 items-end">
                   <div>
                     <label htmlFor="pres-fly-scale" className={labelClass}>
                       {t("transitions.scaleLabel")}
@@ -602,12 +612,12 @@ export function PresentationDialog({
                       className={inputClass}
                     />
                   </div>
-                  <label className="text-foreground flex items-center gap-2 pb-2 text-sm">
+                  <label className="flex items-center gap-2 text-sm text-foreground pb-2">
                     <input
                       type="checkbox"
                       checked={flyAreaOpaque}
                       onChange={(e) => setFlyAreaOpaque(e.target.checked)}
-                      className="border-input h-4 w-4 rounded"
+                      className="h-4 w-4 rounded border-input"
                     />
                     {t("transitions.flyAreaOpaqueLabel")}
                   </label>
@@ -646,7 +656,9 @@ export function PresentationDialog({
                     placeholder={t("transitions.pagesPlaceholder")}
                     className={inputClass}
                   />
-                  <p className="text-muted-foreground mt-1 text-xs">{t("transitions.pagesHint")}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("transitions.pagesHint")}
+                  </p>
                 </div>
               )}
             </>
@@ -670,7 +682,7 @@ export function PresentationDialog({
                     </option>
                   ))}
                 </select>
-                <p className="text-muted-foreground mt-1.5 text-xs">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   {t(`scale.modeHint.${scaleMode}`)}
                 </p>
               </div>
@@ -774,7 +786,7 @@ export function PresentationDialog({
                   />
                 </div>
               )}
-              <p className="text-muted-foreground text-xs">{t("scale.allPagesNote")}</p>
+              <p className="text-xs text-muted-foreground">{t("scale.allPagesNote")}</p>
             </>
           )}
 
@@ -809,20 +821,19 @@ export function PresentationDialog({
                   placeholder={t("portfolio.columnsPlaceholder")}
                   className={inputClass}
                 />
-                <p className="text-muted-foreground mt-1 text-xs">{t("portfolio.columnsHint")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("portfolio.columnsHint")}
+                </p>
               </div>
-              <p className="text-muted-foreground text-xs">{t("portfolio.note")}</p>
+              <p className="text-xs text-muted-foreground">{t("portfolio.note")}</p>
             </>
           )}
 
           {tab === "figures" && (
-            <div className="border-border/60 bg-muted/20 space-y-3 rounded-md border p-3">
-              <p className="text-muted-foreground text-xs">{t("figures.note")}</p>
+            <div className="space-y-3 rounded-md border border-border/60 bg-muted/20 p-3">
+              <p className="text-xs text-muted-foreground">{t("figures.note")}</p>
               <div>
-                <label
-                  htmlFor="pres-figure-alts"
-                  className="text-foreground mb-1 block text-xs font-medium"
-                >
+                <label htmlFor="pres-figure-alts" className="block text-xs font-medium text-foreground mb-1">
                   {t("figures.label")}
                 </label>
                 <textarea
@@ -831,17 +842,17 @@ export function PresentationDialog({
                   onChange={(e) => setFigureAltsText(e.target.value)}
                   rows={4}
                   placeholder={t("figures.placeholder")}
-                  className="border-input bg-background focus:ring-ring w-full rounded-md border px-3 py-2 text-xs focus:ring-2 focus:outline-none"
+                  className="w-full px-3 py-2 rounded-md border border-input bg-background text-xs focus:outline-none focus:ring-2 focus:ring-ring"
                 />
-                <p className="text-muted-foreground mt-1 text-xs">{t("figures.hint")}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{t("figures.hint")}</p>
               </div>
             </div>
           )}
 
           {error && (
-            <div className="bg-destructive/10 border-destructive/20 flex items-start gap-2 rounded-md border p-3">
-              <AlertCircle size={16} className="text-destructive mt-0.5 shrink-0" />
-              <p className="text-destructive text-xs">{error}</p>
+            <div className="flex items-start gap-2 p-3 rounded-md bg-destructive/10 border border-destructive/20">
+              <AlertCircle size={16} className="text-destructive shrink-0 mt-0.5" />
+              <p className="text-xs text-destructive">{error}</p>
             </div>
           )}
 
@@ -851,7 +862,7 @@ export function PresentationDialog({
                 type="button"
                 onClick={clearTransitions}
                 disabled={!currentFile || busy}
-                className="border-input hover:bg-muted mr-auto rounded-md border px-4 py-2 text-sm disabled:opacity-50"
+                className="mr-auto px-4 py-2 text-sm rounded-md border border-input hover:bg-muted disabled:opacity-50"
               >
                 {t("transitions.remove")}
               </button>
@@ -859,14 +870,14 @@ export function PresentationDialog({
             <button
               type="button"
               onClick={onClose}
-              className="border-input hover:bg-muted rounded-md border px-4 py-2 text-sm"
+              className="px-4 py-2 text-sm rounded-md border border-input hover:bg-muted"
             >
               {t("cancel")}
             </button>
             <button
               type="submit"
               disabled={!currentFile || busy}
-              className="bg-primary text-primary-foreground hover:bg-primary/90 flex items-center gap-2 rounded-md px-4 py-2 text-sm disabled:opacity-50"
+              className="px-4 py-2 text-sm rounded-md bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50 flex items-center gap-2"
             >
               {busy && <Loader2 size={14} className="animate-spin" />}
               {t("apply")}

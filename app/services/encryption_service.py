@@ -83,14 +83,6 @@ class EncryptionService:
         self._master_key = kdf.derive(master_secret)
         logger.info("Encryption service initialized with derived KEK")
 
-    def encrypt_secret(self, secret: bytes) -> bytes:
-        """Encrypt a small integration secret with the application KEK."""
-        return self._encrypt_key(secret)
-
-    def decrypt_secret(self, encrypted_secret: bytes) -> bytes:
-        """Decrypt a small integration secret with the application KEK."""
-        return self._decrypt_key(encrypted_secret)
-
     def generate_document_key(self) -> tuple[bytes, bytes]:
         """
         Generate a new Data Encryption Key (DEK) for a document.

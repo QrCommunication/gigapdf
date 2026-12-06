@@ -142,28 +142,6 @@ describe('urlToPDF / urlToPDFSafe', () => {
     });
   });
 
-  it('awaits asynchronous SSRF guards on every redirect hop', async () => {
-    const fetchImpl = vi.fn(async (url: string) => {
-      if (url === 'https://example.com/start') {
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'https://example.com/final' },
-        });
-      }
-      return new Response('<p>final</p>', { status: 200 });
-    });
-    const shouldBlockRequest = vi.fn(async () => false);
-
-    const pdf = await urlToPDFSafe('https://example.com/start', {
-      fetchImpl: fetchImpl as unknown as typeof fetch,
-      shouldBlockRequest,
-    });
-
-    expect(isPdf(pdf)).toBe(true);
-    expect(shouldBlockRequest).toHaveBeenCalledTimes(2);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
-  });
-
   it('urlToPDFSafe honours an injected shouldBlockRequest on the page URL', async () => {
     const fetchImpl = vi.fn(async () => new Response('<p>secret</p>', { status: 200 }));
     await expect(

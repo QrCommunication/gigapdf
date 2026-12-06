@@ -3,7 +3,7 @@ import { defineConfig } from "tsup";
 export default defineConfig({
   entry: ["src/index.ts"],
   format: ["cjs", "esm"],
-  dts: true,
+  dts: false, // Disabled due to Fabric.js v6 type incompatibilities
   sourcemap: true,
   clean: true,
   // The consuming app provides these once (no duplicate copies in the page

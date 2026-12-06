@@ -4,13 +4,13 @@ After=network.target
 
 [Service]
 Type=simple
-User=ploi
-Group=ploi
-WorkingDirectory=/home/ploi/giga-pdf.com/apps/web
+User=gigapdf
+Group=gigapdf
+WorkingDirectory=/opt/gigapdf/apps/web
 Environment="NODE_ENV=production"
 Environment="PORT=3000"
-EnvironmentFile=/home/ploi/giga-pdf.com/.env
-ExecStart=/usr/bin/node /home/ploi/giga-pdf.com/apps/web/.next/standalone/apps/web/server.js
+EnvironmentFile=/opt/gigapdf/.env
+ExecStart=/usr/bin/node /opt/gigapdf/apps/web/.next/standalone/apps/web/server.js
 Restart=on-failure
 RestartSec=5
 StartLimitBurst=5
@@ -26,8 +26,8 @@ MemoryMax=2G
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=false
-ReadWritePaths=/home/ploi/giga-pdf.com /var/log/gigapdf
+ProtectHome=true
+ReadWritePaths=/opt/gigapdf /var/log/gigapdf
 
 [Install]
 WantedBy=multi-user.target

@@ -103,7 +103,7 @@ Tenant-specific plans are excluded from this endpoint.
             {
                 "lang": "python",
                 "label": "Python",
-                "source": "import requests\n\nresponse = requests.get(\"https://api.giga-pdf.com/api/v1/public/billing/plans\")\nplans = response.json()[\"data\"]\nfor plan in plans:\n    print(f\"{plan['name']}: \u20ac{plan['price']}/{plan['interval']}\")",
+                "source": 'import requests\n\nresponse = requests.get("https://api.giga-pdf.com/api/v1/public/billing/plans")\nplans = response.json()["data"]\nfor plan in plans:\n    print(f"{plan[\'name\']}: \u20ac{plan[\'price\']}/{plan[\'interval\']}")',
             },
             {
                 "lang": "javascript",
@@ -122,7 +122,9 @@ async def list_plans_public() -> APIResponse[list[PlanComparisonResponse]]:
     """List all available subscription plans (public access)."""
     async with get_db_session() as session:
         result = await session.execute(
-            select(Plan).where(Plan.is_active, ~Plan.is_tenant_plan).order_by(Plan.display_order)
+            select(Plan)
+            .where(Plan.is_active, ~Plan.is_tenant_plan)
+            .order_by(Plan.display_order)
         )
         plans = result.scalars().all()
 
@@ -179,7 +181,7 @@ features before checkout. Returns `404` if the plan is inactive or does not exis
             {
                 "lang": "python",
                 "label": "Python",
-                "source": "import requests\n\nresponse = requests.get(\"https://api.giga-pdf.com/api/v1/public/billing/plans/starter\")\nplan = response.json()[\"data\"]\nprint(f\"{plan['name']}: \u20ac{plan['price']}/{plan['interval']}, {plan['storage_gb']} GB\")",
+                "source": 'import requests\n\nresponse = requests.get("https://api.giga-pdf.com/api/v1/public/billing/plans/starter")\nplan = response.json()["data"]\nprint(f"{plan[\'name\']}: \u20ac{plan[\'price\']}/{plan[\'interval\']}, {plan[\'storage_gb\']} GB")',
             },
             {
                 "lang": "javascript",
@@ -197,7 +199,9 @@ features before checkout. Returns `404` if the plan is inactive or does not exis
 async def get_plan_public(plan_slug: str) -> APIResponse[PlanComparisonResponse]:
     """Get details for a specific plan (public access)."""
     async with get_db_session() as session:
-        result = await session.execute(select(Plan).where(Plan.slug == plan_slug, Plan.is_active))
+        result = await session.execute(
+            select(Plan).where(Plan.slug == plan_slug, Plan.is_active)
+        )
         plan = result.scalar_one_or_none()
 
         if not plan:
@@ -246,9 +250,7 @@ On success, redirect the user to `data.url` (the Stripe-hosted checkout page).
     response_description="Stripe checkout session ID and redirect URL",
     responses={
         200: {"description": "Checkout session created — redirect user to `data.url`"},
-        400: {
-            "description": "Invalid request: missing email for guest, or already has active subscription"
-        },
+        400: {"description": "Invalid request: missing email for guest, or already has active subscription"},
         403: {"description": "Organization members cannot create individual subscriptions"},
         404: {"description": "Plan not found or not available for checkout"},
         422: {"description": "Validation error in request body"},
@@ -273,18 +275,18 @@ On success, redirect the user to `data.url` (the Stripe-hosted checkout page).
                 "lang": "python",
                 "label": "Python",
                 "source": (
-                    "import requests\n\n"
-                    "response = requests.post(\n"
+                    'import requests\n\n'
+                    'response = requests.post(\n'
                     '    "https://api.giga-pdf.com/api/v1/public/billing/checkout",\n'
-                    "    json={\n"
+                    '    json={\n'
                     '        "plan_id": "starter",\n'
                     '        "email": "newuser@example.com",\n'
                     '        "success_url": "https://app.giga-pdf.com/welcome?session_id={CHECKOUT_SESSION_ID}",\n'
                     '        "cancel_url": "https://giga-pdf.com/pricing"\n'
-                    "    }\n"
-                    ")\n"
+                    '    }\n'
+                    ')\n'
                     'checkout_url = response.json()["data"]["url"]\n'
-                    "# Redirect user to checkout_url"
+                    '# Redirect user to checkout_url'
                 ),
             },
             {
@@ -362,7 +364,9 @@ async def create_public_checkout(
 
         if is_authenticated:
             # Check if user is in a tenant
-            context = await billing_permission_service.get_billing_context(user.user_id, session)
+            context = await billing_permission_service.get_billing_context(
+                user.user_id, session
+            )
 
             if context.is_tenant_member:
                 raise HTTPException(
@@ -381,10 +385,7 @@ async def create_public_checkout(
             has_used_trial = context.has_used_trial
 
             # Check if already has active subscription
-            if context.stripe_subscription_id and context.user_quota.subscription_status in (
-                "active",
-                "trialing",
-            ):
+            if context.stripe_subscription_id and context.user_quota.subscription_status in ("active", "trialing"):
                 raise HTTPException(
                     status_code=400,
                     detail="You already have an active subscription. Use the billing portal to change plans.",
@@ -406,10 +407,10 @@ async def create_public_checkout(
             existing = existing_user.scalar_one_or_none()
 
             if existing:
-                raise HTTPException(
-                    status_code=409,
-                    detail="An account already exists for this email. Sign in to continue.",
-                )
+                # Use existing customer
+                stripe_customer_id = existing.stripe_customer_id
+                has_used_trial = existing.has_used_trial
+                user_id = existing.user_id
 
         try:
             # Create or get Stripe customer
@@ -508,14 +509,14 @@ On success, returns the trial start and end dates.
                 "lang": "python",
                 "label": "Python",
                 "source": (
-                    "import requests\n\n"
-                    "response = requests.post(\n"
+                    'import requests\n\n'
+                    'response = requests.post(\n'
                     '    "https://api.giga-pdf.com/api/v1/public/billing/trial/start",\n'
                     '    headers={"Authorization": "Bearer $TOKEN"},\n'
                     '    params={"plan_id": "starter"}\n'
-                    ")\n"
+                    ')\n'
                     'data = response.json()["data"]\n'
-                    "print(f\"Trial ends: {data['trial_ends']}\")"
+                    'print(f"Trial ends: {data[\'trial_ends\']}")'
                 ),
             },
             {
@@ -557,7 +558,9 @@ async def start_trial_public(
 ) -> APIResponse[dict]:
     """Start a free trial period."""
     async with get_db_session() as session:
-        context = await billing_permission_service.get_billing_context(user.user_id, session)
+        context = await billing_permission_service.get_billing_context(
+            user.user_id, session
+        )
 
         # Check if user is in a tenant
         if context.is_tenant_member:
@@ -650,16 +653,16 @@ Determine whether the authenticated user is eligible to start a free trial.
                 "lang": "python",
                 "label": "Python",
                 "source": (
-                    "import requests\n\n"
-                    "response = requests.get(\n"
+                    'import requests\n\n'
+                    'response = requests.get(\n'
                     '    "https://api.giga-pdf.com/api/v1/public/billing/check-trial-eligibility",\n'
                     '    headers={"Authorization": "Bearer $TOKEN"}\n'
-                    ")\n"
+                    ')\n'
                     'data = response.json()["data"]\n'
                     'if data["eligible"]:\n'
-                    "    print(f\"Eligible for {data['trial_days_available']}-day trial\")\n"
-                    "else:\n"
-                    "    print(f\"Not eligible: {data['reason']}\")"
+                    '    print(f"Eligible for {data[\'trial_days_available\']}-day trial")\n'
+                    'else:\n'
+                    '    print(f"Not eligible: {data[\'reason\']}")'
                 ),
             },
             {
@@ -704,7 +707,9 @@ async def check_trial_eligibility(
 ) -> APIResponse[dict]:
     """Check if user is eligible for a free trial."""
     async with get_db_session() as session:
-        context = await billing_permission_service.get_billing_context(user.user_id, session)
+        context = await billing_permission_service.get_billing_context(
+            user.user_id, session
+        )
 
         # Check various conditions
         if context.is_tenant_member:
@@ -739,9 +744,7 @@ async def check_trial_eligibility(
                     "reason": "in_trial",
                     "message": "You are currently in a trial period.",
                     "current_plan": context.user_quota.plan_type,
-                    "trial_ends_at": (
-                        context.trial_ends_at.isoformat() if context.trial_ends_at else None
-                    ),
+                    "trial_ends_at": context.trial_ends_at.isoformat() if context.trial_ends_at else None,
                     "trial_days_remaining": context.trial_days_remaining,
                 },
                 meta=MetaInfo(request_id=get_request_id(), timestamp=now_utc()),

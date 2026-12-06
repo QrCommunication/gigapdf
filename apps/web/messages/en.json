@@ -1615,7 +1615,6 @@
     "loadingScreen": {
       "connecting": "Connecting to document…",
       "analyzing": "Analyzing PDF…",
-      "slowAnalysis": "Large document: analysing the pages may take longer…",
       "elements": "Loading page content…",
       "building": "Preparing the editor…",
       "ready": "Ready",
@@ -2278,13 +2277,7 @@
         "dimensions": "Dimensions",
         "opacity": "Opacity",
         "replace": "Replace image",
-        "replacing": "Replacing…",
-        "altLabel": "Alternative text",
-        "altHint": "Describe the image's meaningful content for screen-reader users.",
-        "altSave": "Save description",
-        "altSaving": "Saving…",
-        "altSaved": "Description saved.",
-        "altError": "Could not save the description."
+        "replacing": "Replacing…"
       },
       "annotation": {
         "type": "Type",
@@ -2447,10 +2440,10 @@
       "add": "Add attachment",
       "remove": "Remove attachment",
       "empty": "No attachments. Add one (PDF, Factur-X/ZUGFeRD XML, image…).",
-      "added": "{count} attachment(s) added",
-      "addFailed": "Could not add the attachment",
-      "removed": "Attachment removed",
-      "removeFailed": "Could not remove the attachment"
+      "toasts.added": "{count} attachment(s) added",
+      "toasts.addFailed": "Could not add the attachment",
+      "toasts.removed": "Attachment removed",
+      "toasts.removeFailed": "Could not remove the attachment"
     },
     "exportDialog": {
       "title": "Export Document",
@@ -3152,12 +3145,6 @@
       "appliedDescription": "The selected image was replaced in the document.",
       "errorTitle": "Replacement failed",
       "errorDescription": "Could not replace the image. The file must be a valid PNG or JPEG."
-    },
-    "imageAlt": {
-      "appliedTitle": "Description saved",
-      "appliedDescription": "The image's alternative text was added to the accessible document.",
-      "errorTitle": "Save failed",
-      "errorDescription": "Could not save this image's alternative text."
     },
     "ink": {
       "appliedTitle": "Stroke added",

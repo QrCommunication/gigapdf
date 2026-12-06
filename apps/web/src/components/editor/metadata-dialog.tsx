@@ -1,7 +1,5 @@
 "use client";
 
-import { useModalDialog } from "@/hooks/use-modal-dialog";
-
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { useGetPdfMetadata, downloadBlob } from "@giga-pdf/api";
@@ -72,7 +70,10 @@ function getAuthHeader(): HeadersInit {
  * Blob. Sends only the fields present in `payload`; the route applies Info →
  * display preferences → XMP in that order.
  */
-async function postMetadataSet(file: File, payload: SetMetadataPayload): Promise<Blob> {
+async function postMetadataSet(
+  file: File,
+  payload: SetMetadataPayload,
+): Promise<Blob> {
   const form = new FormData();
   form.append("file", file);
   form.append("action", "set");
@@ -126,10 +127,10 @@ function TabButton({ id, label, activeTab, onClick }: TabButtonProps) {
       type="button"
       onClick={() => onClick(id)}
       className={[
-        "focus-visible:ring-ring flex-1 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none",
+        "flex-1 px-4 py-2.5 text-sm font-medium transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         isActive
           ? "border-primary text-primary"
-          : "text-muted-foreground hover:text-foreground hover:border-muted-foreground/40 border-transparent",
+          : "border-transparent text-muted-foreground hover:text-foreground hover:border-muted-foreground/40",
       ].join(" ")}
       aria-selected={isActive}
       role="tab"
@@ -146,7 +147,10 @@ interface FieldLabelProps {
 
 function FieldLabel({ htmlFor, children }: FieldLabelProps) {
   return (
-    <label htmlFor={htmlFor} className="text-foreground mb-1.5 block text-sm font-medium">
+    <label
+      htmlFor={htmlFor}
+      className="block text-sm font-medium text-foreground mb-1.5"
+    >
       {children}
     </label>
   );
@@ -161,12 +165,15 @@ interface ReadOnlyFieldProps {
 function ReadOnlyField({ label, value, id }: ReadOnlyFieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="text-muted-foreground mb-1 block text-xs font-medium">
+      <label
+        htmlFor={id}
+        className="block text-xs font-medium text-muted-foreground mb-1"
+      >
         {label}
       </label>
       <div
         id={id}
-        className="border-input bg-muted/40 text-foreground min-h-9 w-full rounded-md border px-3 py-2 text-sm break-words"
+        className="w-full min-h-9 px-3 py-2 rounded-md border border-input bg-muted/40 text-sm text-foreground break-words"
       >
         {value ?? <span className="text-muted-foreground italic">—</span>}
       </div>
@@ -182,7 +189,13 @@ interface TextInputProps {
   disabled?: boolean;
 }
 
-function TextInput({ id, value, onChange, placeholder, disabled }: TextInputProps) {
+function TextInput({
+  id,
+  value,
+  onChange,
+  placeholder,
+  disabled,
+}: TextInputProps) {
   return (
     <input
       id={id}
@@ -191,7 +204,7 @@ function TextInput({ id, value, onChange, placeholder, disabled }: TextInputProp
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       disabled={disabled}
-      className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
     />
   );
 }
@@ -205,14 +218,21 @@ interface SelectFieldProps {
   disabled?: boolean;
 }
 
-function SelectField({ id, value, onChange, unchangedLabel, options, disabled }: SelectFieldProps) {
+function SelectField({
+  id,
+  value,
+  onChange,
+  unchangedLabel,
+  options,
+  disabled,
+}: SelectFieldProps) {
   return (
     <select
       id={id}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       disabled={disabled}
-      className="border-input bg-background focus-visible:ring-ring h-10 w-full rounded-md border px-3 text-sm focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
     >
       <option value="">{unchangedLabel}</option>
       {options.map((opt) => (
@@ -232,11 +252,17 @@ interface CheckboxFieldProps {
   disabled?: boolean;
 }
 
-function CheckboxField({ id, label, checked, onChange, disabled }: CheckboxFieldProps) {
+function CheckboxField({
+  id,
+  label,
+  checked,
+  onChange,
+  disabled,
+}: CheckboxFieldProps) {
   return (
     <label
       htmlFor={id}
-      className="text-foreground flex cursor-pointer items-center gap-2 text-sm select-none"
+      className="flex items-center gap-2 text-sm text-foreground select-none cursor-pointer"
     >
       <input
         id={id}
@@ -244,7 +270,7 @@ function CheckboxField({ id, label, checked, onChange, disabled }: CheckboxField
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
         disabled={disabled}
-        className="border-input text-primary focus-visible:ring-ring h-4 w-4 rounded focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-4 w-4 rounded border-input text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       />
       {label}
     </label>
@@ -304,7 +330,11 @@ function KeywordsInput({
       if (e.key === "Enter" || e.key === ",") {
         e.preventDefault();
         addKeyword(inputValue);
-      } else if (e.key === "Backspace" && inputValue === "" && keywords.length > 0) {
+      } else if (
+        e.key === "Backspace" &&
+        inputValue === "" &&
+        keywords.length > 0
+      ) {
         onChange(keywords.slice(0, -1));
       }
     },
@@ -320,7 +350,7 @@ function KeywordsInput({
   return (
     <div
       className={[
-        "border-input bg-background focus-within:ring-ring flex min-h-10 w-full flex-wrap gap-1.5 rounded-md border px-2 py-1.5 transition-shadow focus-within:ring-2",
+        "min-h-10 w-full flex flex-wrap gap-1.5 px-2 py-1.5 rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring transition-shadow",
         disabled ? "cursor-not-allowed opacity-50" : "",
       ].join(" ")}
       onClick={() => !disabled && inputRef.current?.focus()}
@@ -328,7 +358,7 @@ function KeywordsInput({
       {keywords.map((kw, i) => (
         <span
           key={`${kw}-${i}`}
-          className="bg-primary/10 text-primary inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium"
         >
           {kw}
           {!disabled && (
@@ -366,7 +396,7 @@ function KeywordsInput({
         onBlur={handleBlur}
         disabled={disabled}
         placeholder={keywords.length === 0 ? placeholder : ""}
-        className="placeholder:text-muted-foreground h-6 min-w-24 flex-1 bg-transparent text-sm focus-visible:outline-none disabled:cursor-not-allowed"
+        className="flex-1 min-w-24 h-6 bg-transparent text-sm placeholder:text-muted-foreground focus-visible:outline-none disabled:cursor-not-allowed"
         aria-label={addLabel}
       />
     </div>
@@ -381,7 +411,7 @@ function ErrorBanner({ message }: ErrorBannerProps) {
   return (
     <div
       role="alert"
-      className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm"
+      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
     >
       <svg
         className="mt-0.5 h-4 w-4 shrink-0"
@@ -410,7 +440,12 @@ function SuccessBanner({ message }: SuccessBannerProps) {
       role="status"
       className="flex items-center gap-2 rounded-md border border-green-500/30 bg-green-500/10 px-3 py-2.5 text-sm text-green-700 dark:text-green-400"
     >
-      <svg className="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+      <svg
+        className="h-4 w-4 shrink-0"
+        viewBox="0 0 20 20"
+        fill="currentColor"
+        aria-hidden="true"
+      >
         <path
           fillRule="evenodd"
           d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z"
@@ -433,10 +468,15 @@ function SubmitButton({ loading, disabled, children }: SubmitButtonProps) {
     <button
       type="submit"
       disabled={loading || disabled}
-      className="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:ring-ring flex h-10 w-full items-center justify-center gap-2 rounded-md px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+      className="w-full h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
     >
       {loading && (
-        <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <svg
+          className="h-4 w-4 animate-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
           <circle
             className="opacity-25"
             cx="12"
@@ -458,11 +498,19 @@ function SubmitButton({ loading, disabled, children }: SubmitButtonProps) {
 }
 
 /** A titled section divider used to group the Edit form. */
-function SectionHeader({ title, description }: { title: string; description?: string }) {
+function SectionHeader({
+  title,
+  description,
+}: {
+  title: string;
+  description?: string;
+}) {
   return (
-    <div className="border-border border-t pt-4">
-      <h3 className="text-foreground text-sm font-semibold">{title}</h3>
-      {description && <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>}
+    <div className="border-t border-border pt-4">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      {description && (
+        <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+      )}
     </div>
   );
 }
@@ -496,7 +544,7 @@ function ViewPanel({ file, metadata, xmp, isLoading, error }: ViewPanelProps) {
 
   if (!file) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 py-10">
+      <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground">
         <svg
           className="h-8 w-8 opacity-40"
           viewBox="0 0 24 24"
@@ -520,8 +568,13 @@ function ViewPanel({ file, metadata, xmp, isLoading, error }: ViewPanelProps) {
 
   if (isLoading) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center gap-3 py-10">
-        <svg className="h-6 w-6 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
+        <svg
+          className="h-6 w-6 animate-spin"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
           <circle
             className="opacity-25"
             cx="12"
@@ -551,7 +604,7 @@ function ViewPanel({ file, metadata, xmp, isLoading, error }: ViewPanelProps) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <ReadOnlyField id="view-title" label={t("fields.title")} value={metadata.title} />
         <ReadOnlyField id="view-author" label={t("fields.author")} value={metadata.author} />
         <ReadOnlyField id="view-subject" label={t("fields.subject")} value={metadata.subject} />
@@ -587,48 +640,53 @@ function ViewPanel({ file, metadata, xmp, isLoading, error }: ViewPanelProps) {
       <div>
         <label
           htmlFor="view-keywords"
-          className="text-muted-foreground mb-1 block text-xs font-medium"
+          className="block text-xs font-medium text-muted-foreground mb-1"
         >
           {t("fields.keywords")}
         </label>
         <div
           id="view-keywords"
-          className="border-input bg-muted/40 min-h-9 w-full rounded-md border px-3 py-2"
+          className="w-full min-h-9 px-3 py-2 rounded-md border border-input bg-muted/40"
         >
           {metadata.keywords.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {metadata.keywords.map((kw, i) => (
                 <span
                   key={`${kw}-${i}`}
-                  className="bg-primary/10 text-primary inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium"
+                  className="inline-flex items-center px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium"
                 >
                   {kw}
                 </span>
               ))}
             </div>
           ) : (
-            <span className="text-muted-foreground text-sm italic">—</span>
+            <span className="text-sm text-muted-foreground italic">—</span>
           )}
         </div>
       </div>
 
       <div>
-        <label htmlFor="view-xmp" className="text-muted-foreground mb-1 block text-xs font-medium">
+        <label
+          htmlFor="view-xmp"
+          className="block text-xs font-medium text-muted-foreground mb-1"
+        >
           {t("xmp.label")}
         </label>
         {xmp && xmp.trim().length > 0 ? (
           <pre
             id="view-xmp"
-            className="border-input bg-muted/40 text-foreground max-h-48 w-full overflow-auto rounded-md border px-3 py-2 text-xs break-words whitespace-pre-wrap"
+            className="w-full max-h-48 overflow-auto px-3 py-2 rounded-md border border-input bg-muted/40 text-xs text-foreground whitespace-pre-wrap break-words"
           >
             {xmp}
           </pre>
         ) : (
           <div
             id="view-xmp"
-            className="border-input bg-muted/40 min-h-9 w-full rounded-md border px-3 py-2"
+            className="w-full min-h-9 px-3 py-2 rounded-md border border-input bg-muted/40"
           >
-            <span className="text-muted-foreground text-sm italic">{t("xmp.none")}</span>
+            <span className="text-sm text-muted-foreground italic">
+              {t("xmp.none")}
+            </span>
           </div>
         )}
       </div>
@@ -651,14 +709,18 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
   const [title, setTitle] = useState(initialMetadata?.title ?? "");
   const [author, setAuthor] = useState(initialMetadata?.author ?? "");
   const [subject, setSubject] = useState(initialMetadata?.subject ?? "");
-  const [keywords, setKeywords] = useState<string[]>(initialMetadata?.keywords ?? []);
+  const [keywords, setKeywords] = useState<string[]>(
+    initialMetadata?.keywords ?? []
+  );
   const [creator, setCreator] = useState(initialMetadata?.creator ?? "");
 
   // ── Display preferences ──
   const [pageLayout, setPageLayout] = useState("");
   const [pageMode, setPageMode] = useState("");
   const [direction, setDirection] = useState("");
-  const [viewerBooleans, setViewerBooleans] = useState<Record<ViewerBooleanKey, boolean>>({
+  const [viewerBooleans, setViewerBooleans] = useState<
+    Record<ViewerBooleanKey, boolean>
+  >({
     hideToolbar: false,
     hideMenubar: false,
     hideWindowUI: false,
@@ -691,9 +753,12 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
     setXmpDirty(false);
   }, [initialXmp]);
 
-  const toggleViewerBoolean = useCallback((key: ViewerBooleanKey, value: boolean) => {
-    setViewerBooleans((prev) => ({ ...prev, [key]: value }));
-  }, []);
+  const toggleViewerBoolean = useCallback(
+    (key: ViewerBooleanKey, value: boolean) => {
+      setViewerBooleans((prev) => ({ ...prev, [key]: value }));
+    },
+    []
+  );
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent<HTMLFormElement>) => {
@@ -767,7 +832,7 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
 
   if (!file) {
     return (
-      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 py-10">
+      <div className="flex flex-col items-center justify-center py-10 gap-2 text-muted-foreground">
         <svg
           className="h-8 w-8 opacity-40"
           viewBox="0 0 24 24"
@@ -805,7 +870,7 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       {/* ── Info fields ── */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <FieldLabel htmlFor="edit-title">{t("fields.title")}</FieldLabel>
           <TextInput
@@ -861,13 +926,16 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
           removeLabel={(kw) => t("keywords.removeAria", { keyword: kw })}
           disabled={isSaving}
         />
-        <p className="text-muted-foreground mt-1 text-xs">{t("keywords.hint")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("keywords.hint")}</p>
       </div>
 
       {/* ── Display preferences ── */}
-      <SectionHeader title={t("display.title")} description={t("display.description")} />
+      <SectionHeader
+        title={t("display.title")}
+        description={t("display.description")}
+      />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <FieldLabel htmlFor="edit-page-layout">{t("display.pageLayout")}</FieldLabel>
           <SelectField
@@ -906,10 +974,10 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
       </div>
 
       <fieldset className="space-y-2">
-        <legend className="text-muted-foreground mb-1 text-xs font-medium">
+        <legend className="text-xs font-medium text-muted-foreground mb-1">
           {t("display.viewerOptions")}
         </legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {VIEWER_BOOLEAN_KEYS.map((key) => (
             <CheckboxField
               key={key}
@@ -921,7 +989,7 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
             />
           ))}
         </div>
-        <p className="text-muted-foreground text-xs">{t("display.viewerHint")}</p>
+        <p className="text-xs text-muted-foreground">{t("display.viewerHint")}</p>
       </fieldset>
 
       {/* ── Advanced XMP ── */}
@@ -940,14 +1008,16 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
           rows={6}
           spellCheck={false}
           placeholder={t("xmp.placeholder")}
-          className="border-input bg-background text-foreground placeholder:text-muted-foreground focus-visible:ring-ring w-full rounded-md border px-3 py-2 font-mono text-xs focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          className="w-full px-3 py-2 rounded-md border border-input bg-background font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         />
-        <p className="text-muted-foreground mt-1 text-xs">{t("xmp.hint")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{t("xmp.hint")}</p>
       </div>
 
-      <div className="border-border bg-muted/30 rounded-md border px-3 py-2.5">
-        <p className="text-muted-foreground mb-2 text-xs font-medium">{t("readOnlyFields")}</p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="rounded-md border border-border bg-muted/30 px-3 py-2.5">
+        <p className="text-xs font-medium text-muted-foreground mb-2">
+          {t("readOnlyFields")}
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <ReadOnlyField
             id="edit-creation-date"
             label={t("fields.creationDate")}
@@ -964,7 +1034,9 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
       {error && <ErrorBanner message={error} />}
       {success && <SuccessBanner message={t("updateSuccess")} />}
 
-      <SubmitButton loading={isSaving}>{isSaving ? t("saving") : t("saveDownload")}</SubmitButton>
+      <SubmitButton loading={isSaving}>
+        {isSaving ? t("saving") : t("saveDownload")}
+      </SubmitButton>
     </form>
   );
 }
@@ -981,7 +1053,11 @@ function EditPanel({ file, initialMetadata, initialXmp }: EditPanelProps) {
  * pre-populates from the loaded metadata and produces a downloaded PDF with the
  * updated values.
  */
-export function MetadataDialog({ isOpen, onClose, currentFile }: MetadataDialogProps) {
+export function MetadataDialog({
+  isOpen,
+  onClose,
+  currentFile,
+}: MetadataDialogProps) {
   const t = useTranslations("editor.metadata");
   const [activeTab, setActiveTab] = useState<TabId>("view");
   const [metadata, setMetadata] = useState<DocumentMetadata | null>(null);
@@ -1031,8 +1107,6 @@ export function MetadataDialog({ isOpen, onClose, currentFile }: MetadataDialogP
     setActiveTab(id);
   }, []);
 
-  const dialogRef = useModalDialog(isOpen, onClose);
-
   if (!isOpen) return null;
 
   const tabs: Array<{ id: TabId; label: string }> = [
@@ -1043,7 +1117,7 @@ export function MetadataDialog({ isOpen, onClose, currentFile }: MetadataDialogP
   return (
     // Backdrop
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="metadata-dialog-title"
@@ -1052,23 +1126,23 @@ export function MetadataDialog({ isOpen, onClose, currentFile }: MetadataDialogP
       }}
     >
       {/* Panel */}
-      <div
-        ref={dialogRef}
-        className="border-border bg-background relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-y-auto rounded-xl border shadow-2xl"
-      >
+      <div className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background shadow-2xl flex flex-col">
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-0">
           <div>
-            <h2 id="metadata-dialog-title" className="text-foreground text-lg font-semibold">
+            <h2
+              id="metadata-dialog-title"
+              className="text-lg font-semibold text-foreground"
+            >
               {t("title")}
             </h2>
-            <p className="text-muted-foreground mt-0.5 text-sm">{t("subtitle")}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t("subtitle")}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring mt-0.5 shrink-0 rounded-md p-1.5 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+            className="mt-0.5 rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
           >
             <svg
               className="h-4 w-4"
@@ -1087,7 +1161,7 @@ export function MetadataDialog({ isOpen, onClose, currentFile }: MetadataDialogP
 
         {/* Tabs */}
         <div
-          className="border-border mt-5 flex border-b px-6"
+          className="flex mt-5 px-6 border-b border-border"
           role="tablist"
           aria-label={t("tablistLabel")}
         >
@@ -1114,7 +1188,11 @@ export function MetadataDialog({ isOpen, onClose, currentFile }: MetadataDialogP
             />
           )}
           {activeTab === "edit" && (
-            <EditPanel file={currentFile} initialMetadata={metadata} initialXmp={xmp} />
+            <EditPanel
+              file={currentFile}
+              initialMetadata={metadata}
+              initialXmp={xmp}
+            />
           )}
         </div>
       </div>

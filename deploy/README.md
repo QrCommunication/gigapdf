@@ -38,7 +38,6 @@ cache fastembed), `/var/log/gigapdf/`, `shared/env/gigapdf.env`, `shared/venv/`.
 | `gigapdf-admin-{blue,green}` | Next.js admin | 3001 / 3011 |
 | `gigapdf-api-{blue,green}` | FastAPI uvicorn --workers 4 | 8000 / 8010 |
 | `gigapdf-celery`, `gigapdf-celery-billing` | workers (WorkingDirectory=`current`) | — |
-| `gigapdf-celery-beat` | scheduled retries and maintenance tasks | — |
 | `gigapdf-ocr` | OCR rten (`shared/bin/ocr_serve`) | 8077 |
 
 `StartLimitBurst/IntervalSec` sont en `[Unit]` (le warning historique « mal placé en
