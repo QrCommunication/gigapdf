@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Radial PDF gradients survive conversion.** Type-3 shadings with a zero-radius
+  inner circle now retain their centre, focal point, radius, colour stops and
+  extension instead of becoming a flat fill. The existing conversion and export
+  flows render them directly; no additional setting is needed. (lib 0.125.7)
+
 ### Fixed
 
 - **PDF conversion keeps independent blocks and exact inline gaps.** The upgraded
