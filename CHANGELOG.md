@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PDF conversion keeps independent blocks and exact inline gaps.** The upgraded
+  engine preserves chip and label spacing, separates avatars, headings, roles and
+  column text instead of merging them, rejects decorative card layouts falsely
+  detected as tables, and keeps multiline right-column paragraphs left-aligned.
+  Existing conversion and export flows gain these layout corrections without a
+  new setting or a separate editor workflow. (lib 0.125.6)
 - **No silent 500-page truncation.** `parseDocument` now returns every page by
   default; an explicit `maxPages` still limits the result intentionally.
 - **Bounded rendering memory on large documents.** The continuous-view background
