@@ -14,6 +14,16 @@ editor, dashboard tools and server routes.
   column charts become vector graphics plus an accessible data table.
 - Image alternative text survives Office, RTF and tagged-PDF round-trips. `alt` is
   read from the figure structure and shown in the editor.
+- PDF→model→PDF retains reusable embedded TrueType/OpenType programs, their raw
+  font aliases, exact CSS weights (including Medium/SemiBold) and italic variants.
+  The export uses those faces for both text measurement and painting. Source
+  subsets still only provide their recovered glyphs; this does not by itself make
+  reflow or pagination pixel-perfect.
+- Positioned PDF text retains its source line breaks without automatic rewrapping.
+  Identical images share one PDF object, and opaque JPEG images retain their
+  original compressed bytes rather than being expanded into raw rasters. Direct
+  opaque JPEGs are interned without pixel decoding, avoiding a full-document
+  decode/re-encode stall when scanned PDFs are opened.
 
 The fidelity contract is measured per fixture and per output. A structurally valid
 export alone does not prove visual equivalence; visual checks compare page images,
@@ -67,6 +77,10 @@ pnpm exec vitest run \
   src/components/editor/__tests__/image-alt-editor.test.tsx \
   src/app/api/pdf/__tests__/image-alt.test.ts
 ```
+
+For image-only documents above 50 pages, automatic editable OCR is not started on
+load. The OCR dialog can still process the current page on demand, without making
+initial preview depend on a whole-document OCR job.
 
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the

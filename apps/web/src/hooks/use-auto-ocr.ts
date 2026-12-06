@@ -8,6 +8,13 @@ import { clientLogger } from "@/lib/client-logger";
 const AUTO_OCR_DISABLED_KEY = "gigapdf-auto-ocr-disabled";
 
 /**
+ * Maximum page count for which automatic whole-document editable OCR may fire
+ * on load. Above this threshold the auto-trigger is disabled entirely — the
+ * manual OcrDialog (current page) remains the way to OCR large documents.
+ */
+export const AUTO_OCR_MAX_PAGES = 50;
+
+/**
  * Returns true when the user has opted out of automatic OCR for image-only PDFs.
  * Reads from localStorage; safe to call during SSR (returns false).
  */
@@ -46,7 +53,7 @@ function isImageOnlyDocument(pages: PageObject[]): boolean {
   if (pages.length === 0) return false;
   return pages.every((page) => {
     const textElements = page.elements.filter(
-      (el: Element) => el.type === "text" && (el.content ?? "").trim().length > 0,
+      (el: Element) => el.type === "text" && (el.content ?? "").trim().length > 0
     );
     return textElements.length === 0;
   });
@@ -79,6 +86,8 @@ export interface UseAutoOcrOptions {
  * Trigger conditions (ALL must be met):
  *   - Initial load has completed (`loading === false`)
  *   - Every page has zero text elements (image-only document)
+ *   - The document has at most AUTO_OCR_MAX_PAGES pages (50) — larger
+ *     image-only documents never auto-trigger; use the manual OcrDialog
  *   - The OCR service is available (probed via useIsOcrAvailable)
  *   - The user has not opted out via localStorage (`gigapdf-auto-ocr-disabled`)
  *   - A currentFile is available to feed to the OCR pipeline
@@ -116,6 +125,19 @@ export function useAutoOcr({
     if (attemptedRef.current) return;
     if (isAutoOcrDisabled()) return;
     if (!isImageOnlyDocument(pages)) return;
+    // Garde-fou : au-delà de AUTO_OCR_MAX_PAGES, ne JAMAIS lancer l'OCR éditable
+    // du document entier au chargement — le dialog manuel (page courante) reste
+    // la voie pour les gros documents.
+    if (pages.length > AUTO_OCR_MAX_PAGES) {
+      clientLogger.info(
+        "[useAutoOcr] Image-only document exceeds auto-OCR page limit — skipping auto-trigger",
+        {
+          pageCount: pages.length,
+          maxPages: AUTO_OCR_MAX_PAGES,
+        }
+      );
+      return;
+    }
 
     let cancelled = false;
     attemptedRef.current = true;

@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Image-only PDF loading no longer hangs without feedback.** Parsing has a
+  120-second timeout with abort on reload/unmount, stale-load protection and a
+  visible timeout error. The loading screen names the real pipeline phase and
+  explains unusually long analysis after 30 seconds, in French and English.
+- **No automatic whole-document OCR on very large scans.** Image-only documents
+  above 50 pages no longer trigger an editable OCR of every page on load. Manual
+  OCR of the current page remains available; smaller documents keep their
+  existing automatic behaviour.
+- **Embedded fonts survive model-based exports.** PDF imports and editor exports
+  now retain the document's reusable TrueType/OpenType programs, aliases, exact
+  font weights and italic variants instead of silently falling back to a generic
+  family. This improves existing conversion and editing flows without adding a
+  separate setting or changing the editor workflow. (lib 0.125.1)
+- **Positioned text and images keep their source geometry efficiently.**
+  Reconstructed lines no longer auto-wrap over neighbouring content; identical
+  images are shared across pages and opaque JPEGs keep their original bytes.
 - **RTL Hebrew parentheses mirrored correctly.** Text extraction now applies
   Unicode bidi-mirrored bracket substitution after reversing visual-order
   runs, so parentheses, brackets and braces around Hebrew/Arabic text appear

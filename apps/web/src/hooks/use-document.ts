@@ -3,7 +3,15 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { api } from "@/lib/api";
 import { clientLogger } from "@/lib/client-logger";
-import type { DocumentObject, DocumentLanguageInfo, PageObject, BookmarkObject, LayerObject, EmbeddedFileObject, Element } from "@giga-pdf/types";
+import type {
+  DocumentObject,
+  DocumentLanguageInfo,
+  PageObject,
+  BookmarkObject,
+  LayerObject,
+  EmbeddedFileObject,
+  Element,
+} from "@giga-pdf/types";
 
 // Tolerance for "same position" heuristic when matching parsed PDF elements
 // against Redis elements that have a different elementId (post-bake case).
@@ -11,7 +19,7 @@ const DEDUP_BOUNDS_TOLERANCE_PX = 2;
 
 function boundsApproxEqual(
   a: { x: number; y: number; width: number; height: number },
-  b: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number }
 ): boolean {
   return (
     Math.abs(a.x - b.x) <= DEDUP_BOUNDS_TOLERANCE_PX &&
@@ -40,10 +48,7 @@ function elementContent(el: Element): string {
  *      duplicates of already-baked Redis elements that came back with a fresh
  *      elementId from the PDF parser
  */
-function mergeBackendElements(
-  parsedElements: Element[],
-  backendElements: Element[],
-): Element[] {
+function mergeBackendElements(parsedElements: Element[], backendElements: Element[]): Element[] {
   const byId = new Map<string, Element>();
   for (const el of parsedElements) byId.set(el.elementId, el);
   for (const el of backendElements) byId.set(el.elementId, el);
@@ -66,7 +71,7 @@ function mergeBackendElements(
       (s) =>
         s.type === el.type &&
         s.content === elementContent(el) &&
-        boundsApproxEqual(s.bounds, el.bounds),
+        boundsApproxEqual(s.bounds, el.bounds)
     );
     if (!looksBaked) filtered.push(el);
   }
@@ -88,13 +93,15 @@ export interface UseDocumentOptions {
 }
 
 /** Phase courante du chargement d'un document (jalons réels du pipeline). */
-export type LoadPhase =
-  | "idle"
-  | "connecting"
-  | "analyzing"
-  | "elements"
-  | "building"
-  | "error";
+export type LoadPhase = "idle" | "connecting" | "analyzing" | "elements" | "building" | "error";
+
+/**
+ * Délai maximal (ms) du fetch de parse (`/api/pdf/parse-from-s3`) avant
+ * abandon : un document qui dépasse ce seuil (ex. PDF tout-image dont
+ * l'extraction côté moteur est pathologiquement lente) doit basculer en erreur
+ * visible au lieu de bloquer la barre de progression indéfiniment.
+ */
+export const LOAD_PARSE_TIMEOUT_MS = 120_000;
 
 /**
  * Progression du chargement, synchronisée sur les jalons réels du pipeline
@@ -203,10 +210,7 @@ export interface UseDocumentReturn {
    * `isDirty` (c'est une restauration, pas une édition). Les ré-renders sont
    * minimisés (un seul passage sur les pages).
    */
-  restoreLayers: (
-    layers: LayerObject[],
-    membership: Record<string, string>,
-  ) => void;
+  restoreLayers: (layers: LayerObject[], membership: Record<string, string>) => void;
   /** Fichiers embarqués */
   embeddedFiles: EmbeddedFileObject[];
   /**
@@ -248,12 +252,8 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
 
   const [document, setDocument] = useState<DocumentObject | null>(null);
   const [name, setName] = useState<string>("");
-  const [documentId, setDocumentId] = useState<string | null>(
-    sessionDocumentId || null
-  );
-  const [storedId, setStoredId] = useState<string | null>(
-    storedDocumentId || null
-  );
+  const [documentId, setDocumentId] = useState<string | null>(sessionDocumentId || null);
+  const [storedId, setStoredId] = useState<string | null>(storedDocumentId || null);
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -274,6 +274,11 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   });
   // Estimateur borné de la phase B (analyzing) — interval nettoyé partout.
   const estimatorRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Contrôleur d'annulation du chargement en vol (reload/démontage) : un
+  // nouveau chargement avorte le précédent, et un chargement avorté ne touche
+  // plus jamais l'état (garde de génération ci-dessous).
+  const abortRef = useRef<AbortController | null>(null);
+  const loadGenRef = useRef(0);
 
   const stopEstimator = useCallback(() => {
     if (estimatorRef.current !== null) {
@@ -310,6 +315,17 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
 
   // Charger le document
   const loadDocument = useCallback(async () => {
+    // Annule le chargement éventuellement encore en vol (reload, changement de
+    // document) : sa requête de parse est avortée et ses écritures d'état sont
+    // neutralisées par la garde de génération.
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const gen = ++loadGenRef.current;
+    // Distingue l'avortement par timeout (erreur à afficher) de l'annulation
+    // par reload/démontage (silencieuse).
+    let parseTimedOut = false;
+
     setLoading(true);
     setError(null);
     setFlattenedPdfFile(null);
@@ -345,22 +361,42 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       // B — analyzing : démarrer l'estimateur borné AVANT le fetch du parse.
       advanceProgress({ phase: "analyzing" });
       startAnalyzingEstimator();
-      const parseResp = await fetch("/api/pdf/parse-from-s3", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-        },
-        body: JSON.stringify({ documentId: docId, flatten }),
-        credentials: "include",
-      });
+      // Le parse peut pender indéfiniment sur un document pathologique pour le
+      // moteur (ex. PDF tout-image) : timeout + annulation explicite. Le timer
+      // est nettoyé dès que la réponse arrive.
+      const parseTimeout = setTimeout(() => {
+        parseTimedOut = true;
+        controller.abort();
+      }, LOAD_PARSE_TIMEOUT_MS);
+      let parseResp: Response;
+      try {
+        parseResp = await fetch("/api/pdf/parse-from-s3", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+          },
+          body: JSON.stringify({ documentId: docId, flatten }),
+          credentials: "include",
+          signal: controller.signal,
+        });
+      } catch (fetchErr) {
+        if (parseTimedOut) {
+          throw new Error(
+            "Le document est trop long à analyser (délai dépassé). Réessayez ou vérifiez le fichier."
+          );
+        }
+        throw fetchErr;
+      } finally {
+        clearTimeout(parseTimeout);
+      }
       // Parse résolu : stopper l'estimateur et SNAP à 60 (fin réelle de B).
       stopEstimator();
       advanceProgress({ value: 60 });
       if (!parseResp.ok) {
         throw new Error(`Parse failed: ${parseResp.status}`);
       }
-      const parsePayload = await parseResp.json() as Record<string, unknown>;
+      const parsePayload = (await parseResp.json()) as Record<string, unknown>;
       const docData = (parsePayload.data ?? parsePayload) as typeof parsePayload & {
         pages: Array<Record<string, unknown>>;
         document_id?: string;
@@ -379,11 +415,14 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
           const arr = new Uint8Array(binary.length);
           for (let i = 0; i < binary.length; i++) arr[i] = binary.charCodeAt(i);
           setFlattenedPdfFile(
-            new File([arr], `${docName || "document"}.pdf`, { type: "application/pdf" }),
+            new File([arr], `${docName || "document"}.pdf`, { type: "application/pdf" })
           );
           clientLogger.debug("[useDocument] Adopted flattened PDF", { flattenCount });
         } catch (err) {
-          clientLogger.warn("[useDocument] Failed to decode flattened PDF — keeping S3 binary", err);
+          clientLogger.warn(
+            "[useDocument] Failed to decode flattened PDF — keeping S3 binary",
+            err
+          );
         }
       }
 
@@ -392,7 +431,10 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       const pagesArray = docData.pages as Array<Record<string, unknown>>;
       clientLogger.debug("[useDocument] First page:", pagesArray?.[0]);
       clientLogger.debug("[useDocument] First page elements:", pagesArray?.[0]?.elements);
-      clientLogger.debug("[useDocument] First element:", (pagesArray?.[0]?.elements as unknown[])?.[0]);
+      clientLogger.debug(
+        "[useDocument] First element:",
+        (pagesArray?.[0]?.elements as unknown[])?.[0]
+      );
 
       // Merge Redis-backed user elements with PDF-parsed elements. parse-from-s3
       // only sees what's baked into the binary, so anything queued in the last
@@ -408,18 +450,22 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       const mergedPages = await Promise.all(
         parsedPages.map(async (page) => {
           try {
-            const { elements: backendElements } = await api.getPageElements(docId!, page.pageNumber, {
-              per_page: 200,
-            });
+            const { elements: backendElements } = await api.getPageElements(
+              docId!,
+              page.pageNumber,
+              {
+                per_page: 200,
+              }
+            );
             const merged = mergeBackendElements(
               page.elements,
-              backendElements as unknown as Element[],
+              backendElements as unknown as Element[]
             );
             return { ...page, elements: merged };
           } catch (err) {
             clientLogger.warn(
               `[useDocument] getPageElements failed for page ${page.pageNumber} — falling back to PDF parse only:`,
-              err,
+              err
             );
             return page;
           } finally {
@@ -427,7 +473,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
             const value = pagesTotal > 0 ? 60 + (done / pagesTotal) * 32 : 92;
             advanceProgress({ value, pagesParsed: done });
           }
-        }),
+        })
       );
       docData.pages = mergedPages as unknown as Array<Record<string, unknown>>;
 
@@ -443,7 +489,9 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       const layers = (rawData.layers || []) as LayerObject[];
 
       // Extract embedded files
-      const embeddedFiles = (rawData.embeddedFiles || rawData.embedded_files || []) as EmbeddedFileObject[];
+      const embeddedFiles = (rawData.embeddedFiles ||
+        rawData.embedded_files ||
+        []) as EmbeddedFileObject[];
 
       // Detected reading direction / dominant script (optional — omitted by the
       // parser when undecidable). Surfaced read-only in the editor + used to
@@ -463,7 +511,10 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       const titleFromMetadata = isPlaceholderMetadata(rawTitle) ? "" : rawTitle;
 
       const doc: DocumentObject = {
-        documentId: (((docData as Record<string, unknown>).documentId as string | undefined) || docData.document_id || ""),
+        documentId:
+          ((docData as Record<string, unknown>).documentId as string | undefined) ||
+          docData.document_id ||
+          "",
         metadata: {
           title: titleFromMetadata || docName || "Sans titre",
           author: (metadata.author as string) || null,
@@ -471,11 +522,17 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
           keywords: (metadata.keywords as string[]) || [],
           creator: (metadata.creator as string) || null,
           producer: (metadata.producer as string) || null,
-          creationDate: (metadata.creationDate as string) || (metadata.creation_date as string) || null,
-          modificationDate: (metadata.modificationDate as string) || (metadata.modification_date as string) || null,
-          pageCount: (metadata.pageCount as number) || (metadata.page_count as number) || docData.pages.length,
+          creationDate:
+            (metadata.creationDate as string) || (metadata.creation_date as string) || null,
+          modificationDate:
+            (metadata.modificationDate as string) || (metadata.modification_date as string) || null,
+          pageCount:
+            (metadata.pageCount as number) ||
+            (metadata.page_count as number) ||
+            docData.pages.length,
           pdfVersion: (metadata.pdfVersion as string) || (metadata.pdf_version as string) || "1.4",
-          isEncrypted: (metadata.isEncrypted as boolean) || (metadata.is_encrypted as boolean) || false,
+          isEncrypted:
+            (metadata.isEncrypted as boolean) || (metadata.is_encrypted as boolean) || false,
           permissions: {
             print: true,
             modify: true,
@@ -504,21 +561,39 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       setCurrentPageIndex(0);
       advanceProgress({ value: 100 });
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Erreur de chargement";
+      // Chargement remplacé par un plus récent (reload) : ne rien écrire.
+      if (gen !== loadGenRef.current) return;
+      // Annulation externe (démontage) : silencieuse. L'avortement par TIMEOUT
+      // du parse, lui, doit produire une erreur visible.
+      if (controller.signal.aborted && !parseTimedOut) return;
+      const message = err instanceof Error ? err.message : "Erreur de chargement";
       setError(message);
       setLoadProgress((prev) => ({ ...prev, phase: "error" }));
       clientLogger.error("use-document.load-failed", err);
     } finally {
       // Toujours arrêter l'estimateur (succès, erreur, ou retour anticipé).
       stopEstimator();
-      setLoading(false);
+      // Un chargement remplacé ne doit pas repasser `loading` à false pendant
+      // que son successeur travaille.
+      if (gen === loadGenRef.current) {
+        setLoading(false);
+      }
     }
-  }, [storedDocumentId, sessionDocumentId, flatten, advanceProgress, startAnalyzingEstimator, stopEstimator]);
+  }, [
+    storedDocumentId,
+    sessionDocumentId,
+    flatten,
+    advanceProgress,
+    startAnalyzingEstimator,
+    stopEstimator,
+  ]);
 
-  // Nettoyage de l'interval estimateur au démontage du hook.
+  // Nettoyage au démontage : estimateur + annulation du chargement en vol.
   useEffect(() => {
-    return () => stopEstimator();
+    return () => {
+      stopEstimator();
+      abortRef.current?.abort();
+    };
   }, [stopEstimator]);
 
   // Charger au montage
@@ -707,41 +782,33 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   );
 
   // Ajouter un élément au scene graph d'une page (miroir du canvas Fabric)
-  const addElementToPage = useCallback(
-    (pageIndex: number, element: Element) => {
-      setDocument((prev) => {
-        if (!prev || pageIndex < 0 || pageIndex >= prev.pages.length) return prev;
-        const pages = prev.pages.map((p, i) =>
-          i === pageIndex
-            ? { ...p, elements: [...p.elements, element] }
-            : p,
-        );
-        return { ...prev, pages };
-      });
-    },
-    [],
-  );
+  const addElementToPage = useCallback((pageIndex: number, element: Element) => {
+    setDocument((prev) => {
+      if (!prev || pageIndex < 0 || pageIndex >= prev.pages.length) return prev;
+      const pages = prev.pages.map((p, i) =>
+        i === pageIndex ? { ...p, elements: [...p.elements, element] } : p
+      );
+      return { ...prev, pages };
+    });
+  }, []);
 
   // Mettre à jour un élément (cherche dans toutes les pages)
-  const updateElementInPage = useCallback(
-    (elementId: string, updates: Partial<Element>) => {
-      setDocument((prev) => {
-        if (!prev) return prev;
-        let touched = false;
-        const pages = prev.pages.map((p) => {
-          const idx = p.elements.findIndex((e) => e.elementId === elementId);
-          if (idx === -1) return p;
-          touched = true;
-          const nextEl = { ...p.elements[idx], ...updates } as Element;
-          const elements = [...p.elements];
-          elements[idx] = nextEl;
-          return { ...p, elements };
-        });
-        return touched ? { ...prev, pages } : prev;
+  const updateElementInPage = useCallback((elementId: string, updates: Partial<Element>) => {
+    setDocument((prev) => {
+      if (!prev) return prev;
+      let touched = false;
+      const pages = prev.pages.map((p) => {
+        const idx = p.elements.findIndex((e) => e.elementId === elementId);
+        if (idx === -1) return p;
+        touched = true;
+        const nextEl = { ...p.elements[idx], ...updates } as Element;
+        const elements = [...p.elements];
+        elements[idx] = nextEl;
+        return { ...p, elements };
       });
-    },
-    [],
-  );
+      return touched ? { ...prev, pages } : prev;
+    });
+  }, []);
 
   // Retirer un élément (cherche dans toutes les pages)
   const removeElementFromPage = useCallback((elementId: string) => {
@@ -804,15 +871,13 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   }, []);
 
   const renameLayer = useCallback((layerId: string, name: string) => {
-    setUserLayers((prev) =>
-      prev.map((l) => (l.layerId === layerId ? { ...l, name } : l)),
-    );
+    setUserLayers((prev) => prev.map((l) => (l.layerId === layerId ? { ...l, name } : l)));
     setDirty(true);
   }, []);
 
   const reorderLayer = useCallback((layerId: string, newOrder: number) => {
     setUserLayers((prev) =>
-      prev.map((l) => (l.layerId === layerId ? { ...l, order: newOrder } : l)),
+      prev.map((l) => (l.layerId === layerId ? { ...l, order: newOrder } : l))
     );
     setDirty(true);
   }, []);
@@ -820,9 +885,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   // Masquer/afficher un calque — cascade sur element.visible des membres
   // (un seul passage de re-render sur les pages, pas N appels).
   const setLayerVisible = useCallback((layerId: string, visible: boolean) => {
-    setUserLayers((prev) =>
-      prev.map((l) => (l.layerId === layerId ? { ...l, visible } : l)),
-    );
+    setUserLayers((prev) => prev.map((l) => (l.layerId === layerId ? { ...l, visible } : l)));
     setDocument((prev) => {
       if (!prev) return prev;
       let touched = false;
@@ -845,9 +908,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   }, []);
 
   const setLayerLocked = useCallback((layerId: string, locked: boolean) => {
-    setUserLayers((prev) =>
-      prev.map((l) => (l.layerId === layerId ? { ...l, locked } : l)),
-    );
+    setUserLayers((prev) => prev.map((l) => (l.layerId === layerId ? { ...l, locked } : l)));
     setDocument((prev) => {
       if (!prev) return prev;
       let touched = false;
@@ -875,7 +936,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       updateElementInPage(elementId, { layerId } as Partial<Element>);
       setDirty(true);
     },
-    [updateElementInPage],
+    [updateElementInPage]
   );
 
   // Restaure (cross-session) les calques utilisateur + le membership en un
@@ -914,7 +975,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
         return touched ? { ...prev, pages } : prev;
       });
     },
-    [],
+    []
   );
 
   // Remplace les pages du scene graph. Utilisé après un re-parse du PDF

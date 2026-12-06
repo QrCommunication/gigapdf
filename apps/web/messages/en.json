@@ -1615,6 +1615,7 @@
     "loadingScreen": {
       "connecting": "Connecting to document…",
       "analyzing": "Analyzing PDF…",
+      "slowAnalysis": "Large document: analysing the pages may take longer…",
       "elements": "Loading page content…",
       "building": "Preparing the editor…",
       "ready": "Ready",
