@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Complex PDF paints and strokes survive conversion.** Type-1 function shadings,
+  coloured and uncoloured tiling patterns, and patterned fills/strokes keep their
+  appearance through cropped RGBA fallbacks. Dash arrays and phase, line caps,
+  and zero-sized line frames now round-trip through model JSON, HTML/SVG and PDF.
+  `GigaShape` gains optional `dash_phase` and `line_cap`; `setPathStyle` accepts
+  `dashPhase`. These regions remain raster when no editable vector representation
+  exists. (lib 0.125.11)
 - **Mesh shadings no longer become flat fills.** Gouraud and Coons/tensor mesh
   regions are rasterised into cropped RGBA images at their original coordinates,
   preserving their appearance in existing conversion flows. These regions are
