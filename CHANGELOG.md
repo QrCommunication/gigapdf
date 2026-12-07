@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Rounded rectangles keep their corners.** PPTX `roundRect` now preserves its
+  literal radius and four rounded corners; ODP/ODG round rectangles use the same
+  default geometry instead of sharp rectangles. (lib 0.125.25)
 - **Double-headed PPTX arrows keep both heads and shaft.** Left-right and up-down
   arrows now retain their ten-vertex geometry and literal adjustments instead of
   becoming rectangles. (lib 0.125.24)
