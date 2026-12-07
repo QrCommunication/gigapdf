@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Five-point stars keep their DrawingML outline.** PPTX `star5` now preserves
+  all ten normalized vertices and the literal inner-radius adjustment instead of
+  becoming a bounding rectangle. (lib 0.125.30)
 - **Regular polygons keep their exact vertices.** PPTX, ODP and ODG pentagons,
   hexagons and octagons now preserve their normalized outlines and applicable
   literal adjustments in editable reconstruction and direct PDF conversion.
