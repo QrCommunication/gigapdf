@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Regular polygons keep their exact vertices.** PPTX, ODP and ODG pentagons,
+  hexagons and octagons now preserve their normalized outlines and applicable
+  literal adjustments in editable reconstruction and direct PDF conversion.
+  (lib 0.125.29)
 - **Adjustable PPTX polygons keep their real vertices.** Parallelograms,
   trapezoids, home plates and chevrons now preserve slanted sides, points and
   literal offsets instead of becoming rectangles. (lib 0.125.28)
