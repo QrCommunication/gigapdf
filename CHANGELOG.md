@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PPTX objects keep their original positions.** Shapes, pictures, tables,
+  inherited placeholders, groups, charts and SmartArt now retain their DrawingML
+  top-down offsets through editable reconstruction and Office re-export instead of
+  moving to mirrored vertical positions. (lib 0.125.20)
 - **PPTX custom paths keep their orientation.** DrawingML freeform lines and
   Bézier curves now remain top-down through editable reconstruction, `modelToPdf`
   and Office re-export instead of being mirrored vertically. (lib 0.125.19)
