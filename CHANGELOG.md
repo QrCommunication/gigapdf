@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **ODP and ODG dashed strokes are imported.** Named `draw:stroke-dash`
+  definitions now become point-based `Shape.dash` arrays in model reconstruction
+  and direct Office→PDF output instead of falling back to solid strokes.
+  (lib 0.125.15)
 - **Standalone shading paints no longer disappear.** PDF `sh` operators retain
   their exact graphics state and clip as automatically cropped RGBA resources,
   with recovered alpha and paint order, through model and PDF reconstruction.
