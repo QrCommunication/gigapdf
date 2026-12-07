@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Single arrows keep their shape.** PPTX and ODP/ODG right, left, up and down
+  arrows now use their default ECMA seven-vertex outlines and proportions instead
+  of rectangles. Custom non-default arrow adjustments remain documented. (lib
+  0.125.22)
 - **Triangles and diamonds keep their true outlines.** PPTX and ODP/ODG triangle,
   right-triangle and diamond presets now retain their exact polygon vertices in
   editable reconstruction and direct Office→PDF instead of becoming rectangles.
