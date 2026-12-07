@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Stroking opacity stays independent from fill opacity.** PDF `/CA` now applies
+  to flat and patterned vector strokes in direct rendering and reconstruction,
+  instead of painting them opaque. (lib 0.125.13)
 - **Line joins and asymmetric shapes keep their geometry.** PDF `j` joins and `M`
   miter limits now survive rendering, model JSON, HTML/SVG and PDF reconstruction.
   `GigaShape` gains optional `line_join` and `miter_limit`; asymmetric paths and
