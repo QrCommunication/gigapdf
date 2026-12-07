@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Partially rounded PPTX rectangles keep every authored corner.** One-corner,
+  same-side and diagonal variants now retain their literal corner radii, while
+  zero-radius corners remain sharp. (lib 0.125.26)
 - **Rounded rectangles keep their corners.** PPTX `roundRect` now preserves its
   literal radius and four rounded corners; ODP/ODG round rectangles use the same
   default geometry instead of sharp rectangles. (lib 0.125.25)
