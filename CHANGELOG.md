@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Line joins and asymmetric shapes keep their geometry.** PDF `j` joins and `M`
+  miter limits now survive rendering, model JSON, HTML/SVG and PDF reconstruction.
+  `GigaShape` gains optional `line_join` and `miter_limit`; asymmetric paths and
+  Béziers are no longer vertically flipped a second time. (lib 0.125.12)
 - **Complex PDF paints and strokes survive conversion.** Type-1 function shadings,
   coloured and uncoloured tiling patterns, and patterned fills/strokes keep their
   appearance through cropped RGBA fallbacks. Dash arrays and phase, line caps,
