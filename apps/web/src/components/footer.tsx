@@ -7,6 +7,7 @@ import { defaultLocale } from "@/i18n/config";
 import { Logo } from "@/components/logo";
 import { ExternalLink } from "lucide-react";
 import { GithubIcon as Github } from "@/components/icons/github-icon";
+import { VersionLabel } from "@/components/version-label";
 
 const GITHUB_URL = "https://github.com/QrCommunication/gigapdf";
 
@@ -142,6 +143,9 @@ export function Footer() {
             </span>
             {t("baseline")}
           </p>
+          <div className="mt-3 flex justify-center font-mono text-xs text-muted-foreground">
+            <VersionLabel className="whitespace-nowrap" />
+          </div>
         </div>
       </div>
     </footer>

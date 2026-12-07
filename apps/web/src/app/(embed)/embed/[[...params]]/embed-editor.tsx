@@ -32,6 +32,7 @@ import {
 } from "@/components/editor/content-edit-layer";
 import { createDefaultLogger } from "@giga-pdf/logger";
 import { clientLogger } from "@/lib/client-logger";
+import { VersionLabel } from "@/components/version-label";
 
 const embedLogger = createDefaultLogger({ enableRemote: false });
 
@@ -1051,13 +1052,14 @@ export function EmbedEditor() {
       )}
 
       {/* Minimal status bar — shows save state */}
-      <footer className="flex items-center justify-between border-t px-3 py-1 text-xs text-muted-foreground bg-background">
+      <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t px-3 py-1 text-xs text-muted-foreground bg-background">
         <span>
           {t("status.page", {
             current: currentPageIndex + 1,
             total: pages.length,
           })}
         </span>
+        <VersionLabel className="whitespace-nowrap" />
         <div className="flex items-center gap-2">
           {saving && <Loader2 className="h-3 w-3 animate-spin" />}
           {saveError ? (

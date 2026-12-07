@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Application and library versions in every footer.** Marketing, authentication,
+  editor, and embedded-editor footers read `GigaPDF v…` and `lib v…` directly from
+  the root and PDF-engine package manifests, so releases no longer require manual
+  UI version edits.
+
 ### Fixed
 
 - **Adjustable PPTX polygons keep their real vertices.** Parallelograms,

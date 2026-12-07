@@ -102,6 +102,7 @@ import type { InsertLinkValue } from "@/components/editor/insert-link-dialog";
 import type { InsertSvgValue } from "@/components/editor/insert-svg-dialog";
 import { EditorEditTools } from "@/components/editor/editor-edit-tools";
 import { LoadingScreen } from "@/components/editor/loading-screen";
+import { VersionLabel } from "@/components/version-label";
 import { FindReplaceDialog } from "@/components/editor/find-replace-dialog";
 import type { EditorCanvasHandle, TextFormatAction } from "@/components/editor/editor-canvas";
 import {
@@ -6219,6 +6220,7 @@ export default function EditorPage() {
             {t("collaborators", { count: collaboratorCount })}
           </span>
         </div>
+        <VersionLabel className="whitespace-nowrap" />
       </footer>
     </div>
   );

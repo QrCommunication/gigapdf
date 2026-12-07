@@ -163,6 +163,17 @@ systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf
 
 ---
 
+## Versions affichées dans l’application
+
+Les footers marketing, authentification, éditeur et éditeur embarqué affichent les
+versions applicative et bibliothèque via `apps/web/src/lib/version.ts`. Ce module
+lit la version applicative dans le `package.json` racine et la version de
+`@qrcommunication/gigapdf-lib` dans `packages/pdf-engine/package.json`. Une release
+met donc à jour ces manifests comme auparavant, sans modifier de composant UI ni
+recopier de numéro dans les traductions.
+
+---
+
 ## Surveillance
 
 ```bash

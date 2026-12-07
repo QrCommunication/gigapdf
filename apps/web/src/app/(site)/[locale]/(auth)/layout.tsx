@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { defaultLocale } from "@/i18n/config";
 import { Logo } from "@/components/logo";
 import { ThemeSwitcher } from "@/components/theme-switcher";
+import { VersionLabel } from "@/components/version-label";
 
 export default function AuthLayout(props: {
   children?: React.ReactNode;
@@ -38,7 +39,8 @@ export default function AuthLayout(props: {
       {/* Footer */}
       <footer className="relative z-10 p-4 md:p-6 text-center">
         <p className="text-xs text-muted-foreground font-mono">
-          <span className="text-terminal-green">$</span> GigaPDF{" "}
+          <span className="text-terminal-green">$</span>{" "}
+          <VersionLabel className="whitespace-nowrap" />{" "}
           <span className="text-muted-foreground/50">|</span>{" "}
           <Link href="/terms" className="hover:text-foreground transition-colors">
             {t("landing.footer.company.terms")}
