@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Standalone shading paints no longer disappear.** PDF `sh` operators retain
+  their exact graphics state and clip as automatically cropped RGBA resources,
+  with recovered alpha and paint order, through model and PDF reconstruction.
+  (lib 0.125.14)
 - **Stroking opacity stays independent from fill opacity.** PDF `/CA` now applies
   to flat and patterned vector strokes in direct rendering and reconstruction,
   instead of painting them opaque. (lib 0.125.13)
