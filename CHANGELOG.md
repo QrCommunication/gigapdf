@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **ODP text-bearing shapes keep their paint.** Fills, strokes, gradients and dash
+  patterns now survive both editable model reconstruction and direct ODP→PDF
+  conversion, rendered behind the existing text box. (lib 0.125.16)
 - **ODP and ODG dashed strokes are imported.** Named `draw:stroke-dash`
   definitions now become point-based `Shape.dash` arrays in model reconstruction
   and direct Office→PDF output instead of falling back to solid strokes.
