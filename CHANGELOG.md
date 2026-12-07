@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Math-minus shapes keep their exact extent.** PPTX `mathMinus` now preserves
+  its reduced horizontal extent and literal vertical thickness instead of filling
+  the whole bounding rectangle. (lib 0.125.34)
 - **Math-plus shapes keep their exact outline.** PPTX `mathPlus` now preserves
   all twelve ECMA vertices, its reduced extent and literal arm thickness instead
   of becoming a bounding rectangle. (lib 0.125.33)
