@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Snipped PPTX rectangles keep their diagonal cuts.** One-corner, same-side,
+  diagonal and mixed snipped/rounded variants now preserve their literal corner
+  geometry instead of becoming plain rectangles. (lib 0.125.27)
 - **Partially rounded PPTX rectangles keep every authored corner.** One-corner,
   same-side and diagonal variants now retain their literal corner radii, while
   zero-radius corners remain sharp. (lib 0.125.26)
