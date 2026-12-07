@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Adjustable PPTX polygons keep their real vertices.** Parallelograms,
+  trapezoids, home plates and chevrons now preserve slanted sides, points and
+  literal offsets instead of becoming rectangles. (lib 0.125.28)
 - **Snipped PPTX rectangles keep their diagonal cuts.** One-corner, same-side,
   diagonal and mixed snipped/rounded variants now preserve their literal corner
   geometry instead of becoming plain rectangles. (lib 0.125.27)
