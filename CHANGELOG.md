@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Custom PPTX arrow proportions are preserved.** Literal `adj1`/`adj2` values
+  now control shaft width and head length for right, left, up and down arrows
+  through editable reconstruction and `modelToPdf`. (lib 0.125.23)
 - **Single arrows keep their shape.** PPTX and ODP/ODG right, left, up and down
   arrows now use their default ECMA seven-vertex outlines and proportions instead
   of rectangles. Custom non-default arrow adjustments remain documented. (lib
