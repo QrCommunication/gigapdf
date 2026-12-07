@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Triangles and diamonds keep their true outlines.** PPTX and ODP/ODG triangle,
+  right-triangle and diamond presets now retain their exact polygon vertices in
+  editable reconstruction and direct Office→PDF instead of becoming rectangles.
+  (lib 0.125.21)
 - **PPTX objects keep their original positions.** Shapes, pictures, tables,
   inherited placeholders, groups, charts and SmartArt now retain their DrawingML
   top-down offsets through editable reconstruction and Office re-export instead of
