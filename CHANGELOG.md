@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **ODP/ODG objects keep their original vertical placement.** Editable model
+  reconstruction now uses the same top-down coordinates as `modelToPdf` and Office
+  export for frames, groups, lines, polylines and polygons, avoiding mirrored
+  positions and geometry after a round-trip. (lib 0.125.18)
 - **ODF paths keep their real geometry.** ODP/ODG `draw:path` elements retain
   `svg:d` lines, Béziers, arcs, scaling and orientation through editable model
   reconstruction and direct ODP→PDF instead of becoming bounding rectangles.
