@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Multiply signs keep their exact outline.** PPTX `mathMultiply` now preserves
+  all twelve angle-derived ECMA vertices and literal arm thickness instead of a
+  bounding rectangle. (lib 0.125.35)
 - **Math-minus shapes keep their exact extent.** PPTX `mathMinus` now preserves
   its reduced horizontal extent and literal vertical thickness instead of filling
   the whole bounding rectangle. (lib 0.125.34)
