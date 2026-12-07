@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Six-point stars keep their ECMA outline.** PPTX `star6` now preserves all
+  twelve vertices and the literal inner-radius adjustment instead of becoming a
+  bounding rectangle. (lib 0.125.32)
 - **Four-point stars keep their ECMA outline.** PPTX `star4` now preserves all
   eight vertices and the literal inner-radius adjustment instead of becoming a
   bounding rectangle. (lib 0.125.31)
