@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Plaques keep their concave corners.** PPTX `plaque` now preserves four
+  quarter-circle Bezier corners and the literal radius instead of becoming a
+  bounding rectangle. (lib 0.125.38)
 - **Eight-point stars keep their ECMA outline.** PPTX `star8` now preserves all
   sixteen vertices and the literal inner-radius adjustment instead of becoming
   a bounding rectangle. (lib 0.125.37)
