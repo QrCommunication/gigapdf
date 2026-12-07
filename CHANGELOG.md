@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **PPTX custom paths keep their orientation.** DrawingML freeform lines and
+  Bézier curves now remain top-down through editable reconstruction, `modelToPdf`
+  and Office re-export instead of being mirrored vertically. (lib 0.125.19)
 - **ODP/ODG objects keep their original vertical placement.** Editable model
   reconstruction now uses the same top-down coordinates as `modelToPdf` and Office
   export for frames, groups, lines, polylines and polygons, avoiding mirrored
