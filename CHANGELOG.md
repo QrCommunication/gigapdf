@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Diagonal stripes keep their exact quadrilateral.** PPTX `diagStripe` now
+  preserves its literal horizontal and vertical offsets instead of becoming a
+  bounding rectangle. (lib 0.125.39)
 - **Plaques keep their concave corners.** PPTX `plaque` now preserves four
   quarter-circle Bezier corners and the literal radius instead of becoming a
   bounding rectangle. (lib 0.125.38)
