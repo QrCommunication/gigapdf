@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Seven-point stars keep their ECMA outline.** PPTX `star7` now preserves all
+  fourteen vertices and the literal inner-radius adjustment instead of becoming
+  a bounding rectangle. (lib 0.125.36)
 - **Multiply signs keep their exact outline.** PPTX `mathMultiply` now preserves
   all twelve angle-derived ECMA vertices and literal arm thickness instead of a
   bounding rectangle. (lib 0.125.35)
