@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native Volume-HLC and Volume-OHLC stock charts.** Canonical sibling
+  barChart+stockChart groups render volume columns below aligned price candles
+  with independent value scales and shared categories. Doji, high-low/drop lines,
+  labels, legend order and accessible data survive; volume never distorts prices.
+  Invalid arities, lengths and values keep explicit fallbacks. (lib 0.125.71)
+
+### Added
+
 - **Native legacy XLS 3D bars.** BIFF Bar/Column groups with a Chart3d record
   render as vertical or horizontal vectors instead of flattening to 2D. The
   group Chart3DBarShape record restores all six riser/taper forms; direction,

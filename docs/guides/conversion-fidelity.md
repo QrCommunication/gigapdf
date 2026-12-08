@@ -41,7 +41,9 @@ editor, dashboard tools and server routes.
   wall/series options remain limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
-  Volume-* and malformed stock variants keep explicit fallbacks. OOXML Column+Line
+  Canonical Volume-HLC/OHLC sibling bar+stock combinations render aligned volume
+  and price panes with independent scales, shared categories and accessible data.
+  Malformed stock variants and invalid values keep explicit fallbacks. OOXML Column+Line
   combinations render natively with one shared axis, categories and legend. Other unsupported
   combinations retain an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
