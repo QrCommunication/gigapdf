@@ -32,6 +32,8 @@ editor, dashboard tools and server routes.
   subsets still only provide their recovered glyphs; this does not by itself make
   reflow or pagination pixel-perfect.
 - Positioned PDF text retains its source line breaks without automatic rewrapping.
+  Baseline multi-page TIFF input produces one model/PDF page per IFD with distinct
+  PNG resources and per-page dimensions, bounded checked decoding and cycle guards.
   Identical images share one PDF object, and opaque JPEG images retain their
   original compressed bytes rather than being expanded into raw rasters. Direct
   opaque JPEGs are interned without pixel decoding, avoiding a full-document

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Multi-page TIFF conversion.** Baseline multi-IFD TIFF documents now produce
+  one editable model/PDF page per image with distinct PNG resources and per-page
+  dimensions. IFD cycles, invalid offsets and excessive cumulative pixels are
+  rejected safely. (lib 0.125.44)
+
 ### Fixed
 
 - **Form XObject bounding boxes are honored.** Editable PDF reconstruction now
