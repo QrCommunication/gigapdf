@@ -30,8 +30,13 @@ editor, dashboard tools and server routes.
   vector graphics plus an accessible data table. XLSX worksheet → drawing → chart
   relationships now import anchored charts into both the editable model and direct
   HTML through the same native vector parser as PPTX. OOXML Bubble charts preserve
-  cached X/Y/size values, multiple series, area or width sizing and `bubbleScale`
-  0–300%, with a Series/X/Y/Size table; malformed non-finite scales use the default.
+  cached X/Y/size values; XLSX also resolves absent caches from bounded single-range
+  A1 formulas against typed workbook cells, including quoted cross-sheet names,
+  while caches retain priority. Invalid, external or non-numeric data is not
+  invented. PPTX remains cache-only; unions, defined names and whole-row/column
+  ranges remain unresolved. OOXML Bubble charts support multiple series, area or
+  width sizing and `bubbleScale` 0–300%, with a Series/X/Y/Size table; malformed
+  non-finite scales use the default.
   Native chart canvases scale uniformly and centre within their PPTX/XLSX anchors
   with aspect-preserving letterboxing. Vectors, labels, strokes and dashes scale
   together; direct HTML serializes the final coordinates and font sizes without

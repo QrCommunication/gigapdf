@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Uncached XLSX chart references.** Series names, categories, values, X/Y and
+  Bubble sizes now resolve bounded A1 formulas against typed workbook cells in
+  model and direct HTML, including quoted cross-sheet references. Existing caches
+  retain priority; invalid, external or non-numeric data is never invented.
+  PPTX remains cache-only; unions, defined names and whole-row/column ranges are
+  documented limitations. (lib 0.125.54)
+
 ### Fixed
 
 - **Charts fit their PPTX/XLSX anchors.** Native canvases now scale uniformly and
