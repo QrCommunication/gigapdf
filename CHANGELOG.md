@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Native vector XLS Bubble charts.** Real X/Y and cross-sheet size ranges now
+  produce area-proportional circles plus an accessible Series/X/Y/Size table.
+  Invalid sizes draw no bubble; entirely unresolved sizes retain an explicit
+  fallback. The 12 pt maximum radius is a rendering default; width sizing,
+  bubbleScale, 3D/labels and edge clipping remain documented limitations.
+  (lib 0.125.51)
+
 ### Fixed
 
 - **Correct XLS Scatter semantics and honest Bubble fallback.** BIFF `BRAI` id 1/2

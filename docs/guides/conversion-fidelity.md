@@ -18,10 +18,12 @@ editor, dashboard tools and server routes.
   unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter
   and Radar plots render as native vectors; Scatter markers use real cell-based X
   values (BIFF `BRAI` id 1) with index spacing only when absent. A Scatter size
-  link (id 3) identifies a Bubble chart and retains an explicit accessible fallback
-  rather than dropping the size dimension; Bubble geometry and fallback X/size
-  columns remain unsupported. Other unsupported combinations retain an explicit
-  type label and accessible data table. DOC
+  link (id 3) produces native area-proportional Bubble circles and an accessible
+  Series/X/Y/Size table when at least one positive finite size resolves. Invalid
+  sizes draw no bubble; entirely unresolved sizes retain an explicit fallback.
+  The 12 pt maximum radius is a rendering default; width sizing, bubbleScale,
+  3D/labels and edge clipping remain unsupported. Other unsupported combinations
+  retain an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. Supported BIFF charts become
