@@ -16,7 +16,8 @@ editor, dashboard tools and server routes.
   Standalone XLS chart sheets become vector charts plus accessible data tables,
   with internal EXTERNSHEET source ranges resolved against workbook data sheets;
   unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter
-  and Radar plots render as native vectors; other unsupported combinations retain
+  and Radar plots render as native vectors; Scatter markers use real cell-based X
+  values with index spacing only when absent. Other unsupported combinations retain
   an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Real X values in XLS Scatter charts.** BIFF `AI rt=3` ranges, including
+  cross-sheet references, now drive marker positions and the numeric X scale.
+  Missing X ranges retain historical 1..n spacing; bubble sizes remain unsupported.
+  (lib 0.125.49)
+
+### Added
+
 - **Native vector XLS charts beyond columns.** Horizontal bars, lines, pies,
   areas, scatter plots and radar charts now render through the shared chart engine
   with preserved titles, categories, series and cross-sheet references. Surface,
