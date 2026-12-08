@@ -1203,6 +1203,195 @@ export const TOOLS: ToolData[] = [
     icon: "file-output",
   },
   {
+    slug: "pdf-vers-ods",
+    name: "PDF vers ODS",
+    category: "convert",
+    appHref: "/pdf-to-ods",
+    metaTitle: "Convertir un PDF en ODS (OpenDocument) | GigaPDF",
+    metaDescription:
+      "Transformez les tableaux d'un PDF en feuille de calcul ODS, prête pour vos formules dans Calc. Conversion gratuite, open source, sans filigrane.",
+    h1: "Convertir un PDF en feuille de calcul ODS pour votre suite OpenDocument",
+    intro: [
+      "Un tableau publié en PDF ressemble à une feuille de calcul, mais n'en est pas une : les chiffres y sont figés, impossibles à sommer, trier ou filtrer. GigaPDF les en extrait et reconstruit un classeur ODS, le format tableur de la famille OpenDocument, directement ouvrable dans Calc ou toute suite compatible — sans passer par Excel ni réimporter un format intermédiaire.",
+      "Le moteur repère les zones tabulaires de chaque page, restitue lignes et colonnes, puis écrit un document OpenDocument Spreadsheet conforme : vos valeurs redeviennent de vraies cellules, prêtes pour les formules, les tableaux croisés et les graphiques. Pour les PDF scannés, la chaîne complète existe aussi : l'OCR maison reconnaît d'abord le texte, l'export ODS prend le relais.",
+      "Choisir l'ODS, c'est choisir une norme ISO ouverte (ISO 26300) que vos outils liront encore dans vingt ans, sans dépendance à un éditeur. GigaPDF — open source, auto-hébergeable, sans filigrane — s'inscrit dans la même logique : vos données repassent du format figé au format libre, et le fichier produit vous appartient vraiment.",
+    ],
+    howTo: {
+      title: "Comment convertir un PDF en ODS",
+      steps: [
+        "Importez le PDF contenant vos tableaux dans votre espace GigaPDF.",
+        "Pour un document scanné, appliquez d'abord l'OCR afin de reconnaître le texte.",
+        "Choisissez l'export au format ODS dans le menu de conversion.",
+        "Le moteur détecte les tableaux et reconstruit lignes et colonnes en cellules.",
+        "Ouvrez le .ods dans Calc : les valeurs sont prêtes pour vos formules.",
+      ],
+    },
+    capabilities: [
+      "Extraction des tableaux PDF en cellules réelles, lignes et colonnes restituées",
+      "Classeur ODS conforme OpenDocument, ouvrable dans Calc et toute suite compatible",
+      "Valeurs directement exploitables : formules, tris, filtres, tableaux croisés",
+      "Chaîne scan → OCR maison → ODS pour les documents numérisés",
+      "Aucun filigrane sur le classeur produit",
+      "Alternatives au même endroit : XLSX pour Excel, CSV pour l'import brut",
+    ],
+    faq: [
+      {
+        question: "Quelle différence entre l'export ODS et l'export XLSX ?",
+        answer:
+          "Le contenu extrait est le même ; seul le conteneur change. L'ODS est le format natif des suites OpenDocument et une norme ISO ouverte ; le XLSX est le format d'Excel. Choisissez l'ODS si votre chaîne de travail est OpenDocument, le XLSX si vos destinataires sont sous Microsoft Office — les deux exports sont proposés côte à côte.",
+      },
+      {
+        question: "Mon tableau converti garde-t-il sa structure ?",
+        answer:
+          "Le moteur reconstruit les lignes et colonnes telles qu'elles apparaissent dans le PDF. Les tableaux simples — factures, relevés, listings — se récupèrent en général sans retouche ; les tableaux très fusionnés ou multi-niveaux peuvent demander quelques ajustements dans Calc, comme pour toute extraction depuis PDF.",
+      },
+      {
+        question: "Puis-je convertir un relevé scanné en ODS ?",
+        answer:
+          "Oui, en deux étapes dans GigaPDF : l'OCR d'abord, qui reconnaît le texte du scan dans de nombreuses langues et écritures, puis l'export ODS. Sans l'étape OCR, un scan ne contient aucun texte à placer dans les cellules.",
+      },
+      {
+        question: "Le fichier ODS s'ouvre-t-il dans Excel ?",
+        answer:
+          "Oui : Excel sait ouvrir les fichiers .ods, et toute suite respectant la norme ISO 26300 les lit également. Vous pouvez donc produire un ODS même pour des correspondants sous Microsoft Office — aucun format ne vous enferme.",
+      },
+    ],
+    useCases: [
+      "Récupérer un relevé bancaire ou une facture PDF en tableau Calc exploitable",
+      "Consolider des chiffres publiés en PDF dans un classeur OpenDocument de suivi",
+      "Extraire les tableaux de scans comptables via l'OCR puis les sommer dans Calc",
+    ],
+    relatedTools: ["pdf-vers-excel", "pdf-vers-csv", "opendocument-pdf", "ocr-pdf"],
+    relatedSolutions: ["experts-comptables", "ressources-humaines", "freelances"],
+    icon: "table",
+  },
+  {
+    slug: "pdf-vers-odp",
+    name: "PDF vers ODP",
+    category: "convert",
+    appHref: "/pdf-to-odp",
+    metaTitle: "Convertir un PDF en ODP (OpenDocument) | GigaPDF",
+    metaDescription:
+      "Transformez un PDF en présentation ODP modifiable dans Impress, diapositives et textes repris. Conversion gratuite, open source, sans filigrane.",
+    h1: "Convertir un PDF en présentation ODP modifiable dans Impress",
+    intro: [
+      "Récupérer une présentation diffusée en PDF pour la retravailler tient souvent du bricolage : captures d'écran des diapositives, texte retapé à la main, mise en page à refaire. L'export ODP de GigaPDF évite ce détour — il reconstruit une présentation OpenDocument dont chaque page devient une diapositive, avec son texte et ses images, prête à être remaniée dans Impress.",
+      "Le moteur analyse la structure du document — blocs de texte, images, composition des pages — et le traduit en diapositives OpenDocument Presentation. Le texte redevient éditable, les visuels restent à leur place, et vos modèles de diapositives peuvent ensuite s'appliquer à l'ensemble. Pour un PDF scanné, l'OCR maison fournit d'abord le texte avant conversion.",
+      "L'ODP est, comme l'ODT et l'ODS, une norme ISO ouverte : lisible par Impress, PowerPoint et toute suite compatible, aujourd'hui comme demain. GigaPDF complète cette liberté par des outils open source et auto-hébergeables : vos supports repassent du format de diffusion au format de travail, sans filigrane ni verrou.",
+    ],
+    howTo: {
+      title: "Comment convertir un PDF en ODP",
+      steps: [
+        "Importez le PDF de votre présentation dans votre espace GigaPDF.",
+        "S'il s'agit d'un scan, appliquez d'abord l'OCR pour reconnaître le texte.",
+        "Choisissez l'export au format ODP dans le menu de conversion.",
+        "Le moteur transforme chaque page en diapositive, texte et images repris.",
+        "Ouvrez le .odp dans Impress et retravaillez vos diapositives.",
+      ],
+    },
+    capabilities: [
+      "Chaque page PDF convertie en diapositive ODP éditable",
+      "Texte repris en zones modifiables, images conservées à leur position",
+      "Fichier OpenDocument Presentation conforme, lu par Impress et PowerPoint",
+      "Modèles de diapositives applicables après conversion dans votre suite",
+      "Chaîne scan → OCR maison → ODP pour les supports numérisés",
+      "Autres exports de présentation au même endroit : PPTX pour PowerPoint",
+    ],
+    faq: [
+      {
+        question: "Que devient la mise en page de mes diapositives ?",
+        answer:
+          "Le moteur convertit chaque page en diapositive en reprenant le texte et les images à leur position. Une présentation sobre se retravaille immédiatement ; un support très graphique peut mériter quelques retouches dans Impress — mais la base est là, sans rien retaper.",
+      },
+      {
+        question: "Pourquoi choisir l'ODP plutôt que le PPTX ?",
+        answer:
+          "Les deux exports existent côte à côte dans GigaPDF. L'ODP est le format natif d'Impress et une norme ISO ouverte, pérenne par construction ; le PPTX est le format de PowerPoint. Prenez l'ODP si votre suite est OpenDocument, le PPTX si vos collaborateurs sont sous Microsoft Office.",
+      },
+      {
+        question: "Le fichier ODP s'ouvre-t-il dans PowerPoint ?",
+        answer:
+          "Oui, PowerPoint ouvre les fichiers .odp comme toute suite respectant la norme ISO 26300. Produit dans GigaPDF, relu dans Impress, présenté depuis PowerPoint : le format OpenDocument circule sans verrou entre les outils.",
+      },
+      {
+        question: "Puis-je convertir des diapositives scannées ?",
+        answer:
+          "Oui, en chaînant l'OCR maison — qui reconnaît le texte de nombreuses langues et écritures — puis l'export ODP. Sans OCR préalable, un scan reste une image : il n'y a pas de texte à rendre modifiable dans les diapositives.",
+      },
+    ],
+    useCases: [
+      "Retravailler dans Impress une conférence diffusée uniquement en PDF",
+      "Actualiser un support de formation archivé en PDF sans le recréer de zéro",
+      "Convertir des diapositives scannées en ODP éditable via l'OCR intégré",
+    ],
+    relatedTools: ["pdf-vers-powerpoint", "pdf-vers-odt", "pdf-vers-ods", "opendocument-pdf"],
+    relatedSolutions: ["enseignants-formateurs", "education-etudiants", "freelances"],
+    icon: "presentation",
+  },
+  {
+    slug: "pdf-vers-csv",
+    name: "PDF vers CSV",
+    category: "convert",
+    appHref: "/pdf-to-csv",
+    metaTitle: "Convertir un PDF en CSV (tableur, données) | GigaPDF",
+    metaDescription:
+      "Extrayez les tableaux d'un PDF en fichier CSV UTF-8 conforme RFC 4180, prêt pour Excel, Calc ou vos scripts. Conversion gratuite et open source.",
+    h1: "Convertir les tableaux d'un PDF en CSV prêt à importer",
+    intro: [
+      "Le CSV reste l'espéranto des données : chaque tableur, base et script le lit sans discussion. Quand les chiffres sont enfermés dans un PDF — relevé, listing, rapport —, l'export CSV de GigaPDF en fait un fichier texte structuré, conforme à la RFC 4180 et encodé en UTF-8, importable partout sans conversion supplémentaire.",
+      "Le moteur repère les zones tabulaires du document et sérialise lignes et colonnes en valeurs séparées par des virgules, avec l'échappement correct des guillemets et des séparateurs : le fichier produit se réimporte proprement dans Excel, Calc, pandas ou votre ETL. Pour les PDF scannés, l'OCR maison extrait d'abord le texte, la conversion suit.",
+      "C'est l'export le plus léger de la famille : pas de styles, pas de formules, juste des données propres et portables. Et comme le reste de GigaPDF, il est gratuit, sans filigrane, et auto-hébergeable — vos chiffres sensibles peuvent être extraits sur votre propre serveur, sans quitter votre infrastructure.",
+    ],
+    howTo: {
+      title: "Comment convertir un PDF en CSV",
+      steps: [
+        "Importez le PDF contenant vos tableaux dans votre espace GigaPDF.",
+        "Pour un document scanné, appliquez d'abord l'OCR afin de reconnaître le texte.",
+        "Choisissez l'export au format CSV dans le menu de conversion.",
+        "Le moteur extrait les tableaux et les écrit en valeurs séparées par des virgules.",
+        "Importez le .csv dans votre tableur, votre base ou votre script.",
+      ],
+    },
+    capabilities: [
+      "Extraction des tableaux PDF en CSV UTF-8 conforme RFC 4180",
+      "Échappement correct des séparateurs et guillemets pour un réimport propre",
+      "Fichier lisible par Excel, Calc, pandas et tout outil de données",
+      "Chaîne scan → OCR maison → CSV pour les documents numérisés",
+      "Aucun filigrane, données exploitables immédiatement",
+      "Exports complémentaires au même endroit : ODS, XLSX, Markdown",
+    ],
+    faq: [
+      {
+        question: "Que contient exactement le fichier CSV produit ?",
+        answer:
+          "Les tableaux détectés dans le PDF, sérialisés en lignes de valeurs séparées par des virgules, encodés en UTF-8 selon la RFC 4180. Ni mise en forme ni formules : des données brutes et propres, précisément ce qu'attendent un tableur, une base ou un script.",
+      },
+      {
+        question: "Excel affiche mal les accents de mon CSV, pourquoi ?",
+        answer:
+          "Le fichier est encodé en UTF-8, la norme actuelle. Les versions récentes d'Excel le détectent seules ; pour les plus anciennes, importez via « Données → À partir d'un fichier texte/CSV » en précisant l'UTF-8 plutôt qu'en double-cliquant sur le fichier.",
+      },
+      {
+        question: "Puis-je convertir un tableau scanné en CSV ?",
+        answer:
+          "Oui, en deux étapes : l'OCR maison reconnaît d'abord le texte du scan — dans de nombreuses langues et écritures —, puis l'export CSV structure les tableaux. Sans OCR, un scan ne contient aucune donnée textuelle à extraire.",
+      },
+      {
+        question: "Quand préférer le CSV à l'ODS ou au XLSX ?",
+        answer:
+          "Quand la destination n'est pas un tableur mais une chaîne de traitement : import en base, script pandas, ETL, application métier. Le CSV est le plus portable et le plus simple à parser ; pour un travail direct dans Calc ou Excel, les exports ODS et XLSX conservent l'esprit feuille de calcul.",
+      },
+    ],
+    useCases: [
+      "Importer un relevé ou un listing PDF dans une base de données ou un ETL",
+      "Analyser dans pandas des tableaux publiés uniquement en PDF",
+      "Alimenter un tableur avec les chiffres de scans comptables reconnus par l'OCR",
+    ],
+    relatedTools: ["pdf-vers-excel", "pdf-vers-ods", "csv-vers-pdf", "ocr-pdf"],
+    relatedSolutions: ["experts-comptables", "freelances", "ressources-humaines"],
+    icon: "file-spreadsheet",
+  },
+  {
     slug: "html-vers-pdf",
     name: "HTML vers PDF",
     category: "convert",

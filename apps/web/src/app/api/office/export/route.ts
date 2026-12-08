@@ -54,6 +54,7 @@ import {
   OfficeConversionError,
   PDFEngineError,
   openDocument,
+  closeDocument,
   saveDocument,
   flattenForms,
   flattenAnnotations,
@@ -62,6 +63,7 @@ import { requireSession } from '@/lib/auth-helpers';
 import { serverLogger } from '@/lib/server-logger';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { PYTHON_BACKEND_URL } from '@/lib/python-backend-url';
+import { isPDFEncryptedError, pdfEncryptedResponse } from '../../pdf/encrypted-error';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -293,15 +295,29 @@ export async function POST(request: NextRequest): Promise<Response> {
   //        pdfjs would emit two text items at the same position.
   try {
     const handle = await openDocument(Buffer.from(pdfBytes));
-    flattenForms(handle);
-    flattenAnnotations(handle);
-    const flattened = await saveDocument(handle);
-    pdfBytes = new Uint8Array(flattened);
-    serverLogger.info('[api/office/export] PDF flattened before conversion', {
-      documentId,
-      flattenedSizeBytes: pdfBytes.byteLength,
-    });
+    try {
+      flattenForms(handle);
+      flattenAnnotations(handle);
+      const flattened = await saveDocument(handle);
+      pdfBytes = new Uint8Array(flattened);
+      serverLogger.info('[api/office/export] PDF flattened before conversion', {
+        documentId,
+        flattenedSizeBytes: pdfBytes.byteLength,
+      });
+    } finally {
+      // Free the WASM document even when a flatten pass throws (the step is
+      // non-fatal, but the handle must not leak). Idempotent via closedDocs.
+      closeDocument(handle);
+    }
   } catch (err: unknown) {
+    // An encrypted source can be neither flattened nor converted: fail fast
+    // with the shared password_required contract instead of a degraded export.
+    if (isPDFEncryptedError(err)) {
+      serverLogger.warn('[api/office/export] Encrypted PDF, password required', {
+        documentId,
+      });
+      return pdfEncryptedResponse();
+    }
     // Non-fatal: degraded export still works on the unflattened bytes,
     // duplication may reappear but the user gets a file. Log so we notice
     // recurring failures.

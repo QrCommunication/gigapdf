@@ -1168,6 +1168,195 @@ export const TOOLS: ToolData[] = [
     icon: "file-output",
   },
   {
+    slug: "pdf-to-ods",
+    name: "PDF to ODS",
+    category: "convert",
+    appHref: "/pdf-to-ods",
+    metaTitle: "Convert PDF to ODS (OpenDocument) | GigaPDF",
+    metaDescription:
+      "Turn the tables in a PDF into an ODS spreadsheet ready for your formulas in Calc. Free, open source conversion, no watermark.",
+    h1: "Convert a PDF to an ODS spreadsheet for your OpenDocument suite",
+    intro: [
+      "A table published in a PDF looks like a spreadsheet, but it isn't one: the numbers are frozen, impossible to sum, sort, or filter. GigaPDF extracts them and rebuilds an ODS workbook — the spreadsheet format of the OpenDocument family — that opens straight in Calc or any compatible suite, without detouring through Excel or re-importing an intermediate format.",
+      "The engine spots the tabular zones on each page, restores rows and columns, and writes a conformant OpenDocument Spreadsheet file: your values become real cells again, ready for formulas, pivot tables, and charts. For scanned PDFs, the full chain exists too: the in-house OCR recognizes the text first, the ODS export takes it from there.",
+      "Choosing ODS means choosing an open ISO standard (ISO 26300) your tools will still read in twenty years, with no vendor dependency. GigaPDF — open source, self-hostable, watermark-free — follows the same logic: your data moves from the frozen format back to the free one, and the file it produces genuinely belongs to you.",
+    ],
+    howTo: {
+      title: "How to convert a PDF to ODS",
+      steps: [
+        "Upload the PDF holding your tables to your workspace.",
+        "For a scanned document, apply OCR first to recognize the text.",
+        "Pick the ODS export in the conversion menu.",
+        "The engine detects the tables and rebuilds rows and columns as cells.",
+        "Open the .ods in Calc: the values are ready for your formulas.",
+      ],
+    },
+    capabilities: [
+      "PDF tables extracted into real cells, rows and columns restored",
+      "OpenDocument-conformant ODS workbook, opened by Calc and any compatible suite",
+      "Values immediately usable: formulas, sorting, filtering, pivot tables",
+      "Scan → in-house OCR → ODS chain for digitized documents",
+      "No watermark on the produced workbook",
+      "Alternatives in the same spot: XLSX for Excel, CSV for raw import",
+    ],
+    faq: [
+      {
+        question: "What's the difference between the ODS and XLSX exports?",
+        answer:
+          "The extracted content is the same; only the container changes. ODS is the native format of OpenDocument suites and an open ISO standard; XLSX is Excel's format. Pick ODS if your workflow is OpenDocument, XLSX if your recipients run Microsoft Office — both exports sit side by side.",
+      },
+      {
+        question: "Does my converted table keep its structure?",
+        answer:
+          "The engine rebuilds rows and columns as they appear in the PDF. Simple tables — invoices, statements, listings — usually come across without touch-ups; heavily merged or multi-level tables may need a few adjustments in Calc, as with any extraction out of PDF.",
+      },
+      {
+        question: "Can I convert a scanned statement to ODS?",
+        answer:
+          "Yes, in two steps inside GigaPDF: OCR first, which recognizes the scan's text across many languages and scripts, then the ODS export. Without the OCR step, a scan holds no text to place into cells.",
+      },
+      {
+        question: "Does the ODS file open in Excel?",
+        answer:
+          "Yes: Excel opens .ods files, and so does any suite honoring the ISO 26300 standard. You can produce an ODS even for correspondents on Microsoft Office — no format locks you in.",
+      },
+    ],
+    useCases: [
+      "Recover a bank statement or PDF invoice as a workable Calc table",
+      "Consolidate figures published as PDFs into an OpenDocument tracking workbook",
+      "Extract tables from accounting scans via OCR, then sum them in Calc",
+    ],
+    relatedTools: ["pdf-to-excel", "pdf-to-csv", "opendocument-pdf", "ocr-pdf"],
+    relatedSolutions: ["accountants", "human-resources", "freelancers"],
+    icon: "table",
+  },
+  {
+    slug: "pdf-to-odp",
+    name: "PDF to ODP",
+    category: "convert",
+    appHref: "/pdf-to-odp",
+    metaTitle: "Convert PDF to ODP (OpenDocument) | GigaPDF",
+    metaDescription:
+      "Turn a PDF into an editable ODP presentation for Impress, slides and text carried over. Free, open source conversion, no watermark.",
+    h1: "Convert a PDF to an ODP presentation, editable in Impress",
+    intro: [
+      "Reusing a presentation that only survives as a PDF usually means makeshift work: screenshots of the slides, text retyped by hand, the layout to rebuild. GigaPDF's ODP export skips that detour — it rebuilds an OpenDocument presentation where each page becomes a slide, with its text and images, ready to be reworked in Impress.",
+      "The engine analyzes the document's structure — text blocks, images, page composition — and translates it into OpenDocument Presentation slides. The text becomes editable again, the visuals stay in place, and your slide templates can then be applied across the deck. For a scanned PDF, the in-house OCR supplies the text before the conversion.",
+      "Like ODT and ODS, ODP is an open ISO standard: readable by Impress, PowerPoint, and any compatible suite, today and tomorrow. GigaPDF complements that freedom with open source, self-hostable tools: your decks move from the broadcast format back to the working one, without watermarks or locks.",
+    ],
+    howTo: {
+      title: "How to convert a PDF to ODP",
+      steps: [
+        "Upload the PDF of your presentation to your workspace.",
+        "If it's a scan, apply OCR first to recognize the text.",
+        "Pick the ODP export in the conversion menu.",
+        "The engine turns each page into a slide, text and images carried over.",
+        "Open the .odp in Impress and rework your slides.",
+      ],
+    },
+    capabilities: [
+      "Every PDF page converted into an editable ODP slide",
+      "Text restored as editable boxes, images kept in position",
+      "Conformant OpenDocument Presentation file, read by Impress and PowerPoint",
+      "Slide templates applicable after conversion in your suite",
+      "Scan → in-house OCR → ODP chain for digitized decks",
+      "Other presentation exports in the same spot: PPTX for PowerPoint",
+    ],
+    faq: [
+      {
+        question: "What happens to my slides' layout?",
+        answer:
+          "The engine converts each page into a slide, carrying text and images to their positions. A sober deck is immediately reworkable; a very graphic one may deserve a few touch-ups in Impress — but the groundwork is done, with nothing to retype.",
+      },
+      {
+        question: "Why pick ODP over PPTX?",
+        answer:
+          "Both exports sit side by side in GigaPDF. ODP is Impress's native format and an open ISO standard, perennial by design; PPTX is PowerPoint's format. Take ODP if your suite is OpenDocument, PPTX if your collaborators run Microsoft Office.",
+      },
+      {
+        question: "Does the ODP file open in PowerPoint?",
+        answer:
+          "Yes, PowerPoint opens .odp files like any suite honoring the ISO 26300 standard. Produced in GigaPDF, proofed in Impress, presented from PowerPoint: the OpenDocument format travels between tools without locks.",
+      },
+      {
+        question: "Can I convert scanned slides?",
+        answer:
+          "Yes, by chaining the in-house OCR — which recognizes text across many languages and scripts — then the ODP export. Without OCR first, a scan stays an image: there is no text to make editable on the slides.",
+      },
+    ],
+    useCases: [
+      "Rework in Impress a talk that was only distributed as a PDF",
+      "Update a training deck archived as a PDF without recreating it from scratch",
+      "Turn scanned slides into an editable ODP through the built-in OCR",
+    ],
+    relatedTools: ["pdf-to-powerpoint", "pdf-to-odt", "pdf-to-ods", "opendocument-pdf"],
+    relatedSolutions: ["teachers-trainers", "students", "freelancers"],
+    icon: "presentation",
+  },
+  {
+    slug: "pdf-to-csv",
+    name: "PDF to CSV",
+    category: "convert",
+    appHref: "/pdf-to-csv",
+    metaTitle: "Convert PDF to CSV (spreadsheet data) | GigaPDF",
+    metaDescription:
+      "Extract the tables from a PDF as a UTF-8 CSV file conforming to RFC 4180, ready for Excel, Calc, or your scripts. Free, open source.",
+    h1: "Convert the tables in a PDF to CSV, ready to import",
+    intro: [
+      "CSV remains the esperanto of data: every spreadsheet, database, and script reads it without discussion. When figures are locked inside a PDF — a statement, a listing, a report — GigaPDF's CSV export turns them into a structured text file, conforming to RFC 4180 and encoded in UTF-8, importable anywhere with no further conversion.",
+      "The engine spots the document's tabular zones and serializes rows and columns into comma-separated values, with proper escaping of quotes and separators: the resulting file re-imports cleanly into Excel, Calc, pandas, or your ETL. For scanned PDFs, the in-house OCR extracts the text first, then the conversion follows.",
+      "It's the lightest export of the family: no styles, no formulas, just clean, portable data. And like the rest of GigaPDF, it's free, watermark-free, and self-hostable — sensitive figures can be extracted on your own server, never leaving your infrastructure.",
+    ],
+    howTo: {
+      title: "How to convert a PDF to CSV",
+      steps: [
+        "Upload the PDF holding your tables to your workspace.",
+        "For a scanned document, apply OCR first to recognize the text.",
+        "Pick the CSV export in the conversion menu.",
+        "The engine extracts the tables and writes them as comma-separated values.",
+        "Import the .csv into your spreadsheet, database, or script.",
+      ],
+    },
+    capabilities: [
+      "PDF tables extracted as UTF-8 CSV conforming to RFC 4180",
+      "Proper escaping of separators and quotes for a clean re-import",
+      "File readable by Excel, Calc, pandas, and any data tool",
+      "Scan → in-house OCR → CSV chain for digitized documents",
+      "No watermark, data usable immediately",
+      "Companion exports in the same spot: ODS, XLSX, Markdown",
+    ],
+    faq: [
+      {
+        question: "What exactly does the produced CSV contain?",
+        answer:
+          "The tables detected in the PDF, serialized as lines of comma-separated values, UTF-8 encoded per RFC 4180. No formatting, no formulas: raw, clean data — precisely what a spreadsheet, a database, or a script expects.",
+      },
+      {
+        question: "Excel shows garbled accents in my CSV, why?",
+        answer:
+          "The file is UTF-8 encoded, the current standard. Recent Excel versions detect it on their own; for older ones, import via \u201cData \u2192 From Text/CSV\u201d and specify UTF-8 instead of double-clicking the file.",
+      },
+      {
+        question: "Can I convert a scanned table to CSV?",
+        answer:
+          "Yes, in two steps: the in-house OCR first recognizes the scan's text — across many languages and scripts — then the CSV export structures the tables. Without OCR, a scan holds no textual data to extract.",
+      },
+      {
+        question: "When should I prefer CSV over ODS or XLSX?",
+        answer:
+          "When the destination is not a spreadsheet but a processing pipeline: database import, a pandas script, an ETL, a business application. CSV is the most portable and the simplest to parse; for direct work in Calc or Excel, the ODS and XLSX exports keep the spreadsheet spirit.",
+      },
+    ],
+    useCases: [
+      "Import a PDF statement or listing into a database or an ETL",
+      "Analyze with pandas tables that were only published as a PDF",
+      "Feed a spreadsheet with figures from accounting scans recognized by OCR",
+    ],
+    relatedTools: ["pdf-to-excel", "pdf-to-ods", "csv-to-pdf", "ocr-pdf"],
+    relatedSolutions: ["accountants", "freelancers", "human-resources"],
+    icon: "file-spreadsheet",
+  },
+  {
     slug: "html-to-pdf",
     name: "HTML to PDF",
     category: "convert",

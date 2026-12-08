@@ -24,6 +24,7 @@
 import { NextResponse } from 'next/server';
 import {
   openDocument,
+  closeDocument,
   saveDocument,
   addPage,
   deletePage,
@@ -34,10 +35,12 @@ import {
   extractPages,
 } from '@giga-pdf/pdf-engine';
 import { PDFCorruptedError, PDFPageOutOfRangeError } from '@giga-pdf/pdf-engine';
+import type { PDFDocumentHandle } from '@giga-pdf/pdf-engine';
 import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isPDFEncryptedError, pdfEncryptedResponse } from '../encrypted-error';
 
 type Operation = 'add' | 'delete' | 'move' | 'rotate' | 'copy' | 'resize' | 'extract';
 
@@ -45,6 +48,8 @@ export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
   if (!authResult.ok) return authResult.response;
 
+  let handle: PDFDocumentHandle | null = null;
+  let resultHandle: PDFDocumentHandle | null = null;
   try {
     const formData = await request.formData();
 
@@ -92,11 +97,11 @@ export async function POST(request: Request): Promise<Response> {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const handle = await openDocument(buffer);
+    handle = await openDocument(buffer);
 
     // Operations mutate `handle` in place except `extract`, which produces a
     // fresh document. `resultHandle` tracks which one we save at the end.
-    let resultHandle = handle;
+    resultHandle = handle;
 
     switch (operation) {
       case 'add': {
@@ -227,6 +232,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
   } catch (error: unknown) {
+    if (isPDFEncryptedError(error)) return pdfEncryptedResponse();
     if (error instanceof PDFPageOutOfRangeError) {
       return NextResponse.json(
         { success: false, error: error.message },
@@ -245,5 +251,10 @@ export async function POST(request: Request): Promise<Response> {
       { success: false, error: 'Failed to perform page operation.' },
       { status: 500 },
     );
+  } finally {
+    // Free the WASM document(s) on every path — `extract` produced a second
+    // document that must be freed too (closeDocument is idempotent).
+    if (resultHandle && resultHandle !== handle) closeDocument(resultHandle);
+    if (handle) closeDocument(handle);
   }
 }

@@ -279,6 +279,11 @@ const TOOLBAR_FORMAT_TO_TEXT_FORMAT: Record<ToolbarFormatAction, TextFormatActio
   "align-right": "alignRight",
 };
 
+// Indexation OCR (#85) : taille de la fenêtre de pages envoyée par POST
+// /api/pdf/ocr-page. Bornée côté route (MAX_OCR_PAGES_PER_REQUEST = 20) —
+// garder les deux en phase.
+const OCR_INDEX_WINDOW_SIZE = 20;
+
 // Universal export menu (#84): the editable formats the GigaPDF SDK lowers the
 // current document into, with their menu icon + i18n key (under `editor.office`).
 const SDK_EXPORT_ITEMS: ReadonlyArray<{
@@ -548,6 +553,15 @@ export default function EditorPage() {
   // True while the current page is being OCR'd + ingested into the semantic
   // index (#85) — disables the toolbar button to prevent overlapping runs.
   const [indexOcrBusy, setIndexOcrBusy] = useState(false);
+  // Progression de l'indexation OCR : pages déjà OCRisées / total du document.
+  // null hors run — l'indicateur du header ne s'affiche que pendant le run.
+  const [indexOcrProgress, setIndexOcrProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  // AbortController du run OCR en vol : annulé au démontage (pattern
+  // `cancelled` des effects ci-dessous) et remplacé si un nouveau run démarre.
+  const indexOcrAbortRef = useRef<AbortController | null>(null);
 
   // Content modifications — backed by localStorage so a reload during the
   // 2s save debounce window doesn't drop user edits. The cache is scoped to
@@ -626,6 +640,8 @@ export default function EditorPage() {
     restoreLayers,
     embeddedFiles,
     flattenedPdfFile,
+    pageHydrationErrors,
+    retryPageHydration,
   } = useDocument({ storedDocumentId, flatten: true, visiblePages });
 
   // ── Continuous vs single view ─────────────────────────────────────────────
@@ -3696,42 +3712,105 @@ export default function EditorPage() {
     [getPreparedBlob, adoptModifiedPdf, effectivePageIndex, strokeColor, strokeWidth, toast, t]
   );
 
+  // Annule le run OCR en vol au démontage : une fenêtre réseau qui répond
+  // après le départ de l'utilisateur ne doit ni indexer un document quitté,
+  // ni afficher un toast orphelin, ni setter l'état d'un composant mort.
+  useEffect(() => {
+    return () => {
+      indexOcrAbortRef.current?.abort();
+    };
+  }, []);
+
   // On-demand OCR + semantic indexing of the document (#85). Runs OCR on the
   // in-memory PDF blob (single source of truth), then ships the resulting
   // blocks to the backend pgvector index. The whole document is indexed because
   // the backend ingestion REPLACES the document's index — sending one page
   // would drop the others. Non-blocking UI: a busy flag disables the button.
+  //
+  // Découpage borné : la route accepte une fenêtre `pages` (1-based, ≤
+  // OCR_INDEX_WINDOW_SIZE pages par requête, champ répété) traitée en UN appel
+  // moteur. Le client envoie donc le binaire UNE fois par fenêtre — 3 uploads
+  // pour 45 pages au lieu de 45 —, séquentiellement (agrégation ordonnée
+  // garantie, aucune requête ne boucle tout le document côté serveur →
+  // timeouts bornés, progression observable en pages réellement terminées).
+  // L'indexation backend finale reste UNIQUE, une fois TOUTES les fenêtres
+  // réussies : un échec intermédiaire n'indexe jamais un résultat partiel
+  // (le REPLACE backend le présenterait comme complet).
   const handleIndexOcr = useCallback(() => {
     const pdfFile = currentPdfFileRef.current;
     if (!pdfFile || !storedDocumentId) return;
 
     void (async () => {
+      // Remplace un run encore en vol (le bouton est normalement désactivé,
+      // mais le garde-fou coûte une ligne).
+      indexOcrAbortRef.current?.abort();
+      const abort = new AbortController();
+      indexOcrAbortRef.current = abort;
+
+      const total = pagesRef.current.length;
       setIndexOcrBusy(true);
+      setIndexOcrProgress({ done: 0, total });
       try {
         const token = await getAuthToken();
-        const form = new FormData();
-        form.append("file", pdfFile, pdfFile.name);
-        // `page` omitted → OCR every page (full, consistent index).
-        form.append("granularity", "line");
+        const blocks: Array<{
+          page: number;
+          text: string;
+          bbox: { x: number; y: number; w: number; h: number };
+        }> = [];
+        let done = 0;
 
-        const res = await fetch("/api/pdf/ocr-page", {
-          method: "POST",
-          credentials: "include",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          body: form,
-        });
-        if (!res.ok) {
-          throw new Error(`OCR route returned ${res.status}`);
+        for (
+          let windowStart = 1;
+          windowStart <= total;
+          windowStart += OCR_INDEX_WINDOW_SIZE
+        ) {
+          if (abort.signal.aborted) {
+            throw new DOMException("OCR index run aborted", "AbortError");
+          }
+          const windowEnd = Math.min(
+            windowStart + OCR_INDEX_WINDOW_SIZE - 1,
+            total
+          );
+          const form = new FormData();
+          form.append("file", pdfFile, pdfFile.name);
+          for (let page = windowStart; page <= windowEnd; page++) {
+            form.append("pages", String(page));
+          }
+          form.append("granularity", "line");
+
+          const res = await fetch("/api/pdf/ocr-page", {
+            method: "POST",
+            credentials: "include",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            body: form,
+            signal: abort.signal,
+          });
+          if (!res.ok) {
+            throw new Error(
+              `OCR route returned ${res.status} on pages ${windowStart}-${windowEnd}/${total}`
+            );
+          }
+          const data = (await res.json()) as {
+            success: boolean;
+            blocks?: Array<{
+              page: number;
+              text: string;
+              bbox: { x: number; y: number; w: number; h: number };
+            }>;
+            pagesProcessed?: number;
+          };
+          if (data.success === false) {
+            throw new Error(
+              `OCR route reported failure on pages ${windowStart}-${windowEnd}/${total}`
+            );
+          }
+          blocks.push(...(data.blocks ?? []));
+          // Progression en pages réellement terminées (pagesProcessed de la
+          // route), pas en requêtes.
+          done += data.pagesProcessed ?? windowEnd - windowStart + 1;
+          setIndexOcrProgress({ done, total });
         }
-        const data = (await res.json()) as {
-          success: boolean;
-          blocks: Array<{
-            page: number;
-            text: string;
-            bbox: { x: number; y: number; w: number; h: number };
-          }>;
-        };
-        const blocks = data.blocks ?? [];
+
         if (blocks.length === 0) {
           toast({
             title: t("indexOcr.emptyTitle"),
@@ -3755,14 +3834,25 @@ export default function EditorPage() {
           }),
         });
       } catch (err) {
-        clientLogger.error("[editor] OCR index failed:", err);
-        toast({
-          title: t("indexOcr.errorTitle"),
-          description: t("indexOcr.errorDescription"),
-          variant: "destructive",
-        });
+        // Annulation (démontage ou run remplacé) : silencieux, ce n'est pas
+        // une erreur. Tout autre échec (réseau, 4xx/5xx d'une fenêtre) est
+        // remonté — et rien n'a été indexé.
+        if (!abort.signal.aborted) {
+          clientLogger.error("[editor] OCR index failed:", err);
+          toast({
+            title: t("indexOcr.errorTitle"),
+            description: t("indexOcr.errorDescription"),
+            variant: "destructive",
+          });
+        }
       } finally {
-        setIndexOcrBusy(false);
+        // Ne relâche busy/progress que si CE run est encore le run courant :
+        // un run remplacé ne doit pas éteindre l'indicateur de son successeur.
+        if (indexOcrAbortRef.current === abort) {
+          indexOcrAbortRef.current = null;
+          setIndexOcrBusy(false);
+          setIndexOcrProgress(null);
+        }
       }
     })();
   }, [storedDocumentId, toast, t]);
@@ -5158,6 +5248,10 @@ export default function EditorPage() {
       }
     : undefined;
 
+  const hydrationErrorPages = Object.keys(pageHydrationErrors)
+    .map(Number)
+    .sort((a, b) => a - b);
+
   // Format de la dernière sauvegarde
   const lastSavedText = lastSaved
     ? t("lastSaved", {
@@ -5187,6 +5281,31 @@ export default function EditorPage() {
           <span>{t("collab.documentUpdated")}</span>
           <Button size="sm" variant="outline" onClick={performRemoteReload}>
             {t("collab.reload")}
+          </Button>
+        </div>
+      ) : null}
+
+      {hydrationErrorPages.length > 0 ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-center gap-2 border-b border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="font-medium">{t("pageHydration.title")}</span>
+          <span>
+            {t("pageHydration.description", {
+              pages: hydrationErrorPages.join(", "),
+            })}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              hydrationErrorPages.forEach((pageNumber) => retryPageHydration(pageNumber))
+            }
+          >
+            {t("pageHydration.retry")}
           </Button>
         </div>
       ) : null}
@@ -5269,6 +5388,22 @@ export default function EditorPage() {
               <WifiOff className="h-3.5 w-3.5 text-red-500" />
             )}
           </div>
+
+          {/* Progression de l'indexation OCR (#85) — affichée dans la zone de
+              statut existante du header, uniquement pendant le run. Libellé
+              neutre (pas de nouvelle clé i18n) : « OCR 3/25 ». */}
+          {indexOcrProgress ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="text-muted-foreground flex items-center gap-1.5 text-xs"
+            >
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <span>
+                OCR {indexOcrProgress.done}/{indexOcrProgress.total}
+              </span>
+            </div>
+          ) : null}
 
           {/* Below md these three actions collapse into the "Actions document"
               menu (mirror items marked md:hidden inside it) to keep the header

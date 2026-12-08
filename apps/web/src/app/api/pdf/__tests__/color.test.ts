@@ -42,6 +42,7 @@ const engine = vi.hoisted(() => ({
   setOverprint: vi.fn(),
   save: vi.fn(),
   close: vi.fn(),
+  encryptionInfo: vi.fn(),
   open: vi.fn(),
   loadDefault: vi.fn(),
 }));
@@ -143,7 +144,8 @@ describe('POST /api/pdf/color', () => {
       save: engine.save,
       close: engine.close,
     });
-    engine.loadDefault.mockResolvedValue({ open: engine.open });
+    engine.encryptionInfo.mockReturnValue({ encrypted: false });
+    engine.loadDefault.mockResolvedValue({ open: engine.open, encryptionInfo: engine.encryptionInfo });
   });
 
   // ── Auth + input guards ─────────────────────────────────────────────────────
@@ -153,6 +155,31 @@ describe('POST /api/pdf/color', () => {
     const res = await POST(makeColorRequest([{ key: 'operation', value: 'fill' }]));
     expect(res.status).toBe(401);
     expect(engine.open).not.toHaveBeenCalled();
+  });
+
+  it('maps an encrypted PDF to 422 password_required (never opened, never closed)', async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const res = await POST(
+      makeColorRequest([
+        { key: 'operation', value: 'fill' },
+        {
+          key: 'payload',
+          value: JSON.stringify({
+            rect: { x: 40, y: 700, w: 200, h: 40 },
+            color: { space: 'cmyk', c: 0.1, m: 0.8, y: 0.9, k: 0 },
+            opacity: 0.5,
+          }),
+        },
+      ]),
+    );
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
   });
 
   it('returns 400 when no file is supplied', async () => {

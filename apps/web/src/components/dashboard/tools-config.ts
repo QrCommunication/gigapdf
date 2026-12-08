@@ -9,6 +9,7 @@
  * `tools.<id>` (e.g. `tools.split.actionButton`).
  */
 
+import { SCRIPT_CHOICES, SCRIPTS_FOR_CHOICE, type ScriptChoice } from "@/lib/ocr-scripts";
 import type { ToolConfig } from "./tool-runner-types";
 
 /** 100 MB, mirrors the multi-file backend cap. */
@@ -129,6 +130,31 @@ function serializePageNumbers(raw: string): string {
   // De-duplicate while preserving order.
   const unique = [...new Set(pages)];
   return unique.length > 0 ? JSON.stringify(unique) : "";
+}
+
+/**
+ * i18n key for a script option label ("latin" → "scriptLatin",
+ * "chinese_simplified" → "scriptChineseSimplified"), resolved in the tool's
+ * `tools.ocr` namespace — same PascalCase convention as `languageFraEng`.
+ */
+function scriptLabelKey(value: string): string {
+  const pascal = value
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join("");
+  return `script${pascal}`;
+}
+
+/**
+ * Serialize a script choice into the JSON token array the OCR route expects
+ * in its `scripts` field (parseScripts). Unknown values fall back to Latin,
+ * which is also the effective behaviour the tool had before this field
+ * existed (lang "fra+eng" mapped to ["alpha"] server-side).
+ */
+function serializeScripts(raw: string): string {
+  const scripts =
+    SCRIPTS_FOR_CHOICE[raw as ScriptChoice] ?? SCRIPTS_FOR_CHOICE.latin;
+  return JSON.stringify(scripts);
 }
 
 export const TOOL_CONFIGS = {
@@ -548,6 +574,22 @@ export const TOOL_CONFIGS = {
     maxTotalBytes: MAX_250MB,
     constants: [{ name: "output", value: "searchable" }],
     fields: [
+      {
+        // Writing system recognized by the OCR engine. Reuses SCRIPT_CHOICES
+        // (lib/ocr-scripts) — the same source as the editor and GED dialogs —
+        // so non-Latin scans (Cyrillic, Arabic, CJK…) get the right recognizer
+        // instead of the service's error-prone per-line auto-selection.
+        type: "select",
+        name: "scripts",
+        labelKey: "scriptLabel",
+        descriptionKey: "scriptDescription",
+        defaultValue: "latin",
+        options: SCRIPT_CHOICES.map((choice) => ({
+          value: choice.value,
+          labelKey: scriptLabelKey(choice.value),
+        })),
+        serialize: serializeScripts,
+      },
       {
         type: "select",
         name: "lang",

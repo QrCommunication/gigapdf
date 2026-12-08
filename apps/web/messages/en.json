@@ -2066,6 +2066,11 @@
       "autoDetect": "Detect PII",
       "autoHint": "Automatically detect emails, phones, IBANs, cards and IDs (SSN/SIREN) and redact them"
     },
+    "pageHydration": {
+      "title": "Some pages could not be loaded.",
+      "description": "Affected pages: {pages}. Check your connection and try again.",
+      "retry": "Retry loading"
+    },
     "indexOcr": {
       "indexedTitle": "Document indexed",
       "indexedDescription": "{count} text blocks were added to semantic search.",
@@ -4529,6 +4534,20 @@
       "languageDeu": "German",
       "languageSpa": "Spanish",
       "languageIta": "Italian",
+      "scriptLabel": "Writing system",
+      "scriptDescription": "Pick the document’s writing system to force the right recognition model.",
+      "scriptLatin": "Latin",
+      "scriptCyrillic": "Cyrillic",
+      "scriptArabic": "Arabic",
+      "scriptHebrew": "Hebrew",
+      "scriptDevanagari": "Devanagari",
+      "scriptTamil": "Tamil",
+      "scriptTelugu": "Telugu",
+      "scriptKannada": "Kannada",
+      "scriptChineseSimplified": "Chinese (Simplified)",
+      "scriptChineseTraditional": "Chinese (Traditional)",
+      "scriptJapanese": "Japanese",
+      "scriptKorean": "Korean",
       "handwritingLabel": "Handwriting recognition",
       "handwritingDescription": "Enable if the document contains handwritten notes."
     },

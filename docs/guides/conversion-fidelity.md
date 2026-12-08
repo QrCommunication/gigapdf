@@ -10,8 +10,18 @@ editor, dashboard tools and server routes.
 - Export from the current model: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, HTML, RTF,
   Markdown, CSV, EPUB and plain text.
 - Existing DOC/XLS/PPT readers preserve the structures the engine understands:
-  typed cells, formatting, images, tables, notes and slide/master content. BIFF
-  column charts become vector graphics plus an accessible data table.
+  typed cells, formatting, images, tables, notes and slide/master content. DOC
+  field instructions are removed while their cached results and every picture
+  placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
+  colours resolve through the document colour scheme. BIFF column charts become
+  vector graphics plus an accessible data table.
+- ODT/ODS repeated spaces, tabs and line breaks survive import and export through
+  the ODF whitespace elements. XLSX inline-string padding is retained and simple
+  OpenFormula cell/range references are normalized to Excel A1 syntax on export.
+- PDF reconstruction restores graphics/text state and all clipping levels across
+  `q`/`Q`, propagates explicit parent clips into Form XObjects, and does not expose
+  clip-only paths as editable shapes. Multi-page TIFF is rejected explicitly until
+  all pages can be preserved.
 - Image alternative text survives Office, RTF and tagged-PDF round-trips. `alt` is
   read from the figure structure and shown in the editor.
 - PDF→model→PDF retains reusable embedded TrueType/OpenType programs, their raw
@@ -30,6 +40,23 @@ export alone does not prove visual equivalence; visual checks compare page image
 text positions and clipping. Do not describe a format as pixel-perfect merely
 because its content survives. Animations, editable pivot caches and non-column
 legacy XLS chart types remain documented limitations.
+
+### Encrypted PDF input
+
+The Next.js PDF mutation routes and Office export's flattening step report an
+encrypted input as HTTP **422** with a stable machine-readable code rather than a
+generic server error:
+
+```json
+{
+  "success": false,
+  "code": "password_required",
+  "error": "PDF is encrypted. Provide a password to decrypt it first."
+}
+```
+
+Decrypt the file through the password flow before retrying the operation. Password
+management and encryption routes keep their own more specific contracts.
 
 ## Edit an image's alternative text
 
@@ -89,6 +116,13 @@ all others. `POST /api/pdf/parse-from-s3` accepts an optional non-empty `pages`
 array of 1-based integers and reports the remaining `pendingPages`. Visible pages
 hydrate on demand with request deduplication, and backend user elements are
 merged only for loaded pages rather than through an N+1 initial request loop.
+A failed visible-page hydration retries at most three times with 500/1000 ms
+backoff, then leaves the shell in place and lists the affected page in an editor
+alert with a manual retry. The active-document background renderer cache shares
+in-flight loads, retains at most two documents and disposes idle WASM renderers
+after 60 seconds. Whole-document OCR indexing uses sequential windows of at most
+20 pages, reports pages actually completed and indexes only after all windows
+succeed; closing the editor aborts the in-flight request.
 
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the

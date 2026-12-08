@@ -25,6 +25,9 @@ import { useCollaborationStore } from "@giga-pdf/editor";
 // Shared PDF-background builder — the same index-0 FabricImage construction the
 // continuous-view PageCanvasHost uses, so the logic lives in one place.
 import { addPdfBackground, backgroundRenderScale } from "./lib/pdf-background";
+// Interface structurelle du renderer partagé (même abstraction que le pool de
+// la vue continue) — import type-only, aucune évaluation runtime du module.
+import type { SharedRenderer } from "./lib/page-render-pool";
 // Single canonical element-overlay renderer. In the continuous (Word-like)
 // view, the active page mounts this same EditorCanvas in `embedded` mode, so the
 // editable Fabric overlay is built identically there — never duplicated. The
@@ -678,6 +681,200 @@ function removeFieldHitTwin(canvas: FabricCanvas, elementId: string): void {
   if (twin) canvas.remove(twin);
 }
 
+// ─── Cache borné des documents PDF (fond de page) ───────────────────────────
+// Avant ce cache, CHAQUE loadPage (chaque activation de page) refaisait
+// GET /documents/{id}/download + arrayBuffer + new PDFRenderer + loadDocument :
+// sur un scan de 800 pages, chaque clic retéléchargeait et reparsait tout le
+// PDF. Ici, UN téléchargement + UN document parsé par documentId sont partagés
+// par tous les EditorCanvas (la vue continue en REMONTE un à chaque page
+// active, d'où un cache module-level et non un ref de composant).
+//
+// Le partage du renderer est sûr : renderPageToDataURL est synchrone à
+// travers l'appel WASM (le seul await intervient après production des bytes
+// PNG), et le PageRenderPool partage déjà UN renderer entre toutes les pages
+// inactives de la vue continue.
+//
+// Garde-fous :
+//  - borné à PDF_DOCUMENT_CACHE_MAX documents (LRU sur les buckets sans
+//    consommateur monté) — pas de cache global illimité ;
+//  - chaque EditorCanvas monté RETIENT son document ; quand le dernier
+//    consommateur démonte, le renderer WASM est disposé après un TTL
+//    d'oisiveté (couvre le remontage quasi-immédiat des changements de page,
+//    libère la mémoire à la fermeture de l'éditeur) ;
+//  - la promesse de chargement est PARTAGÉE (concurrence dédupliquée) et une
+//    promesse rejetée est PURGÉE immédiatement pour permettre le retry ;
+//  - le dispose est différé tant qu'un render est en vol sur le renderer.
+
+interface CachedPdfDocument {
+  renderer: SharedRenderer;
+  /** Renders en vol sur le renderer partagé — dispose différé tant que > 0. */
+  activeRenders: number;
+}
+
+interface PdfDocumentBucket {
+  /** EditorCanvas montés consommant ce document. */
+  refs: number;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+  /** Promesse partagée de chargement (fetch + parse dédupliqués). */
+  entry: Promise<CachedPdfDocument> | null;
+}
+
+/** Nombre max de documents conservés (courant + précédent). */
+const PDF_DOCUMENT_CACHE_MAX = 2;
+/** Délai après le dernier démontage avant dispose du renderer WASM. */
+const PDF_DOCUMENT_IDLE_DISPOSE_MS = 60_000;
+
+const pdfDocumentBuckets = new Map<string, PdfDocumentBucket>();
+
+async function disposePdfDocumentBucket(
+  docId: string,
+  bucket: PdfDocumentBucket,
+): Promise<void> {
+  if (pdfDocumentBuckets.get(docId) === bucket) {
+    pdfDocumentBuckets.delete(docId);
+  }
+  if (bucket.idleTimer) {
+    clearTimeout(bucket.idleTimer);
+    bucket.idleTimer = null;
+  }
+  const entry = await (bucket.entry ?? Promise.resolve(null)).catch(() => null);
+  if (entry) {
+    try {
+      entry.renderer.dispose();
+    } catch (err) {
+      clientLogger.warn("[EditorCanvas] PDF cache renderer dispose failed:", err);
+    }
+  }
+}
+
+function schedulePdfDocumentDispose(docId: string, bucket: PdfDocumentBucket): void {
+  if (bucket.idleTimer) clearTimeout(bucket.idleTimer);
+  bucket.idleTimer = setTimeout(() => {
+    bucket.idleTimer = null;
+    requestPdfDocumentDispose(docId, bucket);
+  }, PDF_DOCUMENT_IDLE_DISPOSE_MS);
+}
+
+/** Dispose le bucket si plus personne ne le consomme ; diffère sinon. */
+function requestPdfDocumentDispose(docId: string, bucket: PdfDocumentBucket): void {
+  if (bucket.refs > 0) return;
+  if (bucket.idleTimer) {
+    clearTimeout(bucket.idleTimer);
+    bucket.idleTimer = null;
+  }
+  const entry = bucket.entry;
+  if (!entry) {
+    void disposePdfDocumentBucket(docId, bucket);
+    return;
+  }
+  void entry.then(
+    (loaded) => {
+      if (bucket.refs > 0) return; // re-consommé entre-temps
+      if (loaded.activeRenders > 0) {
+        // Un render est encore en vol sur le renderer partagé : réessayer.
+        schedulePdfDocumentDispose(docId, bucket);
+        return;
+      }
+      void disposePdfDocumentBucket(docId, bucket);
+    },
+    () => void disposePdfDocumentBucket(docId, bucket),
+  );
+}
+
+function pdfDocumentBucketFor(docId: string): PdfDocumentBucket {
+  const existing = pdfDocumentBuckets.get(docId);
+  if (existing) {
+    // LRU : rafraîchir la position du bucket.
+    pdfDocumentBuckets.delete(docId);
+    pdfDocumentBuckets.set(docId, existing);
+    return existing;
+  }
+  const bucket: PdfDocumentBucket = { refs: 0, idleTimer: null, entry: null };
+  pdfDocumentBuckets.set(docId, bucket);
+  // Cap borné : évincer le plus ancien bucket sans consommateur monté.
+  while (pdfDocumentBuckets.size > PDF_DOCUMENT_CACHE_MAX) {
+    let evicted = false;
+    for (const [id, other] of pdfDocumentBuckets) {
+      if (id !== docId && other.refs === 0) {
+        requestPdfDocumentDispose(id, other);
+        evicted = true;
+        break;
+      }
+    }
+    if (!evicted) break;
+  }
+  return bucket;
+}
+
+/**
+ * Document PDF partagé pour `docId` : UN fetch + UN parse par document, la
+ * promesse en vol étant dédupliquée entre appelants concurrents. Une promesse
+ * rejetée est purgée du cache — l'appel suivant retente le téléchargement.
+ */
+function getPdfDocument(docId: string): Promise<CachedPdfDocument> {
+  const bucket = pdfDocumentBucketFor(docId);
+  if (!bucket.entry) {
+    const pending = (async (): Promise<CachedPdfDocument> => {
+      const { getAuthToken } = await import("@/lib/api");
+      const token = await getAuthToken();
+      const response = await fetch(
+        `/backend-api/api/v1/documents/${docId}/download`,
+        {
+          credentials: "include",
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        },
+      );
+      if (!response.ok) {
+        throw new Error(`PDF download failed (HTTP ${response.status})`);
+      }
+      const arrayBuffer = await response.arrayBuffer();
+      // Import dynamique pour éviter les problèmes SSR
+      const { PDFRenderer } = await import("@giga-pdf/canvas");
+      const renderer: SharedRenderer = new PDFRenderer();
+      try {
+        await renderer.loadDocument(arrayBuffer);
+      } catch (loadErr) {
+        // Ne jamais cacher un renderer dont le document n'a pas pu s'ouvrir.
+        renderer.dispose();
+        throw loadErr;
+      }
+      return { renderer, activeRenders: 0 };
+    })();
+    bucket.entry = pending;
+    pending.catch(() => {
+      if (bucket.entry === pending) bucket.entry = null;
+    });
+  }
+  return bucket.entry;
+}
+
+/** Retient le document tant qu'un EditorCanvas consommateur est monté. */
+function retainPdfDocument(docId: string): void {
+  const bucket = pdfDocumentBucketFor(docId);
+  bucket.refs += 1;
+  if (bucket.idleTimer) {
+    clearTimeout(bucket.idleTimer);
+    bucket.idleTimer = null;
+  }
+}
+
+function releasePdfDocument(docId: string): void {
+  const bucket = pdfDocumentBuckets.get(docId);
+  if (!bucket || bucket.refs <= 0) return;
+  bucket.refs -= 1;
+  if (bucket.refs === 0) {
+    schedulePdfDocumentDispose(docId, bucket);
+  }
+}
+
+/** @internal Tests uniquement : vide le cache module-level (isolation). */
+export async function __clearPdfDocumentCacheForTests(): Promise<void> {
+  for (const [docId, bucket] of Array.from(pdfDocumentBuckets.entries())) {
+    bucket.refs = 0;
+    await disposePdfDocumentBucket(docId, bucket);
+  }
+}
+
 /**
  * Canvas de l'éditeur PDF avec support Fabric.js.
  * Chaque élément est indépendant et éditable.
@@ -911,6 +1108,16 @@ export function EditorCanvas({
       setRadioPrompt({ x, y });
     };
   });
+
+  // Retient le document PDF partagé tant que CET EditorCanvas est monté : le
+  // cache module-level ne dispose le renderer WASM qu'après démontage du
+  // dernier consommateur (+ TTL d'oisiveté), ce qui couvre le remontage
+  // quasi-immédiat des changements de page en vue continue.
+  useEffect(() => {
+    if (!documentId) return;
+    retainPdfDocument(documentId);
+    return () => releasePdfDocument(documentId);
+  }, [documentId]);
 
   // Historique pour undo/redo
   const [historyStack, setHistoryStack] = useState<string[]>([]);
@@ -3092,19 +3299,12 @@ export function EditorCanvas({
       const docId = documentIdRef.current;
       if (docId) {
         try {
-          const pdfUrl = `/backend-api/api/v1/documents/${docId}/download`;
-          const { getAuthToken } = await import("@/lib/api");
-          const token = await getAuthToken();
-          const response = await fetch(pdfUrl, {
-            credentials: "include",
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          });
-          if (response.ok) {
-            const arrayBuffer = await response.arrayBuffer();
-            // Import dynamique pour éviter les problèmes SSR
-            const { PDFRenderer } = await import("@giga-pdf/canvas");
-            const renderer = new PDFRenderer();
-            await renderer.loadDocument(arrayBuffer);
+          // Document partagé via le cache module-level : UN fetch + UN parse
+          // par documentId, réutilisé à chaque changement de page.
+          const pdfDoc = await getPdfDocument(docId);
+          pdfDoc.activeRenders += 1;
+          try {
+            const renderer = pdfDoc.renderer;
             // Rendre à une résolution plus élevée (HiDPI) pour un rendu net,
             // puis réduire l'image via scaleX/scaleY pour garder les dimensions PDF correctes.
             const renderScale = backgroundRenderScale(window.devicePixelRatio);
@@ -3138,7 +3338,9 @@ export function EditorCanvas({
                   ...(headerFooterActiveRef.current
                     ? { excludeMarkedContent: true }
                     : {}),
-                });
+                  // SharedRenderer (interface du pool) ne déclare pas
+                  // `excludeMarkedContent` ; le PDFRenderer concret l'accepte.
+                } as Parameters<SharedRenderer["renderPageToDataURL"]>[1]);
 
                 if (!dataUrl || typeof dataUrl !== "string" || dataUrl.length < MIN_VALID_DATA_URL_LENGTH) {
                   return false;
@@ -3167,11 +3369,14 @@ export function EditorCanvas({
               bgOk = await tryRenderBackground(false);
             }
 
-            renderer.dispose();
-
+            // PAS de renderer.dispose() ici : le renderer est partagé via le
+            // cache module-level et disposé uniquement quand plus aucun
+            // EditorCanvas ne consomme ce document (TTL d'oisiveté / LRU).
             if (!bgOk) {
               clientLogger.warn("[EditorCanvas] PDF background render failed after fallback");
             }
+          } finally {
+            pdfDoc.activeRenders -= 1;
           }
         } catch (e) {
           clientLogger.warn("[EditorCanvas] Could not render PDF background:", e);

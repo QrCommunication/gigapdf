@@ -41,12 +41,20 @@ vi.mock('@giga-pdf/pdf-engine', () => {
       this.name = 'PDFCorruptedError';
     }
   };
+  const PDFEncryptedError = class PDFEncryptedError extends Error {
+    constructor(message = 'encrypted') {
+      super(message);
+      this.name = 'PDFEncryptedError';
+    }
+  };
   return {
     openDocument: vi.fn(),
+    closeDocument: vi.fn(),
     saveDocument: vi.fn(),
     getMetadata: vi.fn(),
     setMetadata: vi.fn(),
     PDFCorruptedError,
+    PDFEncryptedError,
   };
 });
 
@@ -66,6 +74,7 @@ vi.mock('server-only', () => ({}));
 import { POST as metadataPOST } from '../metadata/route';
 import {
   openDocument,
+  closeDocument,
   saveDocument,
   getMetadata,
   setMetadata,
@@ -164,12 +173,14 @@ async function bodyStartsWithPdf(res: Response): Promise<boolean> {
 
 describe('POST /api/pdf/metadata', () => {
   let doc: ReturnType<typeof makeDoc>;
+  let handle: ReturnType<typeof makeHandle>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireSession).mockResolvedValue(mockAuthOk);
     doc = makeDoc(new TextEncoder().encode('<x:xmpmeta>hello</x:xmpmeta>'));
-    vi.mocked(openDocument).mockResolvedValue(makeHandle(doc) as never);
+    handle = makeHandle(doc);
+    vi.mocked(openDocument).mockResolvedValue(handle as never);
     vi.mocked(saveDocument).mockResolvedValue(Buffer.from(FAKE_PDF) as never);
     vi.mocked(getMetadata).mockReturnValue(FAKE_METADATA as never);
   });
@@ -315,5 +326,63 @@ describe('POST /api/pdf/metadata', () => {
     // Only unknown keys → sanitised to {} → not a real operation → 400.
     expect(res.status).toBe(400);
     expect(doc.setViewerPreferences).not.toHaveBeenCalled();
+  });
+
+  it('maps an encrypted PDF to 422 password_required (nothing opened, nothing closed)', async () => {
+    const { PDFEncryptedError } = await import('@giga-pdf/pdf-engine');
+    vi.mocked(openDocument).mockRejectedValueOnce(new PDFEncryptedError('encrypted'));
+    const res = await metadataPOST(
+      makeRequest([
+        { key: 'file', value: makeFile() },
+        { key: 'action', value: 'get' },
+      ]),
+    );
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(vi.mocked(closeDocument)).not.toHaveBeenCalled();
+  });
+
+  // ── WASM handle lifecycle ─────────────────────────────────────────────────
+
+  describe('WASM handle lifecycle', () => {
+    it('closes the document after a successful get', async () => {
+      const res = await metadataPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'get' },
+        ]),
+      );
+      expect(res.status).toBe(200);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document after a successful set', async () => {
+      const res = await metadataPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'set' },
+          { key: 'metadata', value: JSON.stringify({ title: 'New' }) },
+        ]),
+      );
+      expect(res.status).toBe(200);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document even when saving fails', async () => {
+      vi.mocked(saveDocument).mockRejectedValue(new Error('boom'));
+      const res = await metadataPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'set' },
+          { key: 'metadata', value: JSON.stringify({ title: 'New' }) },
+        ]),
+      );
+      expect(res.status).toBe(500);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
   });
 });

@@ -9,6 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Windowed whole-document OCR indexing.** The editor sends at most 20 pages per
+  request, reports completed pages rather than request count, supports abort on
+  close, and performs one final semantic-index replacement after every window
+  succeeds.
+- **Visible recovery for lazy page loading.** Pages that still fail after three
+  bounded hydration attempts are listed in an accessible editor alert with a
+  retry action; raw server errors are not shown to users.
+- **Twelve OCR script choices and new spreadsheet landing pages.** The dashboard
+  exposes the supported writing systems with French/English labels, and ODS, ODP
+  and CSV conversion tools gain localized SEO pages and slug mappings.
+
+### Fixed
+
+- **Large-document editor resource bounds.** Page hydration uses deduplicated
+  retries with backoff, thumbnail work is batched and content-deduplicated,
+  offscreen sidebar pages use content visibility, and the active-document WASM
+  renderer cache is shared, LRU-bounded and disposed after idle timeout.
+- **PDF encrypted-error contract.** PDF routes and Office flattening consistently
+  return HTTP 422 with `code: password_required` instead of a generic 500, without
+  leaking parser details or attempting conversion of encrypted bytes.
+- **WASM handle lifecycle.** PDF and Office routes close document handles in
+  `finally`, including multi-handle extraction and asynchronous form processing.
+- **Conversion and reconstruction fidelity.** PDF graphics state/clipping, legacy
+  DOC fields and images, XLS formats, PPT colour schemes, Office flowcharts, ODF
+  whitespace and XLSX formula references are preserved more accurately; malformed
+  ZIP64, RTF, CFB, JPEG and TIFF inputs receive bounded, explicit handling.
+  (lib 0.125.40)
+
+### Added
+
 - **Application and library versions in every footer.** Marketing, authentication,
   editor, and embedded-editor footers read `GigaPDF v…` and `lib v…` directly from
   the root and PDF-engine package manifests, so releases no longer require manual

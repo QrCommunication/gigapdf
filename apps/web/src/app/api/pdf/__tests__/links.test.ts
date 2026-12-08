@@ -42,10 +42,18 @@ vi.mock('@giga-pdf/pdf-engine', () => {
       this.name = 'PDFCorruptedError';
     }
   };
+  const PDFEncryptedError = class PDFEncryptedError extends Error {
+    constructor(message = 'encrypted') {
+      super(message);
+      this.name = 'PDFEncryptedError';
+    }
+  };
   return {
     openDocument: vi.fn(),
+    closeDocument: vi.fn(),
     saveDocument: vi.fn(),
     PDFCorruptedError,
+    PDFEncryptedError,
   };
 });
 
@@ -63,7 +71,7 @@ vi.mock('server-only', () => ({}));
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
 import { POST as linksPOST } from '../links/route';
-import { openDocument, saveDocument } from '@giga-pdf/pdf-engine';
+import { openDocument, closeDocument, saveDocument } from '@giga-pdf/pdf-engine';
 import { requireSession } from '@/lib/auth-helpers';
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -152,12 +160,14 @@ async function bodyStartsWithPdf(res: Response): Promise<boolean> {
 
 describe('POST /api/pdf/links', () => {
   let doc: ReturnType<typeof makeDoc>;
+  let handle: ReturnType<typeof makeHandle>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireSession).mockResolvedValue(mockAuthOk);
     doc = makeDoc();
-    vi.mocked(openDocument).mockResolvedValue(makeHandle(doc) as never);
+    handle = makeHandle(doc);
+    vi.mocked(openDocument).mockResolvedValue(handle as never);
     vi.mocked(saveDocument).mockResolvedValue(Buffer.from(FAKE_PDF) as never);
   });
 
@@ -641,5 +651,96 @@ describe('POST /api/pdf/links', () => {
       ]),
     );
     expect(res.status).toBe(422);
+  });
+
+  it('maps an encrypted PDF to 422 password_required (nothing opened, nothing closed)', async () => {
+    const { PDFEncryptedError } = await import('@giga-pdf/pdf-engine');
+    vi.mocked(openDocument).mockRejectedValueOnce(new PDFEncryptedError('encrypted'));
+    const res = await linksPOST(
+      makeRequest([
+        { key: 'file', value: makeFile() },
+        { key: 'action', value: 'get' },
+      ]),
+    );
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(vi.mocked(closeDocument)).not.toHaveBeenCalled();
+  });
+
+  // ── WASM handle lifecycle ─────────────────────────────────────────────────
+
+  describe('WASM handle lifecycle', () => {
+    it('closes the document after a successful get', async () => {
+      const res = await linksPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'get' },
+        ]),
+      );
+      expect(res.status).toBe(200);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document after a successful mutation (addLink)', async () => {
+      const res = await linksPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'addLink' },
+          { key: 'page', value: '1' },
+          { key: 'rect', value: JSON.stringify({ x: 0, y: 0, w: 50, h: 10 }) },
+          { key: 'uri', value: 'https://example.com' },
+        ]),
+      );
+      expect(res.status).toBe(200);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document on an early return after open (page out of range)', async () => {
+      const res = await linksPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'addLink' },
+          // pageCount is 6 → 7 is out of range, rejected AFTER openDocument.
+          { key: 'page', value: '7' },
+          { key: 'rect', value: JSON.stringify({ x: 0, y: 0, w: 50, h: 10 }) },
+          { key: 'uri', value: 'https://example.com' },
+        ]),
+      );
+      expect(res.status).toBe(400);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document when the engine reports no link at index (removeLink → 404)', async () => {
+      doc.removeLink.mockReturnValueOnce(false);
+      const res = await linksPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'removeLink' },
+          { key: 'page', value: '1' },
+          { key: 'linkIndex', value: '42' },
+        ]),
+      );
+      expect(res.status).toBe(404);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document even when saving fails', async () => {
+      vi.mocked(saveDocument).mockRejectedValue(new Error('boom'));
+      const res = await linksPOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'action', value: 'addLink' },
+          { key: 'page', value: '1' },
+          { key: 'rect', value: JSON.stringify({ x: 0, y: 0, w: 50, h: 10 }) },
+          { key: 'uri', value: 'https://example.com' },
+        ]),
+      );
+      expect(res.status).toBe(500);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
   });
 });

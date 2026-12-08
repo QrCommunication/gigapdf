@@ -19,6 +19,7 @@ const engine = vi.hoisted(() => ({
   setImageAlt: vi.fn(),
   toTagged: vi.fn(),
   close: vi.fn(),
+  encryptionInfo: vi.fn(),
   open: vi.fn(),
   loadDefault: vi.fn(),
 }));
@@ -63,7 +64,21 @@ describe("POST /api/pdf/image-alt", () => {
       toTagged: engine.toTagged,
       close: engine.close,
     });
-    engine.loadDefault.mockResolvedValue({ open: engine.open });
+    engine.encryptionInfo.mockReturnValue({ encrypted: false });
+    engine.loadDefault.mockResolvedValue({ open: engine.open, encryptionInfo: engine.encryptionInfo });
+  });
+
+  it("maps an encrypted PDF to 422 password_required (never opened, never closed)", async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const response = await POST(request());
+    expect(response.status).toBe(422);
+    const json = (await response.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe("password_required");
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
   });
 
   it("sets the selected image alt and returns a tagged PDF", async () => {

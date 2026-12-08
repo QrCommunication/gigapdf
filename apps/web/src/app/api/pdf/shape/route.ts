@@ -27,18 +27,21 @@
  */
 
 import { NextResponse } from 'next/server';
-import { openDocument, saveDocument, addShape } from '@giga-pdf/pdf-engine';
+import { openDocument, closeDocument, saveDocument, addShape } from '@giga-pdf/pdf-engine';
 import { PDFCorruptedError, PDFPageOutOfRangeError } from '@giga-pdf/pdf-engine';
+import type { PDFDocumentHandle } from '@giga-pdf/pdf-engine';
 import type { ShapeElement } from '@giga-pdf/types';
 import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isPDFEncryptedError, pdfEncryptedResponse } from '../encrypted-error';
 
 export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
   if (!authResult.ok) return authResult.response;
 
+  let handle: PDFDocumentHandle | null = null;
   try {
     const formData = await request.formData();
 
@@ -86,7 +89,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const handle = await openDocument(buffer);
+    handle = await openDocument(buffer);
 
     addShape(handle, pageNumber, element);
 
@@ -101,6 +104,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
   } catch (error: unknown) {
+    if (isPDFEncryptedError(error)) return pdfEncryptedResponse();
     if (error instanceof PDFPageOutOfRangeError) {
       return NextResponse.json(
         { success: false, error: error.message },
@@ -119,5 +123,8 @@ export async function POST(request: Request): Promise<Response> {
       { success: false, error: 'Failed to add shape element.' },
       { status: 500 },
     );
+  } finally {
+    // Free the WASM document on every path (closeDocument is idempotent).
+    if (handle) closeDocument(handle);
   }
 }

@@ -70,15 +70,18 @@
 import { NextResponse } from 'next/server';
 import {
   openDocument,
+  closeDocument,
   saveDocument,
   addAnnotation,
 } from '@giga-pdf/pdf-engine';
 import { PDFCorruptedError, PDFPageOutOfRangeError } from '@giga-pdf/pdf-engine';
+import type { PDFDocumentHandle } from '@giga-pdf/pdf-engine';
 import type { AnnotationElement } from '@giga-pdf/types';
 import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isPDFEncryptedError, pdfEncryptedResponse } from '../encrypted-error';
 
 // Geometric annotation actions handled by calling GigaPdfDoc directly. Absence
 // of `action` keeps the legacy text-markup path (addAnnotation) intact.
@@ -219,6 +222,7 @@ export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
   if (!authResult.ok) return authResult.response;
 
+  let handle: PDFDocumentHandle | null = null;
   try {
     const formData = await request.formData();
 
@@ -233,7 +237,7 @@ export async function POST(request: Request): Promise<Response> {
     // index (the index `removeAnnotation` needs), returning JSON (not a PDF).
     if (action === 'list') {
       const arrayBuffer = await file.arrayBuffer();
-      const handle = await openDocument(Buffer.from(arrayBuffer));
+      handle = await openDocument(Buffer.from(arrayBuffer));
       const doc = handle._doc;
       const pageCount = doc.pageCount();
       const annotations: Array<{
@@ -278,7 +282,7 @@ export async function POST(request: Request): Promise<Response> {
         );
       }
       const arrayBuffer = await file.arrayBuffer();
-      const handle = await openDocument(Buffer.from(arrayBuffer));
+      handle = await openDocument(Buffer.from(arrayBuffer));
       const doc = handle._doc;
       const pageCount = doc.pageCount();
       if (removePage > pageCount) {
@@ -345,7 +349,7 @@ export async function POST(request: Request): Promise<Response> {
       }
 
       const arrayBuffer = await file.arrayBuffer();
-      const handle = await openDocument(Buffer.from(arrayBuffer));
+      handle = await openDocument(Buffer.from(arrayBuffer));
       const doc = handle._doc;
       const pageCount = doc.pageCount();
       if (pageNumber > pageCount) {
@@ -501,13 +505,14 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const arrayBuffer = await file.arrayBuffer();
-    const handle = await openDocument(Buffer.from(arrayBuffer));
+    handle = await openDocument(Buffer.from(arrayBuffer));
 
     await addAnnotation(handle, pageNumber, element);
 
     const savedBytes = await saveDocument(handle);
     return pdfResponse(savedBytes, file.name);
   } catch (error: unknown) {
+    if (isPDFEncryptedError(error)) return pdfEncryptedResponse();
     if (error instanceof PDFPageOutOfRangeError) {
       return NextResponse.json(
         { success: false, error: error.message },
@@ -526,5 +531,8 @@ export async function POST(request: Request): Promise<Response> {
       { success: false, error: 'Failed to add annotation.' },
       { status: 500 },
     );
+  } finally {
+    // Free the WASM document on every path (closeDocument is idempotent).
+    if (handle) closeDocument(handle);
   }
 }

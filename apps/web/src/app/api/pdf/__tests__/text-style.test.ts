@@ -41,6 +41,12 @@ vi.mock('@giga-pdf/pdf-engine', () => {
       this.name = 'PDFCorruptedError';
     }
   };
+  const PDFEncryptedError = class PDFEncryptedError extends Error {
+    constructor(message = 'encrypted') {
+      super(message);
+      this.name = 'PDFEncryptedError';
+    }
+  };
   const PDFPageOutOfRangeError = class PDFPageOutOfRangeError extends Error {
     constructor(message = 'page out of range') {
       super(message);
@@ -49,7 +55,9 @@ vi.mock('@giga-pdf/pdf-engine', () => {
   };
   return {
     openDocument: vi.fn(),
+    closeDocument: vi.fn(),
     PDFCorruptedError,
+    PDFEncryptedError,
     PDFPageOutOfRangeError,
   };
 });
@@ -68,7 +76,7 @@ vi.mock('server-only', () => ({}));
 // ── Imports (after mocks) ─────────────────────────────────────────────────────
 
 import { POST as textStylePOST } from '../text-style/route';
-import { openDocument } from '@giga-pdf/pdf-engine';
+import { openDocument, closeDocument } from '@giga-pdf/pdf-engine';
 import { requireSession } from '@/lib/auth-helpers';
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
@@ -132,12 +140,14 @@ async function bodyStartsWithPdf(res: Response): Promise<boolean> {
 
 describe('POST /api/pdf/text-style', () => {
   let doc: ReturnType<typeof makeDoc>;
+  let handle: ReturnType<typeof makeHandle>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireSession).mockResolvedValue(mockAuthOk);
     doc = makeDoc();
-    vi.mocked(openDocument).mockResolvedValue(makeHandle(doc) as never);
+    handle = makeHandle(doc);
+    vi.mocked(openDocument).mockResolvedValue(handle as never);
   });
 
   it('returns 401 when the session is invalid', async () => {
@@ -288,5 +298,86 @@ describe('POST /api/pdf/text-style', () => {
       ]),
     );
     expect(res.status).toBe(422);
+  });
+
+  it('maps an encrypted PDF to 422 password_required (nothing opened, nothing closed)', async () => {
+    const { PDFEncryptedError } = await import('@giga-pdf/pdf-engine');
+    vi.mocked(openDocument).mockRejectedValueOnce(new PDFEncryptedError('encrypted'));
+    const res = await textStylePOST(
+      makeRequest([
+        { key: 'file', value: makeFile() },
+        { key: 'page', value: '1' },
+        { key: 'index', value: '0' },
+        { key: 'spans', value: JSON.stringify([{ start: 0, end: 5 }]) },
+      ]),
+    );
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(vi.mocked(closeDocument)).not.toHaveBeenCalled();
+  });
+
+  // ── WASM handle lifecycle ─────────────────────────────────────────────────
+
+  describe('WASM handle lifecycle', () => {
+    it('closes the document after a successful restyle', async () => {
+      const res = await textStylePOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'page', value: '1' },
+          { key: 'index', value: '0' },
+          { key: 'spans', value: JSON.stringify([{ start: 0, end: 5 }]) },
+        ]),
+      );
+      expect(res.status).toBe(200);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document on an early return after open (page out of range)', async () => {
+      const res = await textStylePOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          // pageCount is 6 → 7 is out of range, rejected AFTER openDocument.
+          { key: 'page', value: '7' },
+          { key: 'index', value: '0' },
+          { key: 'spans', value: JSON.stringify([{ start: 0, end: 5 }]) },
+        ]),
+      );
+      expect(res.status).toBe(400);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document when the engine cannot restyle (→ 422)', async () => {
+      doc.setTextRunStyle.mockReturnValueOnce(false);
+      const res = await textStylePOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'page', value: '1' },
+          { key: 'index', value: '0' },
+          { key: 'spans', value: JSON.stringify([{ start: 0, end: 5 }]) },
+        ]),
+      );
+      expect(res.status).toBe(422);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
+
+    it('closes the document even when serialising fails', async () => {
+      doc.saveCompressed.mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      const res = await textStylePOST(
+        makeRequest([
+          { key: 'file', value: makeFile() },
+          { key: 'page', value: '1' },
+          { key: 'index', value: '0' },
+          { key: 'spans', value: JSON.stringify([{ start: 0, end: 5 }]) },
+        ]),
+      );
+      expect(res.status).toBe(500);
+      expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+    });
   });
 });

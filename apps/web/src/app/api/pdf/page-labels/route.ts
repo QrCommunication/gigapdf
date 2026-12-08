@@ -35,13 +35,15 @@
  */
 
 import { NextResponse } from 'next/server';
-import { openDocument, saveDocument } from '@giga-pdf/pdf-engine';
+import { openDocument, closeDocument, saveDocument } from '@giga-pdf/pdf-engine';
 import { PDFCorruptedError } from '@giga-pdf/pdf-engine';
+import type { PDFDocumentHandle } from '@giga-pdf/pdf-engine';
 import type { PageLabelRange, PageLabelStyle } from '@qrcommunication/gigapdf-lib';
 import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isPDFEncryptedError, pdfEncryptedResponse } from '../encrypted-error';
 
 // Numbering styles accepted by the engine (ISO 32000-1 §12.4.2). Used to reject
 // unknown styles with a 400 before they reach the engine.
@@ -145,6 +147,7 @@ export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
   if (!authResult.ok) return authResult.response;
 
+  let handle: PDFDocumentHandle | null = null;
   try {
     const formData = await request.formData();
 
@@ -162,7 +165,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const handle = await openDocument(buffer);
+    handle = await openDocument(buffer);
     const pageCount = handle._doc.pageCount();
 
     if (action === 'get') {
@@ -206,6 +209,7 @@ export async function POST(request: Request): Promise<Response> {
       },
     });
   } catch (error: unknown) {
+    if (isPDFEncryptedError(error)) return pdfEncryptedResponse();
     if (error instanceof PDFCorruptedError) {
       return NextResponse.json(
         { success: false, error: 'PDF file is corrupted.' },
@@ -218,5 +222,8 @@ export async function POST(request: Request): Promise<Response> {
       { success: false, error: 'Failed to process page labels operation.' },
       { status: 500 },
     );
+  } finally {
+    // Free the WASM document on every path (closeDocument is idempotent).
+    if (handle) closeDocument(handle);
   }
 }

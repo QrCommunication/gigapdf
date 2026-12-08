@@ -45,6 +45,7 @@ const engine = vi.hoisted(() => ({
   setFigureAlt: vi.fn(),
   saveCompressed: vi.fn(),
   close: vi.fn(),
+  encryptionInfo: vi.fn(),
   open: vi.fn(),
   loadDefault: vi.fn(),
 }));
@@ -158,7 +159,8 @@ describe('POST /api/pdf/presentation', () => {
       saveCompressed: engine.saveCompressed,
       close: engine.close,
     });
-    engine.loadDefault.mockResolvedValue({ open: engine.open });
+    engine.encryptionInfo.mockReturnValue({ encrypted: false });
+    engine.loadDefault.mockResolvedValue({ open: engine.open, encryptionInfo: engine.encryptionInfo });
   });
 
   // ── Auth & input guards ─────────────────────────────────────────────────────
@@ -172,6 +174,27 @@ describe('POST /api/pdf/presentation', () => {
       ]),
     );
     expect(res.status).toBe(401);
+  });
+
+  it('maps an encrypted PDF to 422 password_required (never opened, never closed)', async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const res = await POST(
+      makeRequest([
+        { key: 'file', value: makeFile('doc.pdf', FAKE_PDF) },
+        { key: 'action', value: 'transition' },
+        { key: 'style', value: 'wipe' },
+        { key: 'duration', value: '0.5' },
+        { key: 'displayDuration', value: '5' },
+      ]),
+    );
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
   });
 
   it('returns 400 when no file is supplied', async () => {

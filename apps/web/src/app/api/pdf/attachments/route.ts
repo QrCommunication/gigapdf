@@ -59,6 +59,7 @@ import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isEncryptedPdfBytes, pdfEncryptedResponse } from '../encrypted-error';
 
 /**
  * 50 MB cap on a single embedded file — generous for invoice XML, images, or a
@@ -155,6 +156,7 @@ export async function GET(request: Request): Promise<Response> {
     const bytes = new Uint8Array(await fileValidation.file.arrayBuffer());
 
     const giga = await getEngine();
+    if (isEncryptedPdfBytes(giga, bytes)) return pdfEncryptedResponse();
     let doc: GigaPdfDoc | null = null;
     try {
       doc = giga.open(bytes);
@@ -325,6 +327,7 @@ export async function POST(request: Request): Promise<Response> {
     const bytes = new Uint8Array(await file.arrayBuffer());
 
     const giga = await getEngine();
+    if (isEncryptedPdfBytes(giga, bytes)) return pdfEncryptedResponse();
     let doc: GigaPdfDoc | null = null;
     try {
       doc = giga.open(bytes);

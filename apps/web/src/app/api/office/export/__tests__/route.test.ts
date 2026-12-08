@@ -45,6 +45,12 @@ vi.mock('@/lib/content-disposition', async () => {
 // pdf-engine barrel — all pdf-engine exports used by the route
 const mockConvertPdfToOffice = vi.fn();
 const mockConvertPdfToXlsx = vi.fn();
+// Pre-conversion flatten step (openDocument → flatten* → saveDocument → close).
+const mockOpenDocument = vi.fn();
+const mockCloseDocument = vi.fn();
+const mockSaveDocument = vi.fn();
+const mockFlattenForms = vi.fn();
+const mockFlattenAnnotations = vi.fn();
 
 class OfficeConversionErrorMock extends Error {
   constructor(msg: string) {
@@ -63,11 +69,24 @@ class PDFEngineErrorMock extends Error {
   }
 }
 
+class PDFEncryptedErrorMock extends Error {
+  constructor(msg: string) {
+    super(msg);
+    this.name = 'PDFEncryptedError';
+  }
+}
+
 vi.mock('@giga-pdf/pdf-engine', () => ({
   convertPdfToOffice: mockConvertPdfToOffice,
   convertPdfToXlsx: mockConvertPdfToXlsx,
+  openDocument: mockOpenDocument,
+  closeDocument: mockCloseDocument,
+  saveDocument: mockSaveDocument,
+  flattenForms: mockFlattenForms,
+  flattenAnnotations: mockFlattenAnnotations,
   OfficeConversionError: OfficeConversionErrorMock,
   PDFEngineError: PDFEngineErrorMock,
+  PDFEncryptedError: PDFEncryptedErrorMock,
 }));
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -82,6 +101,9 @@ function fakeOfficeBytes(): Uint8Array {
 function fakePdfBytes(): Uint8Array {
   return new TextEncoder().encode('%PDF-1.4 fake content');
 }
+
+/** Open-document handle stub returned by the mocked openDocument. */
+const flattenHandle = { id: 'h1', pageCount: 1, _doc: {} };
 
 function buildRequest(body: unknown): NextRequest {
   return new NextRequest('http://localhost/api/office/export', {
@@ -136,6 +158,9 @@ describe('POST /api/office/export', () => {
       ok: true,
       context: { userId: 'user-123', email: 'test@example.com', role: 'user' },
     });
+    // Default flatten step: opens, flattens and saves successfully.
+    mockOpenDocument.mockResolvedValue(flattenHandle);
+    mockSaveDocument.mockResolvedValue(Buffer.from(fakePdfBytes()));
     // Re-import route to pick up fresh mocks
     const mod = await import('../route');
     POST = mod.POST;
@@ -339,5 +364,94 @@ describe('POST /api/office/export', () => {
     expect(res.status).toBe(500);
     const json = await res.json();
     expect(json.error).toContain('unexpected error');
+  });
+
+  it('returns 422 password_required when the PDF is encrypted (flatten openDocument throws)', async () => {
+    mockPythonSuccess();
+    mockOpenDocument.mockRejectedValueOnce(new PDFEncryptedErrorMock('encrypted'));
+
+    const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
+    const res = await POST(req);
+
+    expect(res.status).toBe(422);
+    const json = await res.json();
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    // Nothing was opened, so nothing must be closed — and no degraded export
+    // is attempted on the raw encrypted bytes.
+    expect(mockCloseDocument).not.toHaveBeenCalled();
+    expect(mockConvertPdfToOffice).not.toHaveBeenCalled();
+  });
+
+  // ── WASM handle lifecycle (pre-conversion flatten step) ────────────────────
+
+  describe('WASM handle lifecycle', () => {
+    it('closes the flattened document after a successful export', async () => {
+      mockPythonSuccess();
+      mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+
+      const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
+      const res = await POST(req);
+
+      expect(res.status).toBe(200);
+      expect(mockFlattenForms).toHaveBeenCalledWith(flattenHandle);
+      expect(mockFlattenAnnotations).toHaveBeenCalledWith(flattenHandle);
+      expect(mockSaveDocument).toHaveBeenCalledWith(flattenHandle);
+      expect(mockCloseDocument).toHaveBeenCalledWith(flattenHandle);
+    });
+
+    it('closes the flattened document even when the flatten pass throws', async () => {
+      // The flatten step is non-fatal (degraded export on the raw bytes), but
+      // the WASM handle must still be freed.
+      mockPythonSuccess();
+      mockFlattenForms.mockImplementation(() => {
+        throw new Error('boom');
+      });
+      mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+
+      const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
+      const res = await POST(req);
+
+      expect(res.status).toBe(200); // degraded export still succeeds
+      expect(mockCloseDocument).toHaveBeenCalledWith(flattenHandle);
+    });
+
+    it('closes the flattened document even when saving it fails', async () => {
+      mockPythonSuccess();
+      mockSaveDocument.mockRejectedValue(new Error('boom'));
+      mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+
+      const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
+      const res = await POST(req);
+
+      expect(res.status).toBe(200); // degraded export still succeeds
+      expect(mockCloseDocument).toHaveBeenCalledWith(flattenHandle);
+    });
+
+    it('closes the flattened document even when the conversion then fails', async () => {
+      mockPythonSuccess();
+      mockConvertPdfToOffice.mockRejectedValue(
+        new OfficeConversionErrorMock('conversion failed'),
+      );
+
+      const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
+      const res = await POST(req);
+
+      expect(res.status).toBe(422);
+      expect(mockCloseDocument).toHaveBeenCalledWith(flattenHandle);
+    });
+
+    it('never opens (nor closes) a document when the backend 404s', async () => {
+      mockPython404();
+
+      const req = buildRequest({ documentId: 'missing-doc', format: 'docx' });
+      const res = await POST(req);
+
+      expect(res.status).toBe(404);
+      expect(mockOpenDocument).not.toHaveBeenCalled();
+      expect(mockCloseDocument).not.toHaveBeenCalled();
+    });
   });
 });

@@ -106,6 +106,20 @@ export type LoadPhase = "idle" | "connecting" | "analyzing" | "elements" | "buil
 export const LOAD_PARSE_TIMEOUT_MS = 120_000;
 
 /**
+ * Nombre maximal de tentatives d'hydratation d'une page en coquille
+ * (`pendingPages`) avant abandon : la page reste en coquille et l'échec est
+ * exposé via `pageHydrationErrors` au lieu d'être re-fetchée en boucle à
+ * chaque publication de `visiblePages`.
+ */
+export const HYDRATE_PAGE_MAX_ATTEMPTS = 3;
+
+/**
+ * Délai de base (ms) du backoff exponentiel entre deux tentatives
+ * d'hydratation : tentative n attend `BASE * 2^(n-1)` ms (500, 1000, …).
+ */
+export const HYDRATE_PAGE_BACKOFF_BASE_MS = 500;
+
+/**
  * Progression du chargement, synchronisée sur les jalons réels du pipeline
  * (A connecting → B analyzing → C elements → D building). `value` est garanti
  * monotone, borné [0, 100], et n'atteint jamais 100 avant la fin réelle.
@@ -223,6 +237,19 @@ export interface UseDocumentReturn {
    * `null` si form-less / flatten désactivé (le binaire S3 d'origine convient).
    */
   flattenedPdfFile: File | null;
+  /**
+   * Erreur d'hydratation par numéro de page (1-based), présente uniquement
+   * pour les pages en coquille dont les `HYDRATE_PAGE_MAX_ATTEMPTS` tentatives
+   * ont toutes échoué. Permet à l'UI d'afficher un état d'erreur par page.
+   * Effacée quand la page finit par s'hydrater ou quand le document change.
+   */
+  pageHydrationErrors: Record<number, string>;
+  /**
+   * Relance manuellement l'hydratation d'une page (compteur de tentatives
+   * remis à zéro + erreur effacée). À brancher sur un bouton "Réessayer" de
+   * l'état d'erreur par page.
+   */
+  retryPageHydration: (pageNumber: number) => void;
 }
 
 // Génère un ID unique pour les nouvelles pages
@@ -283,6 +310,15 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   const loadGenRef = useRef(0);
   const pendingPagesRef = useRef<Set<number>>(new Set());
   const hydratingPagesRef = useRef<Set<number>>(new Set());
+  // Retry borné de l'hydratation des pages en coquille : compteur de
+  // tentatives par page + timers de backoff armés (un par page max). Les deux
+  // gardent hydratePage d'empiler des fetches à chaque publication de
+  // visiblePages après un échec.
+  const hydrateAttemptsRef = useRef<Map<number, number>>(new Map());
+  const hydrateRetryTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  // Garde anti-setState après démontage pour les callbacks de timer différés.
+  const mountedRef = useRef(true);
+  const [pageHydrationErrors, setPageHydrationErrors] = useState<Record<number, string>>({});
 
   const stopEstimator = useCallback(() => {
     if (estimatorRef.current !== null) {
@@ -317,6 +353,22 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     }, 120);
   }, [stopEstimator]);
 
+  // Annule tous les timers de backoff armés (démontage / changement de document).
+  const clearHydrationRetryTimers = useCallback(() => {
+    for (const timer of hydrateRetryTimersRef.current.values()) {
+      clearTimeout(timer);
+    }
+    hydrateRetryTimersRef.current.clear();
+  }, []);
+
+  // Réinitialise l'état de retry de l'hydratation (changement de document) :
+  // timers de backoff annulés, compteurs et erreurs par page effacés.
+  const clearHydrationRetryState = useCallback(() => {
+    clearHydrationRetryTimers();
+    hydrateAttemptsRef.current.clear();
+    setPageHydrationErrors({});
+  }, [clearHydrationRetryTimers]);
+
   // Charger le document
   const loadDocument = useCallback(async () => {
     // Annule le chargement éventuellement encore en vol (reload, changement de
@@ -326,6 +378,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     const controller = new AbortController();
     abortRef.current = controller;
     const gen = ++loadGenRef.current;
+    clearHydrationRetryState();
     // Distingue l'avortement par timeout (erreur à afficher) de l'annulation
     // par reload/démontage (silencieuse).
     let parseTimedOut = false;
@@ -595,12 +648,25 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     advanceProgress,
     startAnalyzingEstimator,
     stopEstimator,
+    clearHydrationRetryState,
   ]);
+
+  // Ref vers hydratePage pour les retries différés (timer de backoff) et la
+  // tentative manuelle : évite les closures périmées sans recréer l'effet.
+  const hydratePageRef = useRef<(pageNumber: number) => Promise<void>>(async () => {});
 
   const hydratePage = useCallback(
     async (pageNumber: number) => {
       if (!documentId || !pendingPagesRef.current.has(pageNumber)) return;
       if (hydratingPagesRef.current.has(pageNumber)) return;
+      // Un backoff est déjà armé pour cette page : le timer relancera
+      // l'hydratation — ne pas court-circuiter le délai à chaque publication
+      // de visiblePages.
+      if (hydrateRetryTimersRef.current.has(pageNumber)) return;
+      // Abandon après HYDRATE_PAGE_MAX_ATTEMPTS échecs : la page reste en
+      // coquille avec son état d'erreur (retry manuel via retryPageHydration).
+      const previousAttempts = hydrateAttemptsRef.current.get(pageNumber) ?? 0;
+      if (previousAttempts >= HYDRATE_PAGE_MAX_ATTEMPTS) return;
       hydratingPagesRef.current.add(pageNumber);
       const generation = loadGenRef.current;
       try {
@@ -650,9 +716,41 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
             : current
         );
         pendingPagesRef.current.delete(pageNumber);
+        // Succès : le compteur et l'erreur éventuelle d'une série d'échecs
+        // antérieure sont effacés.
+        hydrateAttemptsRef.current.delete(pageNumber);
+        setPageHydrationErrors((prev) => {
+          if (!(pageNumber in prev)) return prev;
+          const next = { ...prev };
+          delete next[pageNumber];
+          return next;
+        });
       } catch (err) {
-        if (generation === loadGenRef.current) {
-          clientLogger.warn(`[useDocument] page ${pageNumber} hydration failed:`, err);
+        if (generation !== loadGenRef.current) return;
+        const attempts = (hydrateAttemptsRef.current.get(pageNumber) ?? 0) + 1;
+        hydrateAttemptsRef.current.set(pageNumber, attempts);
+        if (attempts >= HYDRATE_PAGE_MAX_ATTEMPTS) {
+          // Plafond atteint : arrêt des retries + état d'erreur exposé à l'UI.
+          const message = err instanceof Error ? err.message : "Page hydration failed";
+          clientLogger.warn(
+            `[useDocument] page ${pageNumber} hydration gave up after ${attempts} attempts:`,
+            err
+          );
+          setPageHydrationErrors((prev) => ({ ...prev, [pageNumber]: message }));
+        } else {
+          clientLogger.warn(
+            `[useDocument] page ${pageNumber} hydration failed (attempt ${attempts}/${HYDRATE_PAGE_MAX_ATTEMPTS}), retrying with backoff:`,
+            err
+          );
+          const delay = HYDRATE_PAGE_BACKOFF_BASE_MS * 2 ** (attempts - 1);
+          const timer = setTimeout(() => {
+            hydrateRetryTimersRef.current.delete(pageNumber);
+            // Pas de retry après démontage ni après un changement de document.
+            if (!mountedRef.current) return;
+            if (generation !== loadGenRef.current) return;
+            void hydratePageRef.current(pageNumber);
+          }, delay);
+          hydrateRetryTimersRef.current.set(pageNumber, timer);
         }
       } finally {
         hydratingPagesRef.current.delete(pageNumber);
@@ -660,6 +758,30 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     },
     [documentId, flatten]
   );
+
+  // Maintenir hydratePageRef à jour (les timers de backoff appellent toujours
+  // la version courante du callback).
+  useEffect(() => {
+    hydratePageRef.current = hydratePage;
+  }, [hydratePage]);
+
+  // Tentative manuelle après abandon : remet le compteur à zéro, annule un
+  // éventuel backoff armé, efface l'erreur puis relance l'hydratation.
+  const retryPageHydration = useCallback((pageNumber: number) => {
+    const timer = hydrateRetryTimersRef.current.get(pageNumber);
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      hydrateRetryTimersRef.current.delete(pageNumber);
+    }
+    hydrateAttemptsRef.current.delete(pageNumber);
+    setPageHydrationErrors((prev) => {
+      if (!(pageNumber in prev)) return prev;
+      const next = { ...prev };
+      delete next[pageNumber];
+      return next;
+    });
+    void hydratePageRef.current(pageNumber);
+  }, []);
 
   useEffect(() => {
     if (loading || !document) return;
@@ -670,13 +792,17 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     });
   }, [loading, document, currentPageIndex, visiblePages, hydratePage]);
 
-  // Nettoyage au démontage : estimateur + annulation du chargement en vol.
+  // Nettoyage au démontage : estimateur + annulation du chargement en vol +
+  // timers de backoff de l'hydratation (aucun timer ne survit à l'unmount).
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       stopEstimator();
       abortRef.current?.abort();
+      clearHydrationRetryTimers();
     };
-  }, [stopEstimator]);
+  }, [stopEstimator, clearHydrationRetryTimers]);
 
   // Charger au montage
   useEffect(() => {
@@ -1126,5 +1252,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     restoreLayers,
     embeddedFiles,
     flattenedPdfFile,
+    pageHydrationErrors,
+    retryPageHydration,
   };
 }

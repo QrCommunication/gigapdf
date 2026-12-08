@@ -18,22 +18,33 @@
  * `page` may be supplied for targeted use, but callers must then send the full
  * block set they want to keep.
  *
+ * Bounded windows: to avoid one request looping over a whole document (no
+ * progress, timeout-prone), callers may instead send a `pages` window of up to
+ * MAX_OCR_PAGES_PER_REQUEST pages (repeated form fields, 1-based). The window
+ * is OCR'd in ONE extractOcrBlocks call and the blocks come back aggregated in
+ * window order. `page` and `pages` are mutually exclusive (400).
+ *
  * Form fields (multipart/form-data):
  *   file        — PDF file (required)
  *   page        — 1-based page number (optional; omit = all pages)
+ *   pages       — 1-based page number, REPEATED field (optional window,
+ *                 ≤ MAX_OCR_PAGES_PER_REQUEST distinct pages, deduplicated in
+ *                 first-occurrence order; out-of-range pages → 400)
  *   dpi         — 144 | 200 | 300 (optional, default 144)
  *   granularity — "line" (default) | "word"
  *
  * Returns (200) JSON:
  *   {
  *     success: true,
- *     page: number | null,
+ *     page: number | null,          // the single requested page, else null
+ *     pages: number[] | null,       // the effective requested window, else null
  *     blocks: [{ page, bbox: { x, y, w, h }, text }],
  *     pagesProcessed: number
  *   }
  *
  * Error codes:
- *   400  — bad request (invalid file, page, dpi, granularity)
+ *   400  — bad request (invalid file, page, pages, dpi, granularity, or
+ *          pages outside the document's page range)
  *   401  — unauthenticated
  *   422  — PDF corrupted
  *   500  — OCR failed
@@ -49,6 +60,14 @@ import {
 import { requireSession } from '@/lib/auth-helpers';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+
+/**
+ * Maximum pages OCR'd per request. Bounds the server-side work of a single
+ * POST (rasterisation + recognition per page) so a whole-document index can be
+ * split into resumable, progress-reporting windows by the client. NOT exported:
+ * a route file may only export HTTP verbs and segment config.
+ */
+const MAX_OCR_PAGES_PER_REQUEST = 20;
 
 export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
@@ -75,6 +94,41 @@ export async function POST(request: Request): Promise<Response> {
       }
     }
 
+    // `pages` (repeated field) is a bounded window alternative to `page`.
+    const pagesRaw = formData
+      .getAll('pages')
+      .map(String)
+      .filter((value) => value.length > 0);
+    if (page !== null && pagesRaw.length > 0) {
+      return NextResponse.json(
+        { success: false, error: 'Provide either page or pages, not both.' },
+        { status: 400 },
+      );
+    }
+
+    let pages: number[] | null = null;
+    if (pagesRaw.length > 0) {
+      const parsed = pagesRaw.map((value) => Number(value));
+      if (parsed.some((value) => !Number.isInteger(value) || value < 1)) {
+        return NextResponse.json(
+          { success: false, error: 'pages must be positive integers (1-based).' },
+          { status: 400 },
+        );
+      }
+      // Deduplicate, preserving first-occurrence order (the engine OCRs pages
+      // in the order given, so the aggregated blocks follow the window order).
+      pages = [...new Set(parsed)];
+      if (pages.length > MAX_OCR_PAGES_PER_REQUEST) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `pages accepts at most ${MAX_OCR_PAGES_PER_REQUEST} pages per request.`,
+          },
+          { status: 400 },
+        );
+      }
+    }
+
     const dpiRaw = formData.get('dpi') as string | null;
     const dpi = dpiRaw ? Number(dpiRaw) : 144;
     if (![144, 200, 300].includes(dpi)) {
@@ -93,16 +147,35 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
+    const requestedPages = pages ?? (page !== null ? [page] : null);
+
     const arrayBuffer = await file.arrayBuffer();
     const result = await extractOcrBlocks(new Uint8Array(arrayBuffer), {
-      ...(page !== null ? { pages: [page] } : {}),
+      ...(requestedPages !== null ? { pages: requestedPages } : {}),
       dpi: dpi as 144 | 200 | 300,
       granularity,
     });
 
+    // The engine silently filters pages beyond the document's page count; a
+    // shortfall means the caller asked for pages that do not exist. Reject
+    // rather than return a quietly incomplete window.
+    if (
+      requestedPages !== null &&
+      result.pagesProcessed !== requestedPages.length
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Some requested pages are outside the document's page range (${result.pagesProcessed}/${requestedPages.length} processed).`,
+        },
+        { status: 400 },
+      );
+    }
+
     return NextResponse.json({
       success: true,
       page,
+      pages,
       blocks: result.blocks,
       pagesProcessed: result.pagesProcessed,
     });

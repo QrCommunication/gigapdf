@@ -12,8 +12,9 @@
  */
 
 import { NextResponse } from 'next/server';
-import { openDocument, saveDocument } from '@giga-pdf/pdf-engine';
+import { openDocument, closeDocument, saveDocument } from '@giga-pdf/pdf-engine';
 import { PDFEncryptedError, PDFCorruptedError } from '@giga-pdf/pdf-engine';
+import type { PDFDocumentHandle } from '@giga-pdf/pdf-engine';
 import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
@@ -23,6 +24,7 @@ export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
   if (!authResult.ok) return authResult.response;
 
+  let handle: PDFDocumentHandle | null = null;
   try {
     const formData = await request.formData();
 
@@ -37,7 +39,7 @@ export async function POST(request: Request): Promise<Response> {
     const garbage = garbageRaw !== null ? (Number(garbageRaw) as 0 | 1 | 2 | 3 | 4) : 0;
     const useObjectStreams = formData.get('useObjectStreams') !== 'false';
 
-    const handle = await openDocument(buffer);
+    handle = await openDocument(buffer);
     const savedBytes = await saveDocument(handle, { garbage, useObjectStreams });
 
     return new Response(new Uint8Array(savedBytes), {
@@ -67,5 +69,8 @@ export async function POST(request: Request): Promise<Response> {
       { success: false, error: 'Failed to save PDF document.' },
       { status: 500 },
     );
+  } finally {
+    // Free the WASM document on every path (closeDocument is idempotent).
+    if (handle) closeDocument(handle);
   }
 }

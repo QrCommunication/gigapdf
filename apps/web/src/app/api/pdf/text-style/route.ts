@@ -31,12 +31,14 @@
  */
 
 import { NextResponse } from 'next/server';
-import { openDocument } from '@giga-pdf/pdf-engine';
+import { openDocument, closeDocument } from '@giga-pdf/pdf-engine';
 import { PDFCorruptedError, PDFPageOutOfRangeError } from '@giga-pdf/pdf-engine';
+import type { PDFDocumentHandle } from '@giga-pdf/pdf-engine';
 import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isPDFEncryptedError, pdfEncryptedResponse } from '../encrypted-error';
 
 // A run with thousands of spans is pathological; cap the count so a malicious
 // payload cannot exhaust the engine.
@@ -138,6 +140,7 @@ export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
   if (!authResult.ok) return authResult.response;
 
+  let handle: PDFDocumentHandle | null = null;
   try {
     const formData = await request.formData();
 
@@ -201,7 +204,7 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const arrayBuffer = await file.arrayBuffer();
-    const handle = await openDocument(Buffer.from(arrayBuffer));
+    handle = await openDocument(Buffer.from(arrayBuffer));
     const doc = handle._doc;
 
     const pageCount = doc.pageCount();
@@ -230,6 +233,7 @@ export async function POST(request: Request): Promise<Response> {
 
     return pdfResponse(doc.saveCompressed(), file.name);
   } catch (error: unknown) {
+    if (isPDFEncryptedError(error)) return pdfEncryptedResponse();
     if (error instanceof PDFPageOutOfRangeError) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
@@ -245,5 +249,8 @@ export async function POST(request: Request): Promise<Response> {
       { success: false, error: 'Failed to restyle text run.' },
       { status: 500 },
     );
+  } finally {
+    // Free the WASM document on every path (closeDocument is idempotent).
+    if (handle) closeDocument(handle);
   }
 }

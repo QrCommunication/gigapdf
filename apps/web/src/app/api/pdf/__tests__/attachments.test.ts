@@ -43,6 +43,7 @@ const engine = vi.hoisted(() => ({
   addFileAttachmentAnnot: vi.fn(),
   save: vi.fn(),
   close: vi.fn(),
+  encryptionInfo: vi.fn(),
   open: vi.fn(),
   loadDefault: vi.fn(),
 }));
@@ -148,7 +149,8 @@ describe('/api/pdf/attachments', () => {
       save: engine.save,
       close: engine.close,
     });
-    engine.loadDefault.mockResolvedValue({ open: engine.open });
+    engine.encryptionInfo.mockReturnValue({ encrypted: false });
+    engine.loadDefault.mockResolvedValue({ open: engine.open, encryptionInfo: engine.encryptionInfo });
   });
 
   // ── auth ──────────────────────────────────────────────────────────────────
@@ -169,6 +171,38 @@ describe('/api/pdf/attachments', () => {
       ]),
     );
     expect(res.status).toBe(401);
+  });
+
+  it('GET maps an encrypted PDF to 422 password_required (never opened, never closed)', async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const res = await GET(makeRequest([{ key: 'file', value: pdfFile() }]));
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
+  });
+
+  it('POST maps an encrypted PDF to 422 password_required (never opened, never closed)', async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const res = await POST(
+      makeRequest([
+        { key: 'file', value: pdfFile() },
+        { key: 'action', value: 'add' },
+        { key: 'attachment', value: xmlAttachment() },
+      ]),
+    );
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
   });
 
   // ── GET list ────────────────────────────────────────────────────────────────

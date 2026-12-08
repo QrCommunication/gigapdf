@@ -68,6 +68,7 @@ import { requireSession } from '@/lib/auth-helpers';
 import { sanitizeContentDisposition } from '@/lib/content-disposition';
 import { serverLogger } from '@/lib/server-logger';
 import { validatePdfFile } from '@/lib/request-validation';
+import { isEncryptedPdfBytes, pdfEncryptedResponse } from '../encrypted-error';
 
 type PresentationAction = 'transition' | 'scale' | 'collection' | 'figureAlt';
 const VALID_ACTIONS: PresentationAction[] = ['transition', 'scale', 'collection', 'figureAlt'];
@@ -393,6 +394,7 @@ export async function POST(request: Request): Promise<Response> {
     const bytes = new Uint8Array(await file.arrayBuffer());
 
     const giga = await getEngine();
+    if (isEncryptedPdfBytes(giga, bytes)) return pdfEncryptedResponse();
     let doc: GigaPdfDoc | null = null;
     try {
       doc = giga.open(bytes);

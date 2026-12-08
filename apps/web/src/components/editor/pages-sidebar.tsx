@@ -5,6 +5,14 @@ import { useTranslations } from "next-intl";
 import type { PageObject } from "@giga-pdf/types";
 import { Plus, Trash2, ChevronUp, ChevronDown, Copy, RotateCw, FileOutput, Scaling } from "lucide-react";
 
+/**
+ * Largeur estimée (px) d'une carte dans la sidebar : w-48 (192px) moins le
+ * padding p-2 du conteneur (2 × 8px). Sert uniquement d'estimation pour
+ * `contain-intrinsic-size` ; le mot-clé `auto` la corrige après le premier
+ * rendu réel de la carte.
+ */
+const CARD_ESTIMATED_WIDTH_PX = 176;
+
 export interface PagesSidebarProps {
   /** Liste des pages */
   pages: PageObject[];
@@ -82,7 +90,19 @@ export function PagesSidebar({
 
       {/* Pages list */}
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
-        {pages.map((page, index) => (
+        {pages.map((page, index) => {
+          // content-visibility:auto — sur de très gros documents (milliers de
+          // pages), le navigateur skippe layout/paint des cartes hors viewport
+          // sans les retirer du DOM : navigation, actions et accessibilité
+          // (arbre a11y, recherche dans la page) sont préservées, contrairement
+          // à une virtualisation. contain-intrinsic-size réserve une hauteur
+          // estimée depuis le ratio de la page pour stabiliser la scrollbar ;
+          // `auto` remplace l'estimation par la taille réelle dès qu'une carte
+          // a été rendue une fois.
+          const dims = page.dimensions;
+          const ratio = dims?.width && dims?.height ? dims.height / dims.width : 11 / 8.5;
+          const estimatedHeight = Math.round(CARD_ESTIMATED_WIDTH_PX * ratio);
+          return (
           <div
             key={page.pageId}
             className={`
@@ -93,6 +113,10 @@ export function PagesSidebar({
                   : "border-transparent hover:border-muted-foreground/30"
               }
             `}
+            style={{
+              contentVisibility: "auto",
+              containIntrinsicSize: `auto ${CARD_ESTIMATED_WIDTH_PX}px auto ${estimatedHeight}px`,
+            }}
             onClick={() => onPageSelect(index)}
           >
             {/* Preview image — container matches the page orientation
@@ -237,7 +261,8 @@ export function PagesSidebar({
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Footer with page count */}

@@ -2066,6 +2066,11 @@
       "autoDetect": "Détecter les PII",
       "autoHint": "Détecter automatiquement les emails, téléphones, IBAN, cartes et numéros (SSN/SIREN) et les caviarder"
     },
+    "pageHydration": {
+      "title": "Certaines pages n'ont pas pu être chargées.",
+      "description": "Pages concernées : {pages}. Vérifiez votre connexion puis réessayez.",
+      "retry": "Réessayer le chargement"
+    },
     "indexOcr": {
       "indexedTitle": "Document indexé",
       "indexedDescription": "{count} blocs de texte ont été ajoutés à la recherche sémantique.",
@@ -4529,6 +4534,20 @@
       "languageDeu": "Allemand",
       "languageSpa": "Espagnol",
       "languageIta": "Italien",
+      "scriptLabel": "Système d’écriture",
+      "scriptDescription": "Choisissez l’écriture du document pour forcer le bon modèle de reconnaissance.",
+      "scriptLatin": "Latin",
+      "scriptCyrillic": "Cyrillique",
+      "scriptArabic": "Arabe",
+      "scriptHebrew": "Hébreu",
+      "scriptDevanagari": "Devanagari",
+      "scriptTamil": "Tamoul",
+      "scriptTelugu": "Télougou",
+      "scriptKannada": "Kannada",
+      "scriptChineseSimplified": "Chinois simplifié",
+      "scriptChineseTraditional": "Chinois traditionnel",
+      "scriptJapanese": "Japonais",
+      "scriptKorean": "Coréen",
       "handwritingLabel": "Reconnaissance de l’écriture manuscrite",
       "handwritingDescription": "Activez si le document contient des annotations manuscrites."
     },

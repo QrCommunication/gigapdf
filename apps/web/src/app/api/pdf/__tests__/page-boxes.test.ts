@@ -38,6 +38,7 @@ const engine = vi.hoisted(() => ({
   setPageBox: vi.fn(),
   save: vi.fn(),
   close: vi.fn(),
+  encryptionInfo: vi.fn(),
   open: vi.fn(),
   loadDefault: vi.fn(),
 }));
@@ -131,7 +132,8 @@ describe('POST /api/pdf/page-boxes', () => {
       save: engine.save,
       close: engine.close,
     });
-    engine.loadDefault.mockResolvedValue({ open: engine.open });
+    engine.encryptionInfo.mockReturnValue({ encrypted: false });
+    engine.loadDefault.mockResolvedValue({ open: engine.open, encryptionInfo: engine.encryptionInfo });
   });
 
   it('returns 401 when the session is invalid', async () => {
@@ -139,6 +141,19 @@ describe('POST /api/pdf/page-boxes', () => {
     const res = await POST(makeRequest([{ key: 'file', value: makeFile('a.pdf', FAKE_PDF) }]));
     expect(res.status).toBe(401);
     expect(engine.getPageBoxes).not.toHaveBeenCalled();
+  });
+
+  it('maps an encrypted PDF to 422 password_required (never opened, never closed)', async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const res = await POST(makeRequest([{ key: 'file', value: makeFile('a.pdf', FAKE_PDF) }]));
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
   });
 
   it('default mode → 200 JSON with the five boxes, getPageBoxes(page 1)', async () => {

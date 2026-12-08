@@ -45,6 +45,7 @@ const engine = vi.hoisted(() => ({
   endOptionalContent: vi.fn(),
   save: vi.fn(),
   close: vi.fn(),
+  encryptionInfo: vi.fn(),
   open: vi.fn(),
   loadDefault: vi.fn(),
 }));
@@ -143,7 +144,8 @@ describe('POST /api/pdf/imposition', () => {
       save: engine.save,
       close: engine.close,
     });
-    engine.loadDefault.mockResolvedValue({ open: engine.open });
+    engine.encryptionInfo.mockReturnValue({ encrypted: false });
+    engine.loadDefault.mockResolvedValue({ open: engine.open, encryptionInfo: engine.encryptionInfo });
   });
 
   // ── Auth & top-level validation ──────────────────────────────────────────────
@@ -153,6 +155,19 @@ describe('POST /api/pdf/imposition', () => {
     const res = await POST(makeRequest([{ key: 'file', value: file() }, { key: 'action', value: 'jsList' }]));
     expect(res.status).toBe(401);
     expect(engine.open).not.toHaveBeenCalled();
+  });
+
+  it('maps an encrypted PDF to 422 password_required (never opened, never closed)', async () => {
+    engine.encryptionInfo.mockReturnValueOnce({ encrypted: true });
+    const res = await POST(makeRequest([{ key: 'file', value: file() }, { key: 'action', value: 'jsList' }]));
+    expect(res.status).toBe(422);
+    const json = (await res.json()) as { success: boolean; code: string; error: string };
+    expect(json.success).toBe(false);
+    expect(json.code).toBe('password_required');
+    expect(json.error).toMatch(/password/i);
+    expect(json.error).not.toMatch(/PDFEncryptedError/);
+    expect(engine.open).not.toHaveBeenCalled();
+    expect(engine.close).not.toHaveBeenCalled();
   });
 
   it('returns 400 for an unknown action', async () => {

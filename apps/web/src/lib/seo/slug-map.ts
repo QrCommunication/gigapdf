@@ -11,7 +11,7 @@
 
 export type SeoLocale = "fr" | "en";
 
-/** Tool slugs, FR → EN (38 entries, complete bijection). */
+/** Tool slugs, FR → EN (41 entries, complete bijection). */
 export const toolSlugMap: Record<string, string> = {
   "editer-pdf": "edit-pdf",
   "fusionner-pdf": "merge-pdf",
@@ -31,6 +31,9 @@ export const toolSlugMap: Record<string, string> = {
   "powerpoint-vers-pdf": "powerpoint-to-pdf",
   "opendocument-pdf": "opendocument-pdf",
   "pdf-vers-odt": "pdf-to-odt",
+  "pdf-vers-ods": "pdf-to-ods",
+  "pdf-vers-odp": "pdf-to-odp",
+  "pdf-vers-csv": "pdf-to-csv",
   "html-vers-pdf": "html-to-pdf",
   "pdf-a": "pdf-a",
   "fusion-universelle": "universal-merge",
