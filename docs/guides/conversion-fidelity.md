@@ -24,9 +24,11 @@ editor, dashboard tools and server routes.
   The 12 pt maximum radius is a rendering default; width sizing, bubbleScale,
   3D/labels and edge clipping remain unsupported. Surface charts retain an explicit
   title/type/data-table fallback rather than false lines; their 3D mesh/projection
-  is not rendered. Unknown OOXML types (ofPie, stock, 3D variants and future
-  types) and unsupported mixed-type combinations retain explicit type/title/data
-  fallbacks instead of false Line or first-type geometry. OOXML Column+Line
+  is not rendered. Unknown 3D and future OOXML types retain explicit
+  type/title/data fallbacks instead of false Line or first-type geometry.
+  Pie/bar-of-pie charts render their standard splits and connectors; canonical
+  HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
+  Volume-* and malformed stock variants keep explicit fallbacks. OOXML Column+Line
   combinations render natively with one shared axis, categories and legend. Other unsupported
   combinations retain an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture

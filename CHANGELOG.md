@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native ofPie and stock charts.** Pie/bar-of-pie split modes, secondary plots,
+  connectors and stacked bars now render as vectors. Canonical HLC/OHLC stock
+  charts preserve non-zero scales, high-low/close marks, candles, doji and drop
+  lines. Volume-* and malformed variants keep explicit fallbacks. (lib 0.125.64)
+
+### Added
+
 - **Native Column+Line OOXML combinations.** Grouped columns and overlaid value
   lines share one axis, categories and legend, with accessible data. Other mixed
   types retain explicit fallbacks. (lib 0.125.63)
