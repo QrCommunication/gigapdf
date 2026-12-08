@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Form XObject bounding boxes are honored.** Editable PDF reconstruction now
+  applies each form's `/BBox` through its `/Matrix` and the active CTM, intersects
+  it with the parent clip, and collapses nested out-of-box content like the raster
+  preview. Fully clipped text no longer reappears in converted editable content.
+  (lib 0.125.43)
+
 ### Security
 
 - **Bounded raster allocations.** JPEG, GIF and AVIF dimensions, accumulated GIF

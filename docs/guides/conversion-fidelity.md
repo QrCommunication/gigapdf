@@ -19,8 +19,10 @@ editor, dashboard tools and server routes.
   the ODF whitespace elements. XLSX inline-string padding is retained and simple
   OpenFormula cell/range references are normalized to Excel A1 syntax on export.
 - PDF reconstruction restores graphics/text state and all clipping levels across
-  `q`/`Q`, propagates explicit parent clips into Form XObjects, and does not expose
-  clip-only paths as editable shapes. Multi-page TIFF is rejected explicitly until
+  `q`/`Q`, propagates explicit parent clips into Form XObjects, and applies each
+  form's own `/BBox` through `/Matrix` and the active CTM before intersecting it
+  with the parent clip. Fully clipped text stays out of converted editable content.
+  Clip-only paths are not exposed as editable shapes. Multi-page TIFF is rejected explicitly until
   all pages can be preserved.
 - Image alternative text survives Office, RTF and tagged-PDF round-trips. `alt` is
   read from the figure structure and shown in the editor.
