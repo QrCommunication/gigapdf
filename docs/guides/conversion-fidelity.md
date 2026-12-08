@@ -33,8 +33,12 @@ editor, dashboard tools and server routes.
   truncated geometry, including continuous stacked silhouettes without internal
   join caps and pyramid bases visible from below. Horizontal 3D bars render the
   same six geometries through an oriented projection with swapped axes, preserved
-  circular sections and value-end labels. Unsupported wall/series options remain
-  limited.
+  circular sections and value-end labels. Legacy XLS Bar/Column groups with a
+  Chart3d record use the same native path: Chart3DBarShape restores all six
+  riser/taper forms with direction, stacking, percent grouping and gap width.
+  Shapes without Chart3d remain 2D as MS-XLS requires. Other 3D plot routing,
+  Chart3d gap-depth and overlap application remain limited. Unsupported
+  wall/series options remain limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
   Volume-* and malformed stock variants keep explicit fallbacks. OOXML Column+Line

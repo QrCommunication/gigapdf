@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native legacy XLS 3D bars.** BIFF Bar/Column groups with a Chart3d record
+  render as vertical or horizontal vectors instead of flattening to 2D. The
+  group Chart3DBarShape record restores all six riser/taper forms; direction,
+  stacking, percent grouping and gap width follow MS-XLS. Shapes without Chart3d
+  stay on the 2D path as required. Other 3D plot types, Chart3d gap-depth and
+  overlap application remain documented limits. (lib 0.125.70)
+
+### Added
+
 - **Native horizontal 3D bars in every shape.** OOXML box, cylinder, cone,
   coneToMax, pyramid and pyramidToMax markers render left-to-right with preserved
   circular sections, depth order and cap rules. Value/category axes swap with
