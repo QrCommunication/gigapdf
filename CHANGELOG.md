@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Defined names in XLSX chart formulas.** Global names, sheet-qualified local
+  names with shadowing, range/union definitions and bounded aliases now resolve
+  in XLSX and PPTX embedded XLSX workbooks. Cycles, unknown/external/dynamic
+  definitions invent nothing. BIFF NAME records, unqualified local names and
+  dynamic formulas remain documented limitations. (lib 0.125.58)
+
+### Added
+
 - **Multi-area chart references.** XLSX and PPTX embedded XLSX/XLS workbooks now
   resolve parenthesized/unparenthesized unions, sheet-grouped areas and quoted
   sheet names containing commas. Zone order and row-major cell order are preserved;
