@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Native Column+Line OOXML combinations.** Grouped columns and overlaid value
+  lines share one axis, categories and legend, with accessible data. Other mixed
+  types retain explicit fallbacks. (lib 0.125.63)
+- **Editable legacy PPT tables.** Strict rectangular Escher cell groups preserve
+  text, dimensions and cell styling in slides and masters; merged, tiny and
+  decorative groups retain conservative shape fallbacks. (lib 0.125.63)
+- **Legacy DOC lists and richer XLS formats.** Word LST/LFO/PAPX records restore
+  ordered/bullet lists, levels and starts. BIFF adds locale-independent number
+  families, XF parent-format inheritance and safe FORMAT/CONTINUE/BIFF5 decoding.
+  (lib 0.125.63)
+
 ### Fixed
 
 - **No more false Line or first-type OOXML charts.** Unknown types (ofPie, stock,

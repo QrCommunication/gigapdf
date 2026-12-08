@@ -17,8 +17,7 @@ editor, dashboard tools and server routes.
   with internal EXTERNSHEET source ranges resolved against workbook data sheets;
   unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter,
   Radar and filled RadarArea plots render as native vectors; Scatter markers use
-  real cell-based X
-  values (BIFF `BRAI` id 1) with index spacing only when absent. A Scatter size
+  real cell-based X values (BIFF `BRAI` id 1) with index spacing only when absent. A Scatter size
   link (id 3) produces native area-proportional Bubble circles and an accessible
   Series/X/Y/Size table when at least one positive finite size resolves. Invalid
   sizes draw no bubble; entirely unresolved sizes retain an explicit fallback.
@@ -26,11 +25,13 @@ editor, dashboard tools and server routes.
   3D/labels and edge clipping remain unsupported. Surface charts retain an explicit
   title/type/data-table fallback rather than false lines; their 3D mesh/projection
   is not rendered. Unknown OOXML types (ofPie, stock, 3D variants and future
-  types) and mixed-type combinations also retain explicit type/title/data
-  fallbacks instead of false Line or first-type geometry. Other unsupported
+  types) and unsupported mixed-type combinations retain explicit type/title/data
+  fallbacks instead of false Line or first-type geometry. OOXML Column+Line
+  combinations render natively with one shared axis, categories and legend. Other unsupported
   combinations retain an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
-  placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
+  placeholder are retained; XLS locale-independent built-in formats and XF parent
+  inheritance follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. Supported BIFF charts become
   vector graphics plus an accessible data table. XLSX worksheet → drawing → chart
   relationships now import anchored charts into both the editable model and direct
@@ -52,7 +53,11 @@ editor, dashboard tools and server routes.
   Native chart canvases scale uniformly and centre within their PPTX/XLSX anchors
   with aspect-preserving letterboxing. Vectors, labels, strokes and dashes scale
   together; direct HTML serializes the final coordinates and font sizes without
-  CSS transforms. Accessible data tables and SmartArt remain unchanged.
+  CSS transforms. Accessible data tables and SmartArt remain unchanged. Legacy DOC
+  lists resolve LST/LFO/LVL and PAPX records into ordered/bullet lists with levels
+  and starts. Strict rectangular legacy PPT Escher cell groups become editable
+  tables with text, dimensions and cell styling; merged, tiny and decorative groups
+  keep conservative shape fallbacks.
 - ODT/ODS repeated spaces, tabs and line breaks survive import and export through
   the ODF whitespace elements. XLSX inline-string padding is retained and simple
   OpenFormula cell/range references are normalized to Excel A1 syntax on export.
