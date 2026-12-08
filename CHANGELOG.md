@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **Bounded raster allocations.** JPEG, GIF and AVIF dimensions, accumulated GIF
+  animation frames, and PDF page/mask canvases are capped at 64 Mi pixels with
+  checked arithmetic before large allocations. Non-finite or oversized rendering
+  inputs fail cleanly instead of exhausting memory. (lib 0.125.41)
+
 ### Added
 
 - **Windowed whole-document OCR indexing.** The editor sends at most 20 pages per

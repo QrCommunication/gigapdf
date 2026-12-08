@@ -58,6 +58,13 @@ generic server error:
 Decrypt the file through the password flow before retrying the operation. Password
 management and encryption routes keep their own more specific contracts.
 
+### Raster memory limits
+
+The library rejects JPEG/GIF/AVIF images and PDF page or mask canvases above
+**64 Mi pixels** before large allocations. Animated GIF decoding also bounds the
+accumulated pixel budget across retained frames. Non-finite page dimensions and
+scales return engine errors rather than reaching integer casts or allocation.
+
 ## Edit an image's alternative text
 
 In the editor, select an existing image and open **Properties**. For a parsed image
