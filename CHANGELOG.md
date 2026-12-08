@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native bar/line/area/pie 3D charts.** Projected vectors, painter ordering,
+  walls/axes, box/cylinder columns, depth planes and extruded pie slices now render
+  with standard OOXML view/grouping options. Non-published camera mapping and flat
+  shading are documented rendering choices; horizontal 3D bars, cone/pyramid and
+  unsupported wall/series options remain explicit limitations. (lib 0.125.65)
+
+### Added
+
 - **Native ofPie and stock charts.** Pie/bar-of-pie split modes, secondary plots,
   connectors and stacked bars now render as vectors. Canonical HLC/OHLC stock
   charts preserve non-zero scales, high-low/close marks, candles, doji and drop
