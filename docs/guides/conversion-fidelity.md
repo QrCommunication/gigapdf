@@ -34,14 +34,16 @@ editor, dashboard tools and server routes.
   or quote-aware union A1 formulas, including whole rows/columns clamped to actual
   used cells, and workbook defined names (global or sheet-qualified local, with
   bounded aliases and cycle detection) against typed workbook cells, including
-  quoted cross-sheet names, while caches retain priority. Invalid, external or non-numeric
-  data is not invented. PPTX also resolves absent caches lazily from the chart's
-  `externalData` embedded XLSX workbook or legacy XLS OLE2/BIFF workbook; fully
-  cached charts never open it and no network refresh occurs. XLSB embeddings and
-  external workbook links remain unresolved. BIFF defined names, unqualified
-  sheet-local names, dynamic definitions and 3D references remain unresolved. OOXML Bubble charts support multiple
-  series, area or width sizing and `bubbleScale` 0–300%, with a Series/X/Y/Size table; malformed
-  non-finite scales use the default.
+  quoted cross-sheet names, while caches retain priority. Invalid, external or
+  non-numeric data is not invented. PPTX also resolves absent caches lazily from
+  the chart's `externalData` embedded XLSX workbook or legacy XLS OLE2/BIFF
+  workbook, including Unicode global/local BIFF NAME records with bounded aliases;
+  fully cached charts never open it and no network refresh occurs. XLSB embeddings
+  and external workbook links remain unresolved. Unsupported BIFF token forms,
+  unqualified sheet-local names, dynamic definitions and 3D references remain
+  unresolved. OOXML Bubble charts support multiple series, area or width sizing
+  and `bubbleScale` 0–300%, with a Series/X/Y/Size table; malformed non-finite
+  scales use the default.
   Native chart canvases scale uniformly and centre within their PPTX/XLSX anchors
   with aspect-preserving letterboxing. Vectors, labels, strokes and dashes scale
   together; direct HTML serializes the final coordinates and font sizes without

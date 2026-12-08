@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **BIFF defined names in embedded XLS.** PPTX charts now resolve Unicode global
+  and sheet-local NAME records, 2D/3D areas, unions and bounded aliases with cycle
+  detection, in one CFB/BIFF pass. Built-ins, constants, functions, dynamic
+  expressions and unsupported token classes/forms remain safe limitations.
+  (lib 0.125.60)
+
+### Added
+
 - **Whole-row and whole-column chart references.** `A:A`, `1:1` and multi-axis
   spans now resolve in XLSX and embedded XLSX/XLS workbooks, including unions and
   defined names. Open axes clamp to actual used cells, never the full Excel grid;
