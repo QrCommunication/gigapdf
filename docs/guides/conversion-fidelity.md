@@ -15,11 +15,12 @@ editor, dashboard tools and server routes.
   top-left shading convention; text-bearing shapes keep the outer paint silhouette.
   Standalone XLS chart sheets become vector charts plus accessible data tables,
   with internal EXTERNSHEET source ranges resolved against workbook data sheets;
-  unavailable external-workbook series are omitted. Non-column plots retain an
-  explicit type label and accessible data table rather than a false column chart. DOC
+  unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter
+  and Radar plots render as native vectors; other unsupported combinations retain
+  an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
-  colours resolve through the document colour scheme. BIFF column charts become
+  colours resolve through the document colour scheme. Supported BIFF charts become
   vector graphics plus an accessible data table.
 - ODT/ODS repeated spaces, tabs and line breaks survive import and export through
   the ODF whitespace elements. XLSX inline-string padding is retained and simple

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Native vector XLS charts beyond columns.** Horizontal bars, lines, pies,
+  areas, scatter plots and radar charts now render through the shared chart engine
+  with preserved titles, categories, series and cross-sheet references. Surface,
+  RadarArea, combinations and malformed records keep their explicit accessible
+  fallback. (lib 0.125.48)
+
 ### Fixed
 
 - **Non-column XLS charts no longer become false columns.** Horizontal bars,
