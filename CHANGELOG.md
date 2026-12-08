@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Uncached PPTX charts resolve embedded workbooks.** `externalData` now leads
+  to the embedded XLSX in both model and direct HTML. The workbook opens lazily
+  only for the first uncached field; full caches never read it. Quoted cross-sheet
+  A1 references work through the same bounded typed-cell resolver. No network
+  refresh occurs, invalid embeddings invent nothing, and binary XLS embeddings or
+  external workbook links remain documented limitations. (lib 0.125.55)
+
+### Added
+
 - **Uncached XLSX chart references.** Series names, categories, values, X/Y and
   Bubble sizes now resolve bounded A1 formulas against typed workbook cells in
   model and direct HTML, including quoted cross-sheet references. Existing caches
