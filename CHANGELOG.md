@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Filled RadarArea charts.** BIFF RadarArea and OOXML `radarStyle="filled"`
+  now render native filled series polygons with shared radar axes, outlines,
+  legends and accessible data. Standard Radar stays outline-only. (lib 0.125.61)
+- **Honest OOXML Surface fallback.** Surface/Surface3D charts no longer become
+  false Line plots; title, type and data table survive explicitly. Actual 3D mesh
+  and projection remain unrendered. (lib 0.125.61)
+
+### Added
+
 - **BIFF defined names in embedded XLS.** PPTX charts now resolve Unicode global
   and sheet-local NAME records, 2D/3D areas, unions and bounded aliases with cycle
   detection, in one CFB/BIFF pass. Built-ins, constants, functions, dynamic

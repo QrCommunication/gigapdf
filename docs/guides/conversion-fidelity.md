@@ -15,15 +15,18 @@ editor, dashboard tools and server routes.
   top-left shading convention; text-bearing shapes keep the outer paint silhouette.
   Standalone XLS chart sheets become vector charts plus accessible data tables,
   with internal EXTERNSHEET source ranges resolved against workbook data sheets;
-  unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter
-  and Radar plots render as native vectors; Scatter markers use real cell-based X
+  unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter,
+  Radar and filled RadarArea plots render as native vectors; Scatter markers use
+  real cell-based X
   values (BIFF `BRAI` id 1) with index spacing only when absent. A Scatter size
   link (id 3) produces native area-proportional Bubble circles and an accessible
   Series/X/Y/Size table when at least one positive finite size resolves. Invalid
   sizes draw no bubble; entirely unresolved sizes retain an explicit fallback.
   The 12 pt maximum radius is a rendering default; width sizing, bubbleScale,
-  3D/labels and edge clipping remain unsupported. Other unsupported combinations
-  retain an explicit type label and accessible data table. DOC
+  3D/labels and edge clipping remain unsupported. Surface charts retain an explicit
+  title/type/data-table fallback rather than false lines; their 3D mesh/projection
+  is not rendered. Other unsupported combinations retain an explicit type label
+  and accessible data table. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. Supported BIFF charts become
