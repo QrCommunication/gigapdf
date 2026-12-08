@@ -32,7 +32,10 @@ editor, dashboard tools and server routes.
   HTML through the same native vector parser as PPTX. OOXML Bubble charts preserve
   cached X/Y/size values, multiple series, area or width sizing and `bubbleScale`
   0–300%, with a Series/X/Y/Size table; malformed non-finite scales use the default.
-  Native chart canvases clip in smaller anchor viewports rather than rescaling.
+  Native chart canvases scale uniformly and centre within their PPTX/XLSX anchors
+  with aspect-preserving letterboxing. Vectors, labels, strokes and dashes scale
+  together; direct HTML serializes the final coordinates and font sizes without
+  CSS transforms. Accessible data tables and SmartArt remain unchanged.
 - ODT/ODS repeated spaces, tabs and line breaks survive import and export through
   the ODF whitespace elements. XLSX inline-string padding is retained and simple
   OpenFormula cell/range references are normalized to Excel A1 syntax on export.

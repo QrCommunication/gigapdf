@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Charts fit their PPTX/XLSX anchors.** Native canvases now scale uniformly and
+  centre with aspect-preserving letterboxing instead of overflowing or clipping.
+  Vectors, labels, strokes and dashes scale together; accessible data tables and
+  SmartArt remain unchanged. Direct HTML contains the final scaled geometry and
+  font sizes, without relying on unsupported CSS transforms. (lib 0.125.53)
+
 ### Added
 
 - **Native Bubble charts in XLSX and PPTX.** Cached X/Y/size values, multiple
