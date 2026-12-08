@@ -10,7 +10,9 @@ editor, dashboard tools and server routes.
 - Export from the current model: PDF, DOCX, XLSX, PPTX, ODT, ODS, ODP, HTML, RTF,
   Markdown, CSV, EPUB and plain text.
 - Existing DOC/XLS/PPT readers preserve the structures the engine understands:
-  typed cells, formatting, images, tables, notes and slide/master content. DOC
+  typed cells, formatting, images, tables, notes and slide/master content. Text-less
+  PPTX bevels retain independent vector faces and literal adjustments with a fixed
+  top-left shading convention; text-bearing shapes keep the outer paint silhouette. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. BIFF column charts become

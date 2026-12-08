@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Text-less PPTX bevels keep their shaded vector faces.** Independent inner and
+  bevel surfaces retain their shared frame and literal adjustment instead of a
+  plain bounding rectangle. Band shading uses a fixed top-left 50% convention;
+  text-bearing shapes keep the outer paint silhouette. (lib 0.125.45)
+
 ### Added
 
 - **Multi-page TIFF conversion.** Baseline multi-IFD TIFF documents now produce
