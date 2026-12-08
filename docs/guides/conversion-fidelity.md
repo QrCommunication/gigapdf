@@ -22,9 +22,11 @@ editor, dashboard tools and server routes.
   Series/X/Y/Size table when at least one positive finite size resolves. Invalid
   sizes draw no bubble; entirely unresolved sizes retain an explicit fallback.
   The 12 pt maximum radius is a rendering default; width sizing, bubbleScale,
-  3D/labels and edge clipping remain unsupported. Surface charts retain an explicit
-  title/type/data-table fallback rather than false lines; their 3D mesh/projection
-  is not rendered. Unknown future OOXML types retain explicit type/title/data
+  3D/labels and edge clipping remain unsupported. Surface charts render native
+  filled/wireframe projected meshes with signed Z scales, stable depth order and a
+  2,500-quad cap. Fixed colour ramp, flat walls and approximate BIFF perspective
+  are documented; theme colours, lighting and textures are not reproduced. Empty
+  matrices retain explicit fallbacks. Unknown future OOXML types retain explicit type/title/data
   fallbacks instead of false Line or first-type geometry. Bar/line/area/pie 3D
   charts render projected vectors with documented camera and flat-shading choices;
   horizontal 3D bars, cone/pyramid and unsupported wall/series options remain

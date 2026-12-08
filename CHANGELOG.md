@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native OOXML and BIFF Surface charts.** Filled/wireframe projected meshes,
+  signed Z scales, stable depth ordering, axes and Z legends now render with a
+  2,500-quad cap and safe omission of incomplete cells. Empty matrices retain
+  fallbacks. Fixed colour ramp, flat walls and approximate BIFF perspective are
+  documented; theme colours, lighting and textures are not reproduced.
+  (lib 0.125.66)
+
+### Added
+
 - **Native bar/line/area/pie 3D charts.** Projected vectors, painter ordering,
   walls/axes, box/cylinder columns, depth planes and extruded pie slices now render
   with standard OOXML view/grouping options. Non-published camera mapping and flat
