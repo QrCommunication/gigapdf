@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Standalone XLS chart sheets.** BIFF chart-only sheets become vector charts
+  plus accessible data tables rather than empty worksheets, with source ranges
+  resolved against the workbook's real data sheets through internal EXTERNSHEET
+  references. Unavailable external-workbook series are omitted. (lib 0.125.46)
+
 ### Fixed
 
 - **Text-less PPTX bevels keep their shaded vector faces.** Independent inner and
