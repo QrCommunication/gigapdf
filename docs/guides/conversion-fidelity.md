@@ -25,8 +25,10 @@ editor, dashboard tools and server routes.
   The 12 pt maximum radius is a rendering default; width sizing, bubbleScale,
   3D/labels and edge clipping remain unsupported. Surface charts retain an explicit
   title/type/data-table fallback rather than false lines; their 3D mesh/projection
-  is not rendered. Other unsupported combinations retain an explicit type label
-  and accessible data table. DOC
+  is not rendered. Unknown OOXML types (ofPie, stock, 3D variants and future
+  types) and mixed-type combinations also retain explicit type/title/data
+  fallbacks instead of false Line or first-type geometry. Other unsupported
+  combinations retain an explicit type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. Supported BIFF charts become

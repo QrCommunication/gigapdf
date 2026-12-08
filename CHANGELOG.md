@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **No more false Line or first-type OOXML charts.** Unknown types (ofPie, stock,
+  3D variants, future types) and mixed-type combinations now preserve explicit
+  type/title/data fallbacks without invented geometry. Repeated same-type groups
+  and supported simple charts remain unchanged; BIFF combinations keep their
+  equivalent fallback. Native rendering of these types remains future work.
+  (lib 0.125.62)
+
 ### Added
 
 - **Filled RadarArea charts.** BIFF RadarArea and OOXML `radarStyle="filled"`
