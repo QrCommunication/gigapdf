@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Multi-area chart references.** XLSX and PPTX embedded XLSX/XLS workbooks now
+  resolve parenthesized/unparenthesized unions, sheet-grouped areas and quoted
+  sheet names containing commas. Zone order and row-major cell order are preserved;
+  the 100,000-cell budget applies to the whole union and malformed zones invent
+  nothing. Defined names, whole-row/column and 3D references remain limitations.
+  (lib 0.125.57)
+
+### Added
+
 - **Legacy XLS workbooks embedded in PPTX.** Uncached chart formulas now resolve
   through the existing OLE2/BIFF typed-sheet reader in model and direct HTML,
   including quoted cross-sheet A1 references. Lazy loading and cache priority are
