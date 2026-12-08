@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native cone and pyramid 3D charts.** OOXML cone/pyramid markers converge at
+  the data value; coneToMax/pyramidToMax render truncated shapes aimed at the
+  axis maximum. Curved caps, negative values and continuous stacked silhouettes
+  are preserved without internal join caps; pyramid bases remain visible from
+  below. Horizontal 3D bars and unread BIFF shape records remain explicit
+  limitations. (lib 0.125.68)
+
+### Added
+
 - **Native OOXML and BIFF Surface charts.** Filled/wireframe projected meshes,
   signed Z scales, stable depth ordering, axes and Z legends now render with a
   2,500-quad cap and safe omission of incomplete cells. Empty matrices retain

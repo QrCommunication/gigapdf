@@ -29,8 +29,10 @@ editor, dashboard tools and server routes.
   matrices retain explicit fallbacks. Unknown future OOXML types retain explicit type/title/data
   fallbacks instead of false Line or first-type geometry. Bar/line/area/pie 3D
   charts render projected vectors with documented camera and flat-shading choices;
-  horizontal 3D bars, cone/pyramid and unsupported wall/series options remain
-  limited.
+  cone, coneToMax, pyramid and pyramidToMax markers render native converging or
+  truncated geometry, including continuous stacked silhouettes without internal
+  join caps and pyramid bases visible from below. Horizontal 3D bars and
+  unsupported wall/series options remain limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
   Volume-* and malformed stock variants keep explicit fallbacks. OOXML Column+Line
