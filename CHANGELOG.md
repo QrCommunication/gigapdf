@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native horizontal 3D bars in every shape.** OOXML box, cylinder, cone,
+  coneToMax, pyramid and pyramidToMax markers render left-to-right with preserved
+  circular sections, depth order and cap rules. Value/category axes swap with
+  the first category on top; negative, stacked and percent-stacked values retain
+  correct endpoints and labels. Unknown shapes keep explicit fallbacks.
+  (lib 0.125.69)
+
+### Added
+
 - **Native cone and pyramid 3D charts.** OOXML cone/pyramid markers converge at
   the data value; coneToMax/pyramidToMax render truncated shapes aimed at the
   axis maximum. Curved caps, negative values and continuous stacked silhouettes

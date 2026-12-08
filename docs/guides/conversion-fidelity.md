@@ -31,8 +31,10 @@ editor, dashboard tools and server routes.
   charts render projected vectors with documented camera and flat-shading choices;
   cone, coneToMax, pyramid and pyramidToMax markers render native converging or
   truncated geometry, including continuous stacked silhouettes without internal
-  join caps and pyramid bases visible from below. Horizontal 3D bars and
-  unsupported wall/series options remain limited.
+  join caps and pyramid bases visible from below. Horizontal 3D bars render the
+  same six geometries through an oriented projection with swapped axes, preserved
+  circular sections and value-end labels. Unsupported wall/series options remain
+  limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
   Volume-* and malformed stock variants keep explicit fallbacks. OOXML Column+Line
