@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Correct XLS Scatter semantics and honest Bubble fallback.** BIFF `BRAI` id 1/2
+  links now map to Scatter X/Y values, including cross-sheet ranges. A size link
+  (id 3) identifies a Bubble chart and preserves an explicit accessible fallback
+  instead of silently dropping sizes and drawing a false Scatter plot. Bubble
+  geometry and fallback X/size columns remain documented limitations. (lib 0.125.50)
+
 ### Added
 
 - **Real X values in XLS Scatter charts.** BIFF `AI rt=3` ranges, including

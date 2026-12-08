@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@giga-pdf/types": "workspace:*",
-    "@qrcommunication/gigapdf-lib": "0.125.49",
+    "@qrcommunication/gigapdf-lib": "0.125.50",
     "fabric": "^7.4.0"
   },
   "devDependencies": {

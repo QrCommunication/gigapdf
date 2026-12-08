@@ -17,8 +17,11 @@ editor, dashboard tools and server routes.
   with internal EXTERNSHEET source ranges resolved against workbook data sheets;
   unavailable external-workbook series are omitted. Bar, Line, Pie, Area, Scatter
   and Radar plots render as native vectors; Scatter markers use real cell-based X
-  values with index spacing only when absent. Other unsupported combinations retain
-  an explicit type label and accessible data table. DOC
+  values (BIFF `BRAI` id 1) with index spacing only when absent. A Scatter size
+  link (id 3) identifies a Bubble chart and retains an explicit accessible fallback
+  rather than dropping the size dimension; Bubble geometry and fallback X/size
+  columns remain unsupported. Other unsupported combinations retain an explicit
+  type label and accessible data table. DOC
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. Supported BIFF charts become
@@ -30,8 +33,7 @@ editor, dashboard tools and server routes.
   `q`/`Q`, propagates explicit parent clips into Form XObjects, and applies each
   form's own `/BBox` through `/Matrix` and the active CTM before intersecting it
   with the parent clip. Fully clipped text stays out of converted editable content.
-  Clip-only paths are not exposed as editable shapes. Multi-page TIFF is rejected explicitly until
-  all pages can be preserved.
+  Clip-only paths are not exposed as editable shapes.
 - Image alternative text survives Office, RTF and tagged-PDF round-trips. `alt` is
   read from the figure structure and shown in the editor.
 - PDF→model→PDF retains reusable embedded TrueType/OpenType programs, their raw
@@ -50,8 +52,8 @@ editor, dashboard tools and server routes.
 The fidelity contract is measured per fixture and per output. A structurally valid
 export alone does not prove visual equivalence; visual checks compare page images,
 text positions and clipping. Do not describe a format as pixel-perfect merely
-because its content survives. Animations, editable pivot caches and non-column
-legacy XLS chart types remain documented limitations.
+because its content survives. Animations, editable pivot caches and unsupported
+legacy XLS chart figures remain documented limitations.
 
 ### Encrypted PDF input
 

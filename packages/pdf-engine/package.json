@@ -72,7 +72,7 @@
   },
   "dependencies": {
     "@giga-pdf/types": "workspace:*",
-    "@qrcommunication/gigapdf-lib": "0.125.49"
+    "@qrcommunication/gigapdf-lib": "0.125.50"
   },
   "devDependencies": {
     "@giga-pdf/eslint-config": "workspace:*",
