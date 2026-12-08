@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Native Bubble charts in XLSX and PPTX.** Cached X/Y/size values, multiple
+  series, area or width sizing and `bubbleScale` 0–300% now produce vector
+  circles and accessible Series/X/Y/Size tables instead of a false Line chart.
+  Malformed non-finite scales safely use the default. (lib 0.125.52)
+- **Anchored XLSX charts in model and direct HTML.** Worksheet → drawing → chart
+  relationships now render every chart type already supported by the shared
+  parser, while existing image anchors remain unchanged. Native chart canvases
+  clip in smaller anchor viewports rather than rescaling. (lib 0.125.52)
+
+### Added
+
 - **Native vector XLS Bubble charts.** Real X/Y and cross-sheet size ranges now
   produce area-proportional circles plus an accessible Series/X/Y/Size table.
   Invalid sizes draw no bubble; entirely unresolved sizes retain an explicit

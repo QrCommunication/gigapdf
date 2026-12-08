@@ -27,7 +27,12 @@ editor, dashboard tools and server routes.
   field instructions are removed while their cached results and every picture
   placeholder are retained; XLS built-in formats 5–8 follow MS-XLS; PPT indexed
   colours resolve through the document colour scheme. Supported BIFF charts become
-  vector graphics plus an accessible data table.
+  vector graphics plus an accessible data table. XLSX worksheet → drawing → chart
+  relationships now import anchored charts into both the editable model and direct
+  HTML through the same native vector parser as PPTX. OOXML Bubble charts preserve
+  cached X/Y/size values, multiple series, area or width sizing and `bubbleScale`
+  0–300%, with a Series/X/Y/Size table; malformed non-finite scales use the default.
+  Native chart canvases clip in smaller anchor viewports rather than rescaling.
 - ODT/ODS repeated spaces, tabs and line breaks survive import and export through
   the ODF whitespace elements. XLSX inline-string padding is retained and simple
   OpenFormula cell/range references are normalized to Excel A1 syntax on export.
