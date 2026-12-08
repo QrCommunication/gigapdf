@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Legacy XLS workbooks embedded in PPTX.** Uncached chart formulas now resolve
+  through the existing OLE2/BIFF typed-sheet reader in model and direct HTML,
+  including quoted cross-sheet A1 references. Lazy loading and cache priority are
+  unchanged; invalid binaries invent nothing. XLSB and other embedding types
+  remain cache-only. (lib 0.125.56)
+
+### Added
+
 - **Uncached PPTX charts resolve embedded workbooks.** `externalData` now leads
   to the embedded XLSX in both model and direct HTML. The workbook opens lazily
   only for the first uncached field; full caches never read it. Quoted cross-sheet

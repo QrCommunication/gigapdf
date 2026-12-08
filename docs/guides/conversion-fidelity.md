@@ -34,8 +34,9 @@ editor, dashboard tools and server routes.
   A1 formulas against typed workbook cells, including quoted cross-sheet names,
   while caches retain priority. Invalid, external or non-numeric data is not
   invented. PPTX also resolves absent caches lazily from the chart's `externalData`
-  embedded XLSX workbook; fully cached charts never open it and no network refresh
-  occurs. Binary XLS embeddings and external workbook links remain unresolved.
+  embedded XLSX workbook or legacy XLS OLE2/BIFF workbook; fully cached charts
+  never open it and no network refresh occurs. XLSB embeddings and external
+  workbook links remain unresolved.
   Unions, defined names and whole-row/column ranges remain unresolved. OOXML Bubble
   charts support multiple series, area or
   width sizing and `bubbleScale` 0–300%, with a Series/X/Y/Size table; malformed
