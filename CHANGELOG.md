@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Non-column XLS charts no longer become false columns.** Horizontal bars,
+  lines, pies, areas, scatter/radar/surface and combination charts retain their
+  title, explicit type label and accessible series table while vector rendering
+  for those types remains unsupported. (lib 0.125.47)
+
 ### Added
 
 - **Standalone XLS chart sheets.** BIFF chart-only sheets become vector charts
