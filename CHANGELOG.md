@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Whole-row and whole-column chart references.** `A:A`, `1:1` and multi-axis
+  spans now resolve in XLSX and embedded XLSX/XLS workbooks, including unions and
+  defined names. Open axes clamp to actual used cells, never the full Excel grid;
+  total budgets apply after clamping and sparse over-budget spans fail safely.
+  Checked A1 parsing accepts XFD and rejects XFE/overflow. 3D references remain
+  unresolved. (lib 0.125.59)
+
+### Added
+
 - **Defined names in XLSX chart formulas.** Global names, sheet-qualified local
   names with shadowing, range/union definitions and bounded aliases now resolve
   in XLSX and PPTX embedded XLSX workbooks. Cycles, unknown/external/dynamic
