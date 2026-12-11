@@ -508,35 +508,43 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       ).length;
       let done = 0;
       advanceProgress({ phase: "elements", pagesTotal, pagesParsed: 0 });
-      const mergedPages = await Promise.all(
-        parsedPages.map(async (page) => {
-          if (pendingPagesRef.current.has(page.pageNumber)) return page;
-          try {
-            const { elements: backendElements } = await api.getPageElements(
-              docId!,
-              page.pageNumber,
-              {
-                per_page: 200,
-              }
-            );
-            const merged = mergeBackendElements(
-              page.elements,
-              backendElements as unknown as Element[]
-            );
-            return { ...page, elements: merged };
-          } catch (err) {
-            clientLogger.warn(
-              `[useDocument] getPageElements failed for page ${page.pageNumber} — falling back to PDF parse only:`,
-              err
-            );
-            return page;
-          } finally {
-            done += 1;
-            const value = pagesTotal > 0 ? 60 + (done / pagesTotal) * 32 : 92;
-            advanceProgress({ value, pagesParsed: done });
-          }
-        })
-      );
+// Batched concurrency: process pages in groups of BATCH_SIZE to avoid
+      // saturating the browser's HTTP connection pool (6 per domain on HTTP/1.1)
+      // and to bound peak memory from concurrent JSON responses. Each batch runs
+      // in parallel; batches are sequential.
+      const BATCH_SIZE = 5;
+      const mergedPages: PageObject[] = [];
+      for (let b = 0; b < parsedPages.length; b += BATCH_SIZE) {
+        const batch = parsedPages.slice(b, b + BATCH_SIZE);
+        const batchResults = await Promise.all(
+          batch.map(async (page) => {
+            if (pendingPagesRef.current.has(page.pageNumber)) return page;
+            try {
+              const { elements: backendElements } = await api.getPageElements(
+                docId!,
+                page.pageNumber,
+                { per_page: 200 }
+              );
+              const merged = mergeBackendElements(
+                page.elements,
+                backendElements as unknown as Element[]
+              );
+              return { ...page, elements: merged };
+            } catch (err) {
+              clientLogger.warn(
+                `[useDocument] getPageElements failed for page ${page.pageNumber} — falling back to PDF parse only:`,
+                err
+              );
+              return page;
+            } finally {
+              done += 1;
+              const value = pagesTotal > 0 ? 60 + (done / pagesTotal) * 32 : 92;
+              advanceProgress({ value, pagesParsed: done });
+            }
+          })
+        );
+        mergedPages.push(...batchResults);
+      }
       docData.pages = mergedPages as unknown as Array<Record<string, unknown>>;
 
       // Convertir les données en types stricts

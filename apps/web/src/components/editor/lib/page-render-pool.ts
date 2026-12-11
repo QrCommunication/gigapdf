@@ -74,7 +74,7 @@ export interface PageRenderPoolOptions {
   pdfBytes?: ArrayBuffer | Uint8Array;
   /** Max live `fabric.Canvas` instances before LRU eviction. Default {@link DEFAULT_MAX_LIVE}. */
   maxLive?: number;
-  /** Max memoised page backgrounds before LRU eviction. Default {@link DEFAULT_MAX_BACKGROUNDS}. */
+/** Max memoised page backgrounds before LRU eviction. Default {@link DEFAULT_MAX_BACKGROUNDS}. */
   maxBackgrounds?: number;
   /**
    * Fabric module override (injected in tests). When omitted, the real module
@@ -102,7 +102,7 @@ interface PoolEntry {
  */
 export class PageRenderPool {
   private readonly maxLive: number;
-  private readonly maxBackgrounds: number;
+private readonly maxBackgrounds: number;
   private readonly createRenderer: () => SharedRenderer;
 
   /** Injected or lazily-imported Fabric module. */
@@ -132,7 +132,7 @@ export class PageRenderPool {
 
   constructor(options: PageRenderPoolOptions = {}) {
     this.maxLive = Math.max(1, options.maxLive ?? DEFAULT_MAX_LIVE);
-    this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROUNDS);
+this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROUNDS);
     this.pdfBytes = options.pdfBytes;
     this.fabric = options.fabric ?? null;
     this.createRenderer = options.createRenderer ?? (() => new PDFRenderer());
@@ -249,7 +249,7 @@ export class PageRenderPool {
       });
 
     this.bgCache.set(key, pending);
-    while (this.bgCache.size > this.maxBackgrounds) {
+while (this.bgCache.size > this.maxBackgrounds) {
       const oldest = this.bgCache.keys().next().value;
       if (oldest === undefined) break;
       this.bgCache.delete(oldest);

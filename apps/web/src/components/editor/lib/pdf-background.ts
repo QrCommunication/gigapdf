@@ -23,11 +23,15 @@ export interface PdfBackgroundData {
 }
 
 /**
- * HiDPI render scale for the background bitmap. Capped at 3 to bound memory; the
- * `fabric.Canvas` is downscaled by the same factor so geometry stays in points.
+ * HiDPI render scale for the background bitmap. Capped at 2 to bound memory on
+ * image-heavy documents (a single A4 page at scale 3 ≈ 33 MB RGBA; at scale 2
+ * ≈ 14 MB — a 2.3× reduction). The `fabric.Canvas` is downscaled by the same
+ * factor so geometry stays in points. For the active page the full-resolution
+ * EditorCanvas renders its own background, so this cap only affects inactive
+ * pages in the continuous view where pixel-perfect fidelity is not required.
  */
 export function backgroundRenderScale(devicePixelRatio: number | undefined): number {
-  return Math.min(devicePixelRatio || 2, 3);
+  return Math.min(devicePixelRatio || 2, 2);
 }
 
 /**

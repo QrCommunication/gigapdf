@@ -372,12 +372,20 @@ function ContinuousPageViewImpl(
     pageCountRef.current = pages.length;
   }, [pages.length]);
 
+  // Shared ArrayBuffer cache: avoids calling `pdfFile.arrayBuffer()` twice in
+  // the same effect run (PATCH path + BUILD path both need it). The File API
+  // copies the entire file into a new buffer on each call, so for an 11 MB PDF
+  // this saves ~11 MB of transient allocation during every content-bake swap.
+  // Invalidated when `pdfFile` identity changes (the effect deps include it).
+  const arrayBufferCacheRef = useRef<{ file: File; buffer: ArrayBuffer } | null>(null);
+
   useEffect(() => {
     // No document → tear down for real (there is genuinely nothing to show).
     if (!pdfFile) {
       poolRef.current?.dispose();
       poolRef.current = null;
       signatureRef.current = null;
+      arrayBufferCacheRef.current = null;
       setPool(null);
       return;
     }
@@ -391,13 +399,22 @@ function ContinuousPageViewImpl(
       try {
         const existing = poolRef.current;
 
+        // Resolve bytes once, shared between PATCH and BUILD paths.
+        const cached = arrayBufferCacheRef.current;
+        const bytes =
+          cached && cached.file === pdfFile
+            ? cached.buffer
+            : await pdfFile.arrayBuffer().then((buf) => {
+                arrayBufferCacheRef.current = { file: pdfFile, buffer: buf };
+                return buf;
+              });
+
         // ── PATCH (same structure) ──
         // A live pool + an unchanged structural signature means only the page
         // binary changed (a content bake). Swap the bytes in place and bump the
         // revision of ONLY the baked pages, so just those re-rasterise — the
         // pool is NOT rebuilt and NO PageSlot unmounts (active session intact).
         if (existing && signatureRef.current === structuralSignature) {
-          const bytes = await pdfFile.arrayBuffer();
           if (cancelled) {
             return;
           }
@@ -423,7 +440,7 @@ function ContinuousPageViewImpl(
         }
 
         // ── BUILD / ATOMIC POOL SWAP (no pool yet, or structure changed) ──
-        const bytes = await pdfFile.arrayBuffer();
+        // `bytes` already resolved above (shared with PATCH path via cache).
         if (cancelled) {
           // pdfFile changed during arrayBuffer() — abandon before allocating a
           // pool, so a superseded run never builds (nothing to dispose).

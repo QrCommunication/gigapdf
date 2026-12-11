@@ -52,14 +52,28 @@ async function hashBuffer(buffer: ArrayBuffer): Promise<string> {
  * re-rend toutes les pages cibles — détecter l'équivalence visuelle exigerait
  * une signature sémantique produite en amont (page.tsx), non modifié ici.
  */
+export interface UsePageThumbnailsOptions {
+  /** Render scale for thumbnails. Default 0.18. */
+  scale?: number;
+  /**
+   * If provided, only render these page numbers (1-indexed). When omitted, all
+   * pages from 1 to `pageCount` are rendered. Useful for large documents where
+   * only a subset of thumbnails is needed (e.g. visible range in a virtualised
+   * list).
+   */
+  pageNumbers?: number[];
+  /**
+   * Maximum number of thumbnails retained in the returned map. When exceeded,
+   * the oldest entries (lowest page numbers) are evicted. Prevents unbounded
+   * memory growth on documents with hundreds of pages. Default: no limit.
+   */
+  maxCached?: number;
+}
+
 export function usePageThumbnails(
   pdfFile: File | null,
   pageCount: number,
-  options: {
-    scale?: number;
-    pageNumbers?: readonly number[];
-    maxCached?: number;
-  } = {}
+options: UsePageThumbnailsOptions = {},
 ): Map<number, string> {
   const { scale = 0.18, pageNumbers, maxCached = DEFAULT_MAX_THUMBNAILS } = options;
   const [thumbnails, setThumbnails] = useState<Map<number, string>>(new Map());
@@ -124,7 +138,7 @@ export function usePageThumbnails(
           }
         }
 
-        const missing = targetPages.filter((page) => !cached.has(page));
+const missing = targetPages.filter((page) => !cached.has(page));
         if (missing.length === 0) return;
 
         const { PDFRenderer } = await import("@giga-pdf/canvas");
