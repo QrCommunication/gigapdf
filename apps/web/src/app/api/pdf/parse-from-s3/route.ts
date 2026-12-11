@@ -31,7 +31,7 @@ import "server-only";
 
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { parseDocument, flattenFormXObjects } from "@giga-pdf/pdf-engine";
+import { parseDocument, flattenFormXObjects, extractPageGeometry } from "@giga-pdf/pdf-engine";
 import {
   PDFParseError,
   PDFCorruptedError,
@@ -258,29 +258,43 @@ export async function POST(request: NextRequest): Promise<Response> {
       lazyPages: lazyPages ?? null,
     });
 
-    // Lazy page loading: rebuild the full page list as geometry-only shells
-    // (a second parse with every extractor disabled), then swap in the pages
-    // that were actually parsed, matched by pageNumber.
+    // Lazy page loading: use the lightweight extractPageGeometry() to obtain
+    // pageCount and per-page dimensions without re-decoding content streams.
+    // The previous approach ran a FULL second parseDocument() with all
+    // extractors disabled, which still initialised every extraction pipeline
+    // and took 16+ minutes on image-heavy PDFs. extractPageGeometry() only
+    // opens the WASM document and reads page headers — typically <100ms.
     let lazyPendingPages: number[] | null = null;
     let mergedPages = documentObject.pages;
     if (lazyPages && Array.isArray(documentObject.pages)) {
-      const shellDocument = await parseDocument(bytesToParse, {
-        extractText: false,
-        extractImages: false,
-        extractAnnotations: false,
-        extractFormFields: false,
-        extractDrawings: false,
-        extractBookmarks: false,
-        documentId,
-      });
+      const { pageCount, geometryByPage } = await extractPageGeometry(bytesToParse);
 
       const parsedByNumber = new Map(documentObject.pages.map((page) => [page.pageNumber, page]));
       const selected = new Set(lazyPages);
-      mergedPages = (shellDocument.pages ?? []).map(
-        (shell) => parsedByNumber.get(shell.pageNumber) ?? shell
-      );
-      lazyPendingPages = (shellDocument.pages ?? [])
-        .map((shell) => shell.pageNumber)
+
+      // Build the full page list: parsed pages keep their content, unparsed
+      // pages become geometry-only shells (no elements, just dimensions).
+      const allPages: typeof documentObject.pages = [];
+      for (let i = 1; i <= pageCount; i++) {
+        const parsed = parsedByNumber.get(i);
+        if (parsed) {
+          allPages.push(parsed);
+        } else {
+          const geom = geometryByPage.get(i);
+          allPages.push({
+            pageNumber: i,
+            elements: [],
+            dimensions: {
+              width: geom?.width ?? 595.28,
+              height: geom?.height ?? 841.89,
+              rotation: geom?.rotation ?? 0,
+            },
+          } as unknown as (typeof documentObject.pages)[number]);
+        }
+      }
+      mergedPages = allPages;
+      lazyPendingPages = allPages
+        .map((p) => p.pageNumber)
         .filter((pageNumber) => !selected.has(pageNumber));
 
       serverLogger.info("[api/pdf/parse-from-s3] Lazy pages merged", {
