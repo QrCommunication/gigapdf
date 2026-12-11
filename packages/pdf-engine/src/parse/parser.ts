@@ -23,7 +23,7 @@ import { extractBookmarks } from './bookmark-extractor';
 import { getEngine } from '../wasm';
 
 /** A page's coordinate frame, read from the native engine (no pdfjs). */
-interface PageGeometry {
+export interface PageGeometry {
   width: number;
   height: number;
   rotation: 0 | 90 | 180 | 270;
@@ -35,7 +35,7 @@ interface PageGeometry {
  * engine in one document open. Replaces the pdfjs `getViewport` / `page.view` /
  * `page.rotate` reads the parser used to do per page.
  */
-async function extractPageGeometry(
+export async function extractPageGeometry(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
 ): Promise<{ pageCount: number; geometryByPage: Map<number, PageGeometry> }> {
   const giga = await getEngine();

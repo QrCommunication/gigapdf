@@ -21,8 +21,8 @@ export type {
 } from './engine';
 
 // Parse
-export { parseDocument } from './parse';
-export type { ParseOptions } from './parse';
+export { parseDocument, extractPageGeometry } from './parse';
+export type { ParseOptions, PageGeometry } from './parse';
 export {
   extractLayers,
   extractDocumentLanguage,

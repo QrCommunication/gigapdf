@@ -1,8 +1,8 @@
 {
   "name": "@giga-pdf/pdf-engine",
   "license": "PolyForm-Noncommercial-1.0.0",
-  "version": "0.1.0",
-  "description": "PDF manipulation engine for GigaPDF — parse, render, merge, encrypt, preview",
+  "version": "0.2.0",
+  "description": "PDF manipulation engine for GigaPDF \u2014 parse, render, merge, encrypt, preview",
   "private": true,
   "type": "module",
   "main": "./dist/index.cjs",

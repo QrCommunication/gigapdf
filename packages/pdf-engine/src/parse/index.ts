@@ -1,5 +1,5 @@
-export { parseDocument, parsePage, parseMetadata, parseBookmarks } from './parser';
-export type { ParseOptions, ParsePageOptions } from './parser';
+export { parseDocument, parsePage, parseMetadata, parseBookmarks, extractPageGeometry } from './parser';
+export type { ParseOptions, ParsePageOptions, PageGeometry } from './parser';
 
 // Structural block grouping (native engine `pageBlocks` → editor coalescing).
 export {
