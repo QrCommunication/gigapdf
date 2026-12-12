@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.64",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Opaque scanned-page rasterisation is faster: Normal-mode image blits copy texels directly, with identical pixels (engine 0.126.4).",
+      },
+    ],
+  },
+  {
     version: "1.28.63",
     date: "2026-12-12",
     type: "patch",

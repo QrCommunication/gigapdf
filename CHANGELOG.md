@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Faster opaque image rasterisation.** Engine 0.126.4 copies opaque Normal-mode
+  image texels directly, with identical pixels. (lib 0.126.4)
 - **Earlier large-document hint during PDF analysis.** The loading screen now
   explains a slow image-heavy analysis after 10 s instead of 30 s.
 - **Faster JPEG decoding for scanned PDFs.** Engine 0.126.2 decodes Huffman
