@@ -172,11 +172,13 @@ describe("useAutoOcr — un seul essai par documentId", () => {
   it("l'OCR part même si `pages` s'hydrate PENDANT le check de disponibilité (pas d'annulation du flux en vol)", async () => {
     // Disponibilité bloquée : le flux async est en vol au moment où l'hydratation
     // lazy remplace `pages`. L'effet ne doit PAS être annulé/re-skipper.
-    let releaseAvailability: (() => void) | null = null;
+    // Holder objet (pas un `let` nu) : TS ne narrow pas une propriété d'objet
+    // assignée dans une closure, sinon `release?.()` devient `never` (TS2349).
+    const gate: { release: (() => void) | null } = { release: null };
     mockIsOcrAvailable.mockImplementation(
       () =>
         new Promise<boolean>((resolve) => {
-          releaseAvailability = () => resolve(true);
+          gate.release = () => resolve(true);
         }),
     );
 
@@ -189,7 +191,7 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     rerender({ ...options, pages: imageOnlyPages(3) });
     rerender({ ...options, pages: imageOnlyPages(3) });
 
-    releaseAvailability?.();
+    gate.release?.();
 
     await waitFor(() => {
       expect(mockMakeEditable).toHaveBeenCalledTimes(1);

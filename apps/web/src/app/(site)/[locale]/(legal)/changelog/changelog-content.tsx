@@ -15,14 +15,14 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
-    version: "1.28.68",
+    version: "1.28.69",
     date: "2026-12-12",
     type: "patch",
     changes: [
       {
         type: "fix",
         description:
-          "Auto-OCR on open now reliably starts: the trigger no longer cancels its in-flight OCR when lazy page hydration updates the pages array, so scanned image-only PDFs are OCR'd on open instead of silently skipping.",
+          "Auto-OCR on open now reliably starts: the trigger no longer cancels its in-flight OCR when lazy page hydration updates the pages array, so scanned image-only PDFs are OCR'd on open instead of silently skipping. (Deployable build of 1.28.68, whose production build was blocked by a type error in the new regression test.)",
       },
     ],
   },
