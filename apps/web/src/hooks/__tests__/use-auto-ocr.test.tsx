@@ -44,6 +44,7 @@ function baseOptions(overrides: Partial<Parameters<typeof useAutoOcr>[0]> = {}) 
   return {
     loading: false,
     pages: imageOnlyPages(3),
+    documentId: "doc-test",
     currentFile: new File(["%PDF-fake"], "scan.pdf", { type: "application/pdf" }),
     onApplied: vi.fn(),
     onNotify: vi.fn(),
@@ -114,5 +115,57 @@ describe("useAutoOcr — garde-fou document de grande taille", () => {
     await waitFor(() => {
       expect(options.onApplied).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Déduplication par identité de document (hydratation lazy)
+// ---------------------------------------------------------------------------
+
+describe("useAutoOcr — un seul essai par documentId", () => {
+  it("ne relance PAS l'OCR quand la référence de `pages` change pour le même document (hydratation lazy)", async () => {
+    const options = baseOptions({ pages: imageOnlyPages(3) });
+    const { rerender } = renderHook((props) => useAutoOcr(props), {
+      initialProps: options,
+    });
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+
+    // L'hydratation lazy remplace le tableau `pages` (nouvelle référence, même
+    // documentId) : l'OCR ne doit PAS être relancé (pas d'OCR concurrents).
+    rerender({ ...options, pages: imageOnlyPages(3) });
+    rerender({ ...options, pages: imageOnlyPages(3) });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    expect(options.onApplied).toHaveBeenCalledTimes(1);
+  });
+
+  it("relance l'OCR pour un NOUVEAU documentId", async () => {
+    const options = baseOptions({ pages: imageOnlyPages(3), documentId: "doc-a" });
+    const { rerender } = renderHook((props) => useAutoOcr(props), {
+      initialProps: options,
+    });
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+
+    rerender({ ...options, documentId: "doc-b", pages: imageOnlyPages(3) });
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("ne déclenche pas si documentId est null", async () => {
+    const options = baseOptions({ documentId: null });
+
+    renderHook(() => useAutoOcr(options));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(mockMakeEditable).not.toHaveBeenCalled();
   });
 });

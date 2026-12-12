@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.66",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Auto-OCR on open now runs once per document: lazy page hydration no longer re-triggers concurrent whole-document OCRs that overloaded the OCR service and timed out, so scanned image-only PDFs reliably become editable on open.",
+      },
+      {
+        type: "improvement",
+        description:
+          "Scanned and image-heavy pages render faster: the engine's PNG encoder searches fewer LZ77 matches and compares them in blocks, with a deferred Adler-32 checksum. Pixels stay bit-identical (engine 0.126.5).",
+      },
+    ],
+  },
+  {
     version: "1.28.65",
     date: "2026-12-12",
     type: "patch",

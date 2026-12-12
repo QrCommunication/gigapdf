@@ -3508,6 +3508,7 @@ export default function EditorPage() {
   useAutoOcr({
     loading,
     pages,
+    documentId,
     currentFile: currentPdfFile,
     onApplied: handleOcrApplied,
     onNotify: (event, detail) => {

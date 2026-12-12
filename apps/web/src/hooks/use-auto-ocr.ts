@@ -64,6 +64,14 @@ export interface UseAutoOcrOptions {
   loading: boolean;
   /** Parsed pages from useDocument (available after load completes). */
   pages: PageObject[];
+  /**
+   * Stable identity of the loaded document. The auto-trigger is guarded by THIS
+   * (not by the `pages` array reference): lazy hydration replaces `pages` without
+   * changing the document, and re-triggering on every replacement would launch
+   * concurrent whole-document OCRs that saturate the single-threaded OCR service
+   * and time out. At most one attempt per documentId.
+   */
+  documentId: string | null;
   /** The current PDF file backing the editor (fed to makeEditableOcrPdf). */
   currentFile: File | null;
   /**
@@ -100,6 +108,7 @@ export interface UseAutoOcrOptions {
 export function useAutoOcr({
   loading,
   pages,
+  documentId,
   currentFile,
   onApplied,
   onNotify,
@@ -107,28 +116,25 @@ export function useAutoOcr({
   const makeEditable = useMakeEditableOcrPdf();
   const availabilityCheck = useIsOcrAvailable();
 
-  // Track whether auto-OCR has already been attempted for this document load
-  // cycle. Reset when pages identity changes (new document loaded).
-  const attemptedRef = useRef(false);
-  const pagesIdentityRef = useRef(pages);
-
-  useEffect(() => {
-    if (pages !== pagesIdentityRef.current) {
-      pagesIdentityRef.current = pages;
-      attemptedRef.current = false;
-    }
-  }, [pages]);
+  // Un seul essai par IDENTITÉ DE DOCUMENT. `pages` change de référence à chaque
+  // hydratation lazy sans changer le document : garder par `pages` relancerait
+  // des OCR whole-doc concurrents qui saturent le service OCR (single-thread) et
+  // timeout. `isImageOnlyDocument` est réévalué à chaque changement de `pages`
+  // (un document mixte qui hydrate du texte ne déclenche pas), mais une fois
+  // l'essai lancé pour ce documentId, il n'est jamais relancé.
+  const attemptedDocRef = useRef<string | null>(null);
 
   useEffect(() => {
     // Gate: only run after initial load completes with pages available.
-    if (loading || pages.length === 0 || !currentFile) return;
-    if (attemptedRef.current) return;
+    if (loading || pages.length === 0 || !currentFile || !documentId) return;
+    if (attemptedDocRef.current === documentId) return;
     if (isAutoOcrDisabled()) return;
     if (!isImageOnlyDocument(pages)) return;
     // Garde-fou : au-delà de AUTO_OCR_MAX_PAGES, ne JAMAIS lancer l'OCR éditable
     // du document entier au chargement — le dialog manuel (page courante) reste
     // la voie pour les gros documents.
     if (pages.length > AUTO_OCR_MAX_PAGES) {
+      attemptedDocRef.current = documentId;
       clientLogger.info(
         "[useAutoOcr] Image-only document exceeds auto-OCR page limit — skipping auto-trigger",
         {
@@ -140,7 +146,7 @@ export function useAutoOcr({
     }
 
     let cancelled = false;
-    attemptedRef.current = true;
+    attemptedDocRef.current = documentId;
 
     (async () => {
       try {
@@ -182,5 +188,5 @@ export function useAutoOcr({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, pages, currentFile]);
+  }, [loading, pages, currentFile, documentId]);
 }

@@ -33,6 +33,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.66] - 2026-12-12
+
+### Fixed
+
+- **Auto-OCR runs once per document.** The auto-OCR trigger is now guarded by
+  document identity instead of the `pages` array reference, which lazy hydration
+  replaces repeatedly. Previously this re-triggered concurrent whole-document
+  OCRs that saturated the single-threaded OCR service and timed out; scanned
+  image-only PDFs now reliably become editable on open.
+
+### Improved
+
+- **Faster scanned-page rendering.** Engine 0.126.5 speeds up the PNG encoder
+  (16 LZ77 probes instead of 128, 8-byte block match comparison, deferred
+  Adler-32 modulo). Pixels stay bit-identical (lossless; IDAT +6.4 % bytes);
+  full text-free page renders are ~3× faster on image-heavy documents. (lib 0.126.5)
+
 ## [1.28.65] - 2026-12-12
 
 ### Fixed
