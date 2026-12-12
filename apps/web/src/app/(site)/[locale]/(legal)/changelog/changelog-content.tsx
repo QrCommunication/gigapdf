@@ -56,6 +56,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.59",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Legacy XLS 3D bar/column groups with Chart3d render natively instead of flattening to 2D: six shapes, vertical/horizontal direction, stacking, percent grouping and gap width, with MS-XLS gates respected (engine 0.125.70).",
+      },
+    ],
+  },
+  {
+    version: "1.28.58",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native horizontal 3D bars for box, cylinder, cone, coneToMax, pyramid and pyramidToMax, preserving circular sections, painter ordering, caps, swapped axes, negative values and stacked/percent labels (engine 0.125.69).",
+      },
+    ],
+  },
+  {
+    version: "1.28.57",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native cone and pyramid 3D chart markers: cone, coneToMax, pyramid and pyramidToMax, with no internal join caps, preserved bases/plateaus and negative/percent-stacked values (engine 0.125.68).",
+      },
+    ],
+  },
+  {
+    version: "1.28.56",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native OOXML and BIFF Surface charts as filled/wireframe projected meshes with signed depths, stable ordering, axes and Z legend; bounded mesh with safe omission of incomplete cells (engine 0.125.66).",
+      },
+    ],
+  },
+  {
+    version: "1.28.55",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native OOXML bar/line/area/pie 3D vector charts with projected geometry, depth ordering, walls/axes and standard view options (engine 0.125.65).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
