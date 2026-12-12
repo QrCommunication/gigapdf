@@ -416,6 +416,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.29",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve PPTX plaques with four concave quarter-circle Bezier corners and literal radii (engine 0.125.38).",
+      },
+    ],
+  },
+  {
+    version: "1.28.28",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX eight-point star outlines with literal inner-radius adjustments (engine 0.125.37).",
+      },
+    ],
+  },
+  {
+    version: "1.28.27",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX seven-point star outlines with literal inner-radius adjustments (engine 0.125.36).",
+      },
+    ],
+  },
+  {
+    version: "1.28.26",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX multiply-sign outlines with angle-derived ECMA vertices and literal arm thickness (engine 0.125.35).",
+      },
+    ],
+  },
+  {
+    version: "1.28.25",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX math-minus extent and literal vertical thickness (engine 0.125.34).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
