@@ -44,6 +44,18 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.60",
+    date: "2026-12-08",
+    type: "minor",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native Volume-HLC and Volume-OHLC stock charts from canonical Excel barChart + stockChart combinations: aligned panes, independent scales, shared categories, candles/doji/lines, labels and accessible data (engine 0.125.71).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
