@@ -7,15 +7,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Legal pages list the file storage provider.** Privacy policy, terms,
+  legal notice and about page now name the storage provider (iDrive e2 by
+  default) next to the server host, from new `NEXT_PUBLIC_LEGAL_STORAGE_*`
+  env vars (required in production, like the host vars). The privacy policy
+  gains a "transfers outside the EU" section (Standard Contractual Clauses)
+  when `NEXT_PUBLIC_LEGAL_STORAGE_NON_EU=true`. The hard-coded Scaleway
+  blocks and the "European sovereignty" wording are gone; host website is
+  configurable (`NEXT_PUBLIC_LEGAL_HOST_WEBSITE`).
+- **Pluggable object storage — iDrive e2 by default.** Document, version and
+  thumbnail storage now goes through a provider-agnostic layer
+  (`app/storage_backends/`). `STORAGE_PROVIDER` selects `idrive` (default),
+  `scaleway`, `aws`, `minio`, any `s3`-compatible service, `local` disk, or a
+  custom `package.module:factory`. `S3_ENDPOINT` is now required for iDrive
+  e2 / MinIO / generic S3 (no more implicit Scaleway endpoint). New
+  `scripts/migrate_storage.py` copies every object between providers
+  (idempotent). See `docs/storage.md`.
+- **Encryption at rest on the bucket.** On iDrive e2 (and Scaleway / MinIO)
+  encryption at rest is enabled as the bucket's default encryption, so the
+  app sends no per-request SSE header (`S3_SERVER_SIDE_ENCRYPTION` still
+  forces it). Admin → *Test storage* now reports the bucket encryption
+  status (`bucket_encryption`) and warns when it is disabled. Note: the
+  current upload endpoints do not use the application-level AES-256-GCM
+  helpers, so bucket encryption is what protects files at rest.
+
+## [1.28.65] - 2026-12-12
+
+### Fixed
+
+- **Automatic editable OCR for scanned PDFs.** Image-only documents are now
+  OCR'd automatically on open (when the OCR service is available and within the
+  page limit), making scanned text editable without the manual dialog.
+
+### Improved
+
+- **Page rendering indicator.** The active page shows a 'Rendering page…'
+  spinner and inactive continuous-view pages a skeleton while the PDF background
+  rasterises, so image-heavy pages no longer appear blank during rendering.
+
+## [1.28.64] - 2026-12-12
+
 ### Fixed
 
 - **Faster opaque image rasterisation.** Engine 0.126.4 copies opaque Normal-mode
   image texels directly, with identical pixels. (lib 0.126.4)
+
+## [1.28.63] - 2026-12-12
+
+### Fixed
+
 - **Earlier large-document hint during PDF analysis.** The loading screen now
   explains a slow image-heavy analysis after 10 s instead of 30 s.
+
+## [1.28.62] - 2026-12-12
+
+### Fixed
+
 - **Faster JPEG decoding for scanned PDFs.** Engine 0.126.2 decodes Huffman
   symbols with canonical code bounds instead of per-bit hash lookups, with
   byte-identical pixels. (lib 0.126.2)
+
+## [1.28.61] - 2026-12-12
+
+### Fixed
+
 - **Image-only PDFs open without a prolonged blank editor.** The engine now
   decodes only the scan painted on the requested page instead of every image in
   a shared resource dictionary, and reuses JPEG inverse-DCT cosine values.
@@ -25,6 +82,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `preview`, preserving React keys, page-change detection and structural
   signatures while only selected pages are parsed fully.
 
+## [1.28.60] - 2026-12-08
+
 ### Added
 
 - **Native Volume-HLC and Volume-OHLC stock charts.** Canonical sibling
@@ -32,6 +91,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with independent value scales and shared categories. Doji, high-low/drop lines,
   labels, legend order and accessible data survive; volume never distorts prices.
   Invalid arities, lengths and values keep explicit fallbacks. (lib 0.125.71)
+
+## [1.28.59] - 2026-12-08
 
 ### Added
 
@@ -42,6 +103,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   stay on the 2D path as required. Other 3D plot types, Chart3d gap-depth and
   overlap application remain documented limits. (lib 0.125.70)
 
+## [1.28.58] - 2026-12-08
+
 ### Added
 
 - **Native horizontal 3D bars in every shape.** OOXML box, cylinder, cone,
@@ -50,6 +113,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the first category on top; negative, stacked and percent-stacked values retain
   correct endpoints and labels. Unknown shapes keep explicit fallbacks.
   (lib 0.125.69)
+
+## [1.28.57] - 2026-12-08
 
 ### Added
 
@@ -60,6 +125,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   below. Horizontal 3D bars and unread BIFF shape records remain explicit
   limitations. (lib 0.125.68)
 
+## [1.28.56] - 2026-12-08
+
 ### Added
 
 - **Native OOXML and BIFF Surface charts.** Filled/wireframe projected meshes,
@@ -69,6 +136,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   documented; theme colours, lighting and textures are not reproduced.
   (lib 0.125.66)
 
+## [1.28.55] - 2026-12-08
+
 ### Added
 
 - **Native bar/line/area/pie 3D charts.** Projected vectors, painter ordering,
@@ -77,12 +146,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shading are documented rendering choices; horizontal 3D bars, cone/pyramid and
   unsupported wall/series options remain explicit limitations. (lib 0.125.65)
 
+## [1.28.54] - 2026-12-08
+
 ### Added
 
 - **Native ofPie and stock charts.** Pie/bar-of-pie split modes, secondary plots,
   connectors and stacked bars now render as vectors. Canonical HLC/OHLC stock
   charts preserve non-zero scales, high-low/close marks, candles, doji and drop
   lines. Volume-* and malformed variants keep explicit fallbacks. (lib 0.125.64)
+
+## [1.28.53] - 2026-12-08
 
 ### Added
 
@@ -97,6 +170,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   families, XF parent-format inheritance and safe FORMAT/CONTINUE/BIFF5 decoding.
   (lib 0.125.63)
 
+## [1.28.52] - 2026-12-08
+
 ### Fixed
 
 - **No more false Line or first-type OOXML charts.** Unknown types (ofPie, stock,
@@ -105,6 +180,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and supported simple charts remain unchanged; BIFF combinations keep their
   equivalent fallback. Native rendering of these types remains future work.
   (lib 0.125.62)
+
+## [1.28.51] - 2026-12-08
 
 ### Added
 
@@ -115,6 +192,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   false Line plots; title, type and data table survive explicitly. Actual 3D mesh
   and projection remain unrendered. (lib 0.125.61)
 
+## [1.28.50] - 2026-12-08
+
 ### Added
 
 - **BIFF defined names in embedded XLS.** PPTX charts now resolve Unicode global
@@ -122,6 +201,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   detection, in one CFB/BIFF pass. Built-ins, constants, functions, dynamic
   expressions and unsupported token classes/forms remain safe limitations.
   (lib 0.125.60)
+
+## [1.28.49] - 2026-12-08
 
 ### Added
 
@@ -132,6 +213,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Checked A1 parsing accepts XFD and rejects XFE/overflow. 3D references remain
   unresolved. (lib 0.125.59)
 
+## [1.28.48] - 2026-12-08
+
 ### Added
 
 - **Defined names in XLSX chart formulas.** Global names, sheet-qualified local
@@ -139,6 +222,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in XLSX and PPTX embedded XLSX workbooks. Cycles, unknown/external/dynamic
   definitions invent nothing. BIFF NAME records, unqualified local names and
   dynamic formulas remain documented limitations. (lib 0.125.58)
+
+## [1.28.47] - 2026-12-08
 
 ### Added
 
@@ -149,6 +234,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing. Defined names, whole-row/column and 3D references remain limitations.
   (lib 0.125.57)
 
+## [1.28.46] - 2026-12-08
+
 ### Added
 
 - **Legacy XLS workbooks embedded in PPTX.** Uncached chart formulas now resolve
@@ -156,6 +243,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   including quoted cross-sheet A1 references. Lazy loading and cache priority are
   unchanged; invalid binaries invent nothing. XLSB and other embedding types
   remain cache-only. (lib 0.125.56)
+
+## [1.28.45] - 2026-12-08
 
 ### Added
 
@@ -166,6 +255,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   refresh occurs, invalid embeddings invent nothing, and binary XLS embeddings or
   external workbook links remain documented limitations. (lib 0.125.55)
 
+## [1.28.44] - 2026-12-08
+
 ### Added
 
 - **Uncached XLSX chart references.** Series names, categories, values, X/Y and
@@ -175,6 +266,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PPTX remains cache-only; unions, defined names and whole-row/column ranges are
   documented limitations. (lib 0.125.54)
 
+## [1.28.43] - 2026-12-08
+
 ### Fixed
 
 - **Charts fit their PPTX/XLSX anchors.** Native canvases now scale uniformly and
@@ -182,6 +275,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Vectors, labels, strokes and dashes scale together; accessible data tables and
   SmartArt remain unchanged. Direct HTML contains the final scaled geometry and
   font sizes, without relying on unsupported CSS transforms. (lib 0.125.53)
+
+## [1.28.42] - 2026-12-08
 
 ### Added
 
@@ -194,6 +289,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   parser, while existing image anchors remain unchanged. Native chart canvases
   clip in smaller anchor viewports rather than rescaling. (lib 0.125.52)
 
+## [1.28.41] - 2026-12-08
+
 ### Added
 
 - **Native vector XLS Bubble charts.** Real X/Y and cross-sheet size ranges now
@@ -203,6 +300,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   bubbleScale, 3D/labels and edge clipping remain documented limitations.
   (lib 0.125.51)
 
+## [1.28.40] - 2026-12-08
+
 ### Fixed
 
 - **Correct XLS Scatter semantics and honest Bubble fallback.** BIFF `BRAI` id 1/2
@@ -211,12 +310,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   instead of silently dropping sizes and drawing a false Scatter plot. Bubble
   geometry and fallback X/size columns remain documented limitations. (lib 0.125.50)
 
+## [1.28.39] - 2026-12-08
+
 ### Added
 
 - **Real X values in XLS Scatter charts.** BIFF `AI rt=3` ranges, including
   cross-sheet references, now drive marker positions and the numeric X scale.
   Missing X ranges retain historical 1..n spacing; bubble sizes remain unsupported.
   (lib 0.125.49)
+
+## [1.28.38] - 2026-12-08
 
 ### Added
 
@@ -226,12 +329,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   RadarArea, combinations and malformed records keep their explicit accessible
   fallback. (lib 0.125.48)
 
+## [1.28.37] - 2026-12-08
+
 ### Fixed
 
 - **Non-column XLS charts no longer become false columns.** Horizontal bars,
   lines, pies, areas, scatter/radar/surface and combination charts retain their
   title, explicit type label and accessible series table while vector rendering
   for those types remains unsupported. (lib 0.125.47)
+
+## [1.28.36] - 2026-12-08
 
 ### Added
 
@@ -240,6 +347,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resolved against the workbook's real data sheets through internal EXTERNSHEET
   references. Unavailable external-workbook series are omitted. (lib 0.125.46)
 
+## [1.28.35] - 2026-12-08
+
 ### Fixed
 
 - **Text-less PPTX bevels keep their shaded vector faces.** Independent inner and
@@ -247,12 +356,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   plain bounding rectangle. Band shading uses a fixed top-left 50% convention;
   text-bearing shapes keep the outer paint silhouette. (lib 0.125.45)
 
+## [1.28.34] - 2026-12-08
+
 ### Added
 
 - **Multi-page TIFF conversion.** Baseline multi-IFD TIFF documents now produce
   one editable model/PDF page per image with distinct PNG resources and per-page
   dimensions. IFD cycles, invalid offsets and excessive cumulative pixels are
   rejected safely. (lib 0.125.44)
+
+## [1.28.33] - 2026-12-08
 
 ### Fixed
 
@@ -262,12 +375,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preview. Fully clipped text no longer reappears in converted editable content.
   (lib 0.125.43)
 
+## [1.28.32] - 2026-12-08
+
 ### Security
 
 - **Bounded raster allocations.** JPEG, GIF and AVIF dimensions, accumulated GIF
   animation frames, and PDF page/mask canvases are capped at 64 Mi pixels with
   checked arithmetic before large allocations. Non-finite or oversized rendering
   inputs fail cleanly instead of exhausting memory. (lib 0.125.41)
+
+## [1.28.31] - 2026-12-08
 
 ### Added
 
@@ -299,6 +416,97 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ZIP64, RTF, CFB, JPEG and TIFF inputs receive bounded, explicit handling.
   (lib 0.125.40)
 
+## [1.28.30] - 2026-12-07
+
+### Fixed
+
+- **Diagonal stripes keep their exact quadrilateral.** PPTX `diagStripe` now
+  preserves its literal horizontal and vertical offsets instead of becoming a
+  bounding rectangle. (lib 0.125.39)
+
+## [1.28.29] - 2026-12-07
+
+### Fixed
+
+- **Plaques keep their concave corners.** PPTX `plaque` now preserves four
+  quarter-circle Bezier corners and the literal radius instead of becoming a
+  bounding rectangle. (lib 0.125.38)
+
+## [1.28.28] - 2026-12-07
+
+### Fixed
+
+- **Eight-point stars keep their ECMA outline.** PPTX `star8` now preserves all
+  sixteen vertices and the literal inner-radius adjustment instead of becoming
+  a bounding rectangle. (lib 0.125.37)
+
+## [1.28.27] - 2026-12-07
+
+### Fixed
+
+- **Seven-point stars keep their ECMA outline.** PPTX `star7` now preserves all
+  fourteen vertices and the literal inner-radius adjustment instead of becoming
+  a bounding rectangle. (lib 0.125.36)
+
+## [1.28.26] - 2026-12-07
+
+### Fixed
+
+- **Multiply signs keep their exact outline.** PPTX `mathMultiply` now preserves
+  all twelve angle-derived ECMA vertices and literal arm thickness instead of a
+  bounding rectangle. (lib 0.125.35)
+
+## [1.28.25] - 2026-12-07
+
+### Fixed
+
+- **Math-minus shapes keep their exact extent.** PPTX `mathMinus` now preserves
+  its reduced horizontal extent and literal vertical thickness instead of filling
+  the whole bounding rectangle. (lib 0.125.34)
+
+## [1.28.24] - 2026-12-07
+
+### Fixed
+
+- **Math-plus shapes keep their exact outline.** PPTX `mathPlus` now preserves
+  all twelve ECMA vertices, its reduced extent and literal arm thickness instead
+  of becoming a bounding rectangle. (lib 0.125.33)
+
+## [1.28.23] - 2026-12-07
+
+### Fixed
+
+- **Six-point stars keep their ECMA outline.** PPTX `star6` now preserves all
+  twelve vertices and the literal inner-radius adjustment instead of becoming a
+  bounding rectangle. (lib 0.125.32)
+
+## [1.28.22] - 2026-12-07
+
+### Fixed
+
+- **Four-point stars keep their ECMA outline.** PPTX `star4` now preserves all
+  eight vertices and the literal inner-radius adjustment instead of becoming a
+  bounding rectangle. (lib 0.125.31)
+
+## [1.28.21] - 2026-12-07
+
+### Fixed
+
+- **Five-point stars keep their DrawingML outline.** PPTX `star5` now preserves
+  all ten normalized vertices and the literal inner-radius adjustment instead of
+  becoming a bounding rectangle. (lib 0.125.30)
+
+## [1.28.20] - 2026-12-07
+
+### Fixed
+
+- **Regular polygons keep their exact vertices.** PPTX, ODP and ODG pentagons,
+  hexagons and octagons now preserve their normalized outlines and applicable
+  literal adjustments in editable reconstruction and direct PDF conversion.
+  (lib 0.125.29)
+
+## [1.28.19] - 2026-12-07
+
 ### Added
 
 - **Application and library versions in every footer.** Marketing, authentication,
@@ -306,97 +514,145 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the root and PDF-engine package manifests, so releases no longer require manual
   UI version edits.
 
+## [1.28.18] - 2026-12-07
+
 ### Fixed
 
-- **Diagonal stripes keep their exact quadrilateral.** PPTX `diagStripe` now
-  preserves its literal horizontal and vertical offsets instead of becoming a
-  bounding rectangle. (lib 0.125.39)
-- **Plaques keep their concave corners.** PPTX `plaque` now preserves four
-  quarter-circle Bezier corners and the literal radius instead of becoming a
-  bounding rectangle. (lib 0.125.38)
-- **Eight-point stars keep their ECMA outline.** PPTX `star8` now preserves all
-  sixteen vertices and the literal inner-radius adjustment instead of becoming
-  a bounding rectangle. (lib 0.125.37)
-- **Seven-point stars keep their ECMA outline.** PPTX `star7` now preserves all
-  fourteen vertices and the literal inner-radius adjustment instead of becoming
-  a bounding rectangle. (lib 0.125.36)
-- **Multiply signs keep their exact outline.** PPTX `mathMultiply` now preserves
-  all twelve angle-derived ECMA vertices and literal arm thickness instead of a
-  bounding rectangle. (lib 0.125.35)
-- **Math-minus shapes keep their exact extent.** PPTX `mathMinus` now preserves
-  its reduced horizontal extent and literal vertical thickness instead of filling
-  the whole bounding rectangle. (lib 0.125.34)
-- **Math-plus shapes keep their exact outline.** PPTX `mathPlus` now preserves
-  all twelve ECMA vertices, its reduced extent and literal arm thickness instead
-  of becoming a bounding rectangle. (lib 0.125.33)
-- **Six-point stars keep their ECMA outline.** PPTX `star6` now preserves all
-  twelve vertices and the literal inner-radius adjustment instead of becoming a
-  bounding rectangle. (lib 0.125.32)
-- **Four-point stars keep their ECMA outline.** PPTX `star4` now preserves all
-  eight vertices and the literal inner-radius adjustment instead of becoming a
-  bounding rectangle. (lib 0.125.31)
-- **Five-point stars keep their DrawingML outline.** PPTX `star5` now preserves
-  all ten normalized vertices and the literal inner-radius adjustment instead of
-  becoming a bounding rectangle. (lib 0.125.30)
-- **Regular polygons keep their exact vertices.** PPTX, ODP and ODG pentagons,
-  hexagons and octagons now preserve their normalized outlines and applicable
-  literal adjustments in editable reconstruction and direct PDF conversion.
-  (lib 0.125.29)
 - **Adjustable PPTX polygons keep their real vertices.** Parallelograms,
   trapezoids, home plates and chevrons now preserve slanted sides, points and
   literal offsets instead of becoming rectangles. (lib 0.125.28)
+
+## [1.28.17] - 2026-12-07
+
+### Fixed
+
 - **Snipped PPTX rectangles keep their diagonal cuts.** One-corner, same-side,
   diagonal and mixed snipped/rounded variants now preserve their literal corner
   geometry instead of becoming plain rectangles. (lib 0.125.27)
+
+## [1.28.16] - 2026-12-07
+
+### Fixed
+
 - **Partially rounded PPTX rectangles keep every authored corner.** One-corner,
   same-side and diagonal variants now retain their literal corner radii, while
   zero-radius corners remain sharp. (lib 0.125.26)
+
+## [1.28.15] - 2026-12-07
+
+### Fixed
+
 - **Rounded rectangles keep their corners.** PPTX `roundRect` now preserves its
   literal radius and four rounded corners; ODP/ODG round rectangles use the same
   default geometry instead of sharp rectangles. (lib 0.125.25)
+
+## [1.28.14] - 2026-12-07
+
+### Fixed
+
 - **Double-headed PPTX arrows keep both heads and shaft.** Left-right and up-down
   arrows now retain their ten-vertex geometry and literal adjustments instead of
   becoming rectangles. (lib 0.125.24)
+
+## [1.28.13] - 2026-12-07
+
+### Fixed
+
 - **Custom PPTX arrow proportions are preserved.** Literal `adj1`/`adj2` values
   now control shaft width and head length for right, left, up and down arrows
   through editable reconstruction and `modelToPdf`. (lib 0.125.23)
+
+## [1.28.12] - 2026-12-07
+
+### Fixed
+
 - **Single arrows keep their shape.** PPTX and ODP/ODG right, left, up and down
   arrows now use their default ECMA seven-vertex outlines and proportions instead
   of rectangles. Custom non-default arrow adjustments remain documented. (lib
   0.125.22)
+
+## [1.28.11] - 2026-12-07
+
+### Fixed
+
 - **Triangles and diamonds keep their true outlines.** PPTX and ODP/ODG triangle,
   right-triangle and diamond presets now retain their exact polygon vertices in
   editable reconstruction and direct Office→PDF instead of becoming rectangles.
   (lib 0.125.21)
+
+## [1.28.10] - 2026-12-07
+
+### Fixed
+
 - **PPTX objects keep their original positions.** Shapes, pictures, tables,
   inherited placeholders, groups, charts and SmartArt now retain their DrawingML
   top-down offsets through editable reconstruction and Office re-export instead of
   moving to mirrored vertical positions. (lib 0.125.20)
+
+## [1.28.9] - 2026-12-07
+
+### Fixed
+
 - **PPTX custom paths keep their orientation.** DrawingML freeform lines and
   Bézier curves now remain top-down through editable reconstruction, `modelToPdf`
   and Office re-export instead of being mirrored vertically. (lib 0.125.19)
+
+## [1.28.8] - 2026-12-07
+
+### Fixed
+
 - **ODP/ODG objects keep their original vertical placement.** Editable model
   reconstruction now uses the same top-down coordinates as `modelToPdf` and Office
   export for frames, groups, lines, polylines and polygons, avoiding mirrored
   positions and geometry after a round-trip. (lib 0.125.18)
+
+## [1.28.7] - 2026-12-07
+
+### Fixed
+
 - **ODF paths keep their real geometry.** ODP/ODG `draw:path` elements retain
   `svg:d` lines, Béziers, arcs, scaling and orientation through editable model
   reconstruction and direct ODP→PDF instead of becoming bounding rectangles.
   (lib 0.125.17)
+
+## [1.28.6] - 2026-12-07
+
+### Fixed
+
 - **ODP text-bearing shapes keep their paint.** Fills, strokes, gradients and dash
   patterns now survive both editable model reconstruction and direct ODP→PDF
   conversion, rendered behind the existing text box. (lib 0.125.16)
+
+## [1.28.5] - 2026-12-07
+
+### Fixed
+
 - **ODP and ODG dashed strokes are imported.** Named `draw:stroke-dash`
   definitions now become point-based `Shape.dash` arrays in model reconstruction
   and direct Office→PDF output instead of falling back to solid strokes.
   (lib 0.125.15)
+
+## [1.28.4] - 2026-12-07
+
+### Fixed
+
 - **Standalone shading paints no longer disappear.** PDF `sh` operators retain
   their exact graphics state and clip as automatically cropped RGBA resources,
   with recovered alpha and paint order, through model and PDF reconstruction.
   (lib 0.125.14)
+
+## [1.28.3] - 2026-12-07
+
+### Fixed
+
 - **Stroking opacity stays independent from fill opacity.** PDF `/CA` now applies
   to flat and patterned vector strokes in direct rendering and reconstruction,
   instead of painting them opaque. (lib 0.125.13)
+
+## [1.28.2] - 2026-12-07
+
+### Fixed
+
 - **Line joins and asymmetric shapes keep their geometry.** PDF `j` joins and `M`
   miter limits now survive rendering, model JSON, HTML/SVG and PDF reconstruction.
   `GigaShape` gains optional `line_join` and `miter_limit`; asymmetric paths and
@@ -412,20 +668,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   regions are rasterised into cropped RGBA images at their original coordinates,
   preserving their appearance in existing conversion flows. These regions are
   not editable vector meshes. (lib 0.125.10)
-
-### Added
-
-- **Two-circle radial gradients keep both radii.** PDF type-3 shadings now retain
-  nonzero inner radii alongside the outer radius, centre and focal point, with
-  SVG-compatible normalization. Existing conversion flows preserve the full
-  geometry automatically. (lib 0.125.8)
-- **Radial PDF gradients survive conversion.** Type-3 shadings with a zero-radius
-  inner circle now retain their centre, focal point, radius, colour stops and
-  extension instead of becoming a flat fill. The existing conversion and export
-  flows render them directly; no additional setting is needed. (lib 0.125.7)
-
-### Fixed
-
 - **PDF conversion keeps independent blocks and exact inline gaps.** The upgraded
   engine preserves chip and label spacing, separates avatars, headings, roles and
   column text instead of merging them, rejects decorative card layouts falsely
@@ -457,6 +699,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Positioned text and images keep their source geometry efficiently.**
   Reconstructed lines no longer auto-wrap over neighbouring content; identical
   images are shared across pages and opaque JPEGs keep their original bytes.
+
+### Added
+
+- **Two-circle radial gradients keep both radii.** PDF type-3 shadings now retain
+  nonzero inner radii alongside the outer radius, centre and focal point, with
+  SVG-compatible normalization. Existing conversion flows preserve the full
+  geometry automatically. (lib 0.125.8)
+- **Radial PDF gradients survive conversion.** Type-3 shadings with a zero-radius
+  inner circle now retain their centre, focal point, radius, colour stops and
+  extension instead of becoming a flat fill. The existing conversion and export
+  flows render them directly; no additional setting is needed. (lib 0.125.7)
+
+## [1.28.1] - 2026-12-06
+
+### Added
+
+- **Image alternative text in Properties.** Existing images now expose their
+  alternative text in Properties. You can edit it from the desktop panel or
+  compact drawer and save an accessible, tagged PDF without duplicating or
+  moving the image. (lib 0.124.1)
+
+### Improved
+
+- **Richer legacy Office imports.** Legacy Word, Excel and PowerPoint imports
+  recover more structure, images and master content. Legacy Excel column charts
+  include vector graphics and an accessible data table. (lib 0.124.0)
+
+### Fixed
+
+- **More reliable converted-document details.** Converted documents keep
+  explicit line breaks, bold text and image descriptions more reliably.
+  Multi-sheet CSV exports can be imported again with sheet names and typed
+  date/time values. (lib 0.124.0)
+
+## [1.28.0] - 2026-11-24
+
+### Fixed
+
 - **RTL Hebrew parentheses mirrored correctly.** Text extraction now applies
   Unicode bidi-mirrored bracket substitution after reversing visual-order
   runs, so parentheses, brackets and braces around Hebrew/Arabic text appear
@@ -473,32 +753,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails silently on certain scanned PDF encodings, the editor now falls back
   to a full raster render so the page is never blank. The user sees the
   content even if text isn't immediately editable.
-
-### Changed
-
-- **Legal pages list the file storage provider.** Privacy policy, terms,
-  legal notice and about page now name the storage provider (iDrive e2 by
-  default) next to the server host, from new `NEXT_PUBLIC_LEGAL_STORAGE_*`
-  env vars (required in production, like the host vars). The privacy policy
-  gains a "transfers outside the EU" section (Standard Contractual Clauses)
-  when `NEXT_PUBLIC_LEGAL_STORAGE_NON_EU=true`. The hard-coded Scaleway
-  blocks and the "European sovereignty" wording are gone; host website is
-  configurable (`NEXT_PUBLIC_LEGAL_HOST_WEBSITE`).
-- **Pluggable object storage — iDrive e2 by default.** Document, version and
-  thumbnail storage now goes through a provider-agnostic layer
-  (`app/storage_backends/`). `STORAGE_PROVIDER` selects `idrive` (default),
-  `scaleway`, `aws`, `minio`, any `s3`-compatible service, `local` disk, or a
-  custom `package.module:factory`. `S3_ENDPOINT` is now required for iDrive
-  e2 / MinIO / generic S3 (no more implicit Scaleway endpoint). New
-  `scripts/migrate_storage.py` copies every object between providers
-  (idempotent). See `docs/storage.md`.
-- **Encryption at rest on the bucket.** On iDrive e2 (and Scaleway / MinIO)
-  encryption at rest is enabled as the bucket's default encryption, so the
-  app sends no per-request SSE header (`S3_SERVER_SIDE_ENCRYPTION` still
-  forces it). Admin → *Test storage* now reports the bucket encryption
-  status (`bucket_encryption`) and warns when it is disabled. Note: the
-  current upload endpoints do not use the application-level AES-256-GCM
-  helpers, so bucket encryption is what protects files at rest.
 
 ## [1.27.2] - 2026-07-06
 

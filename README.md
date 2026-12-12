@@ -11,7 +11,8 @@
 <p align="center">
   <strong>The self-hostable WYSIWYG PDF editor — edit text, images, forms and
   pages in your browser, with a complete REST API.<br>
-  Powered by an in-house, zero-dependency Rust&nbsp;→&nbsp;WebAssembly PDF engine.<br>
+  Powered by an in-house, near-zero-dependency Rust&nbsp;→&nbsp;WebAssembly PDF engine
+  (only RustCrypto + Boa).<br>
   Open source, source-available under PolyForm Noncommercial 1.0.0
   (commercial licensing available).</strong>
 </p>
@@ -55,15 +56,17 @@
   **[gigapdf-lib](https://github.com/QrCommunication/gigapdf-lib)** engine
   (Rust, compiled to WebAssembly). Editing a paragraph actually re-flows the
   document — it doesn't just paint a sticker on top of it.
-- **Zero third-party processing dependencies** — Office conversion, HTML → PDF,
-  OCR, font embedding, rasterization, digital signatures and encryption are all
-  built in. **No LibreOffice, no Tesseract, no Chromium, no Poppler, no MuPDF.**
-  Your `docker compose` is the whole stack.
+- **No third-party processing binaries** — Office conversion, HTML → PDF, font
+  embedding, rasterization, digital signatures and encryption all run in the
+  in-house WASM engine. **No LibreOffice, no Tesseract, no Chromium, no Poppler,
+  no MuPDF.** OCR runs in the in-house native `gigapdf-ocr` service (PaddleOCR on
+  RTen), provisioned separately from the `docker compose` web stack.
 - **True WYSIWYG editing** — Edit text, images, shapes and forms directly in the
   PDF, with full font re-embedding for pixel-accurate output.
 - **Self-hostable from day one** — `docker compose up` and you're running. No
   cloud lock-in, no telemetry; your documents stay on your infrastructure
-  (OCR and AI search included — nothing is sent to a third party).
+  (AI search included; OCR via the native `gigapdf-ocr` service, provisioned
+  separately — nothing is sent to a third party).
 - **API-first design** — A complete, OpenAPI-documented REST API so you can
   embed PDF editing and processing into your own apps.
 
@@ -84,7 +87,7 @@ level and ships in a single self-contained `.wasm` — no native system binaries
 | **Office ⇄ PDF** | Native Word/Excel/PowerPoint/OpenDocument import & export — **no LibreOffice** |
 | **HTML / URL → PDF** | Built-in HTML+CSS layout and rendering engine — **no Chromium/Playwright** |
 | **Rasterization** | In-house PNG renderer (vectors + TrueType/CFF glyphs) for previews and thumbnails |
-| **Crypto** | Dependency-free MD5, RC4, AES, SHA-256/512, RSA — no OpenSSL |
+| **Crypto** | RustCrypto-backed MD5, AES, SHA-256/512, RSA (RC4 from scratch) — no OpenSSL |
 
 All of it is auditable, runs on your own infrastructure, and carries no
 AGPL/GPL system-binary baggage.
@@ -118,10 +121,13 @@ The compose stack starts six services:
 | `web` | Next.js frontend (`Dockerfile.web`) | 3000 |
 | `admin` | Admin dashboard (`Dockerfile.admin`) | 3001 |
 
-The images are based on **Debian bookworm**. All PDF, OCR, Office conversion,
-font processing and HTML rendering run inside the in-house **gigapdf-lib**
+The images are based on **Debian bookworm**. PDF, Office conversion, font
+processing and HTML rendering run inside the in-house **gigapdf-lib**
 Rust → WASM engine — **no third-party system binaries are installed or
 required** (no LibreOffice, Tesseract, Chromium, Poppler or fontforge).
+OCR runs in the native **gigapdf-ocr** service (`ocr_serve` binary + models,
+port 8077), provisioned separately on the host — it is not part of the
+compose stack (see `deploy/README.md` and `deploy/ploi/install-ocr-engine.sh`).
 
 > ⚠️ **Self-hosters must configure `NEXT_PUBLIC_LEGAL_*` env vars** in
 > `apps/web/.env.local` for LCEN compliance. The web app refuses to start in
@@ -286,8 +292,8 @@ packages/
   PostgreSQL 17 (with `pgvector`), Redis 8, offline `fastembed` embeddings,
   Stripe for billing.
 - **PDF engine**: [gigapdf-lib](https://github.com/QrCommunication/gigapdf-lib)
-  — Rust compiled to WebAssembly, zero third-party dependency, consumed from
-  `packages/pdf-engine` and the `/api/pdf/*` routes.
+  — Rust compiled to WebAssembly, near-zero-dependency (only RustCrypto + Boa),
+  consumed from `packages/pdf-engine` and the `/api/pdf/*` routes.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for details.
 

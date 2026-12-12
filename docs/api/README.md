@@ -1023,19 +1023,22 @@ POST /api/v1/documents/{document_id}/export
 
 ## OCR
 
-OCR runs **client-side** inside the in-house `@qrcommunication/gigapdf-lib`
-WASM engine (a zero-dependency CNN model — no Tesseract or any third-party OCR
-binary). The extracted `{page, bbox, text}` blocks are then ingested by the API
+OCR runs **server-side** via the native `gigapdf-ocr-rten` microservice
+(PaddleOCR on RTen, `127.0.0.1:8077` — no Tesseract or any third-party OCR
+binary). The WASM engine rasterises each page and bakes the text layer.
+The extracted `{page, bbox, text}` blocks are then ingested by the API
 to power full-text and semantic search.
 
-L'OCR s'exécute **côté client** dans le moteur WASM `@qrcommunication/gigapdf-lib`
-(modèle CNN zéro dépendance — aucun binaire OCR tiers type Tesseract). Les blocs
+L'OCR s'exécute **côté serveur** via le microservice natif `gigapdf-ocr-rten`
+(PaddleOCR sur RTen, `127.0.0.1:8077` — aucun binaire OCR tiers type Tesseract).
+Le moteur WASM rasterise chaque page et incruste la couche de texte. Les blocs
 extraits sont ensuite ingérés par l'API pour alimenter la recherche.
 
 ### Index OCR blocks / Indexer les blocs OCR
 
-Stores OCR text blocks produced by the client (idempotent **replace** of the
-existing index for the document; max 5000 blocks per request).
+Stores OCR text blocks submitted by the client (recognised by the native
+gigapdf-ocr service via `/api/pdf/ocr`; idempotent **replace** of the existing
+index for the document; max 5000 blocks per request).
 
 ```http
 POST /api/v1/storage/documents/{stored_document_id}/ocr-blocks
@@ -1456,6 +1459,59 @@ const blob = await response.blob(); // ZIP containing page-1.png, page-2.png …
 **Response / Réponse:** `200 OK` — `application/zip`
 Each entry inside the archive is named `page-<N>.png` (1-indexed).
 Chaque entrée dans l'archive est nommée `page-<N>.png` (index 1).
+
+---
+
+### Parse document / Parser un document
+
+Parse a PDF into the full `DocumentObject` scene graph. Two routes share the
+same engine:
+
+- `POST /api/pdf/parse` — session cookie; multipart upload (`file`, ≤ 250 MB,
+  optional `extract*` flags and `blockGroups`) or JSON `{ "documentId": "<uuid>" }`
+  (bytes fetched from the backend). Always parses the whole document.
+- `POST /api/pdf/parse-from-s3` — JSON `{ documentId, flatten?, pages? }` with a
+  **Bearer JWT** (forwarded to the Python backend, which serves the stored PDF
+  bytes). Supports lazy page loading.
+
+Parser un PDF en un scene graph `DocumentObject` complet. `/api/pdf/parse`
+accepte un upload multipart ou un `documentId` JSON (cookie de session) ;
+`/api/pdf/parse-from-s3` accepte `{ documentId, flatten?, pages? }` avec un JWT
+Bearer transmis au backend Python qui sert les octets du PDF stocké.
+
+```http
+POST /api/pdf/parse-from-s3
+Content-Type: application/json
+Authorization: Bearer <jwt>
+```
+
+| Parameter    | Type      | Required | Description                                              |
+| ------------ | --------- | -------- | -------------------------------------------------------- |
+| `documentId` | string    | Yes      | Session document id                                      |
+| `flatten`    | boolean   | No       | Inline Form XObjects before parsing (editor load)        |
+| `pages`      | integer[] | No       | Non-empty list of 1-based pages to parse fully (lazy)    |
+
+**Lazy loading contract / Contrat de chargement paresseux:** with `pages`, only
+the listed pages are parsed; every other page is returned as a geometry-only
+shell (`pageId`, `mediaBox`, `dimensions`, empty `elements`) and listed in the
+top-level `pendingPages` array. The engine parses every page by default — an
+intentional cap requires the explicit `maxPages` parse option (no 500-page
+truncation). The editor hydrates visible pages on demand with request
+deduplication; a failed hydration retries at most three times (500/1000 ms
+backoff), then leaves the shell in place with a manual-retry alert. Details:
+`docs/guides/conversion-fidelity.md:178-195`.
+
+Avec `pages`, seules les pages listées sont parsées ; les autres sont renvoyées
+comme coquilles géométriques (`pageId`, `mediaBox`, `dimensions`, `elements`
+vides) et listées dans `pendingPages`. Le parse couvre toutes les pages par
+défaut — un plafond intentionnel exige l'option explicite `maxPages`. L'éditeur
+hydrate les pages visibles à la demande avec déduplication des requêtes ; une
+hydratation échouée est retentée au plus trois fois (backoff 500/1000 ms).
+
+**Response / Réponse:** `200 OK` — `DocumentObject` JSON, plus `pendingPages`
+in lazy mode and `flattenCount`/`flattenedPdfBase64` when forms were inlined.
+`401` without auth, `404` for an expired session, `422` for an encrypted or
+corrupted PDF, `504` on backend timeout.
 
 ---
 

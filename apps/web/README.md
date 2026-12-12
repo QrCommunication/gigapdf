@@ -1,10 +1,10 @@
 # GigaPDF Web Application
 
-The main Next.js 15 web application for GigaPDF - a professional PDF editor SaaS platform.
+The main Next.js 16 web application for GigaPDF - a professional PDF editor SaaS platform.
 
 ## Features
 
-- **Next.js 15** with App Router
+- **Next.js 16** with App Router
 - **BetterAuth** authentication with JWT support
 - **Responsive Design** with Tailwind CSS
 - **Dark Mode** support with next-themes
@@ -101,12 +101,11 @@ apps/web/
 │   │   ├── auth.ts           # BetterAuth server config
 │   │   ├── auth-client.ts    # BetterAuth client hooks
 │   │   └── utils.ts          # Helper functions
-│   ├── middleware.ts          # Next.js middleware
+│   ├── proxy.ts               # Next.js 16 proxy (public i18n routing)
 │   └── styles/               # Global styles
 ├── package.json
 ├── tsconfig.json
-├── next.config.ts
-└── tailwind.config.ts
+└── next.config.ts
 ```
 
 ## Authentication
@@ -122,7 +121,7 @@ This application uses [BetterAuth](https://better-auth.com) for authentication w
 
 ### Protected Routes
 
-All routes except `/`, `/login`, `/register`, and `/forgot-password` are protected. The middleware automatically redirects unauthenticated users to the login page.
+The Next.js 16 proxy (`src/proxy.ts`) only covers the **public** perimeter: it runs next-intl locale routing (French without prefix, English under `/en/*`) on the landing, auth, legal and SEO pages, and redirects already-authenticated users away from `/login`, `/register` and `/forgot-password` to `/dashboard`. Its matcher excludes all app routes (`/dashboard`, `/documents`, `/search`, `/merge`, `/editor`, `/settings`, `/billing`, `/organization`, `/developers`, `/shared`, `/trash`), the API (`/api`, `/backend-api`), `/embed`, `/forbidden`, the Sentry tunnel (`/monitoring`) and static files. Those routes keep cookie-based locale resolution and are protected client-side by `AuthGuard`, not by the proxy.
 
 ## Shared Packages
 
@@ -157,4 +156,4 @@ This app uses the following shared packages from the monorepo:
 
 ## License
 
-Private - All rights reserved
+PolyForm Noncommercial 1.0.0 — see the root [LICENSE](../../LICENSE).

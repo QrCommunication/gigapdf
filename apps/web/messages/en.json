@@ -1653,6 +1653,7 @@
       "dateHint": "DD/MM/YYYY",
       "selectPlaceholder": "Select…",
       "defaultOption": "Option",
+      "renderingBackground": "Rendering page…",
       "radioPrompt": {
         "title": "New radio button group",
         "groupName": "Group name",

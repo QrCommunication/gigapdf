@@ -228,6 +228,10 @@ vi.mock("@giga-pdf/editor", () => ({
 vi.mock("@giga-pdf/api", () => ({
   useFlattenPdf: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePdfPageOperation: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // Auto-OCR (useAutoOcr) : service « indisponible » → le hook ne déclenche
+  // rien et ne pollue pas les assertions fetch/indexation du flux Indexer OCR.
+  useMakeEditableOcrPdf: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useIsOcrAvailable: () => ({ mutateAsync: vi.fn(async () => false), isPending: false }),
   downloadBlob: vi.fn(),
   useApplyElements: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useApplyOcgLayers: () => ({ mutateAsync: vi.fn(), isPending: false }),

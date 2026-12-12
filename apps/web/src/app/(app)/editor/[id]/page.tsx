@@ -74,6 +74,7 @@ import { useDocument } from "@/hooks/use-document";
 import { useDocumentSave } from "@/hooks/use-document-save";
 import { useCollaboration } from "@/hooks/use-collaboration";
 import { usePageThumbnails } from "@/hooks/use-page-thumbnails";
+import { useAutoOcr } from "@/hooks/use-auto-ocr";
 import {
   useEmbeddedFonts,
   buildDocumentFontOptions,
@@ -3498,6 +3499,29 @@ export default function EditorPage() {
     },
     [adoptModifiedPdf, toast, t]
   );
+
+  // Auto-OCR des PDF image-only (scans) à l'ouverture : le hook détecte un
+  // document sans texte, vérifie la disponibilité du service OCR et le seuil de
+  // pages, puis adopte le PDF éditable via le même contrat que le dialog manuel.
+  // Le toast de succès est déjà émis par handleOcrApplied ; onNotify ne couvre
+  // que le démarrage et l'échec (le dialog manuel reste le repli).
+  useAutoOcr({
+    loading,
+    pages,
+    currentFile: currentPdfFile,
+    onApplied: handleOcrApplied,
+    onNotify: (event, detail) => {
+      if (event === "start") {
+        toast({ title: t("ocr.editableProcessing") });
+      } else if (event === "error") {
+        toast({
+          title: t("ocr.editableFailed"),
+          description: detail,
+          variant: "destructive",
+        });
+      }
+    },
+  });
 
   // Apply the PII redaction zones drawn on the active page. The zones are
   // transient canvas markers (read off the canvas handle in web coordinates);

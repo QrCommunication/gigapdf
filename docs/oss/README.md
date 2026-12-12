@@ -5,7 +5,7 @@ the open-source GigaPDF project.
 
 ## Quick links
 
-- 📜 [LICENSE](../../LICENSE) — GNU AGPL-3.0-or-later
+- 📜 [LICENSE](../../LICENSE) — PolyForm Noncommercial 1.0.0 (source-available)
 - ™️ [TRADEMARK.md](../../TRADEMARK.md) — Trademark policy
 - 🔒 [SECURITY.md](../../SECURITY.md) — Vulnerability reporting
 - 📋 [CODE_OF_CONDUCT.md](../../CODE_OF_CONDUCT.md) — Contributor Covenant 2.1
@@ -15,23 +15,18 @@ the open-source GigaPDF project.
 
 ## FAQ
 
-### Why AGPL-3.0-or-later?
+### Why PolyForm Noncommercial 1.0.0?
 
-We chose AGPL because GigaPDF is primarily a network service (SaaS).
-AGPL ensures that any modified version used to provide a network service
-must publish its source code, so improvements made by hosting providers
-are contributed back to the community.
-
-If you only run the code privately or for internal use, AGPL feels exactly
-like a permissive license — the obligation to share modifications only
-kicks in when you offer the modified version as a service.
+GigaPDF is source-available: free to use, study, modify and redistribute
+for any **noncommercial** purpose, so the code stays fully auditable and
+self-hostable. Commercial use requires a separate commercial license,
+which is how the project stays sustainable.
 
 ### Can I use the GigaPDF code in my company?
 
-Yes, as long as you respect the AGPL terms. If you're modifying the code
-and offering the modified version as a service to anyone (including your
-own employees in some jurisdictions), you must publish the modifications
-under AGPL.
+Noncommercial use is free under PolyForm Noncommercial 1.0.0. Any
+commercial use requires a separate commercial license — contact QR
+Communication at contact@qrcommunication.com to discuss it.
 
 If you have doubts, please consult a lawyer or contact us at
 contact@qrcommunication.com.

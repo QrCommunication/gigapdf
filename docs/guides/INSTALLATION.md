@@ -219,10 +219,14 @@ Follow the [Ubuntu/Debian Installation](#ubuntudebian-installation) steps above.
 
 ## Docker Installation
 
-This is the recommended self-hosting path. All PDF, OCR, Office
-conversion, and HTML rendering run inside the in-house gigapdf-lib
-WASM engine — no third-party system binaries are required. The
-Debian-based `web` image ships everything needed out of the box.
+This is the recommended self-hosting path. PDF, Office conversion and HTML
+rendering run inside the in-house gigapdf-lib WASM engine — no third-party
+system binaries are required. OCR runs in the native `gigapdf-ocr` service
+(`ocr_serve` binary + PaddleOCR/RTen models, port 8077), provisioned
+separately on the host: systemd unit `deploy/systemd/gigapdf-ocr.service`,
+installed by `deploy/ploi/install-ocr-engine.sh` (see `deploy/README.md`).
+The service is not part of the docker-compose stack. The Debian-based `web`
+image ships everything else needed out of the box.
 
 ### Prerequisites / Prérequis
 

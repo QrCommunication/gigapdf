@@ -156,9 +156,9 @@ for app in web admin; do
   [ -d "apps/$app/public" ] && rsync -a --delete "apps/$app/public/" "$STANDALONE/public/"
 done
 .venv/bin/alembic upgrade head
-sudo systemctl restart gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
+sudo systemctl restart gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr
 sleep 5
-systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
+systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr
 ```
 
 ---
@@ -174,8 +174,9 @@ recopier de numéro dans les traductions.
 
 ### Montée de version `@qrcommunication/gigapdf-lib`
 
-1. Publier la vraie librairie depuis `gigapdf-lib/sdk` (Rust→WASM + SDK), puis
-   vérifier `npm view @qrcommunication/gigapdf-lib version dist-tags` et que le
+1. Publier la vraie librairie depuis `gigapdf-lib/sdk` (Rust→WASM + SDK) avec
+   `npm publish --ignore-scripts --access public`, puis vérifier
+   `npm view @qrcommunication/gigapdf-lib version dist-tags` et que le
    tarball contient bien `gigapdf.wasm`. Ne pas publier le wrapper applicatif
    `@giga-pdf/pdf-engine` sous ce nom (incident `0.126.0`, déprécié).
 2. Épingler la même version dans `packages/pdf-engine/package.json` **et**
@@ -190,7 +191,7 @@ recopier de numéro dans les traductions.
 ## Surveillance
 
 ```bash
-systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
+systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-ocr gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
 sudo journalctl -u gigapdf-api -f --no-pager -n 50
 sudo journalctl -u gigapdf-web -f --no-pager -n 50
 curl -s http://localhost:8000/health

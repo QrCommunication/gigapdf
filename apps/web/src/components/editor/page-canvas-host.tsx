@@ -18,7 +18,7 @@
  * undo/redo, toolbar handle), so the editable overlay lives there, never here.
  */
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { PageObject } from "@giga-pdf/types";
 import type { Canvas as FabricCanvas } from "fabric";
 import { clientLogger } from "@/lib/client-logger";
@@ -71,6 +71,8 @@ export function PageCanvasHost({
   // (taking the canvas + Fabric wrapper with it) — no phantom removeChild.
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasElRef = useRef<HTMLCanvasElement | null>(null);
+  // Skeleton plein cadre tant que le bitmap de fond n'a pas fini de rendre.
+  const [ready, setReady] = useState(false);
 
   // Keep the latest callbacks in refs so the render effect does not re-run (and
   // re-rasterise the page) merely because a parent passed new closures.
@@ -90,6 +92,7 @@ export function PageCanvasHost({
     if (!host) {
       return;
     }
+    setReady(false);
 
     // Create the <canvas> IMPERATIVELY and attach it to the container the React
     // owns. The pool's `acquire` will hand it to `fabric.Canvas(el)` (or
@@ -176,6 +179,7 @@ export function PageCanvasHost({
       } catch {
         // ignore — canvas may have been recycled
       }
+      setReady(true);
       onReadyRef.current?.(index);
     })();
 
@@ -210,7 +214,18 @@ export function PageCanvasHost({
   return (
     <div
       ref={containerRef}
+      className="relative"
       style={{ width: cssWidth, height: cssHeight, display: "block" }}
-    />
+    >
+      {/* Skeleton sous le canvas impératif : le wrapper Fabric injecté après ce
+          nœud est position:relative, il peint donc au-dessus (même niveau de
+          stacking, ordre DOM). Retiré dès que le fond est prêt. */}
+      {!ready ? (
+        <div
+          data-testid="page-canvas-skeleton"
+          className="absolute inset-0 animate-pulse bg-gray-100"
+        />
+      ) : null}
+    </div>
   );
 }

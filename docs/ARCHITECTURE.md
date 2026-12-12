@@ -31,15 +31,17 @@ documents/versions).
 
 ### PDF engine (gigapdf-lib, Rust → WebAssembly)
 - All PDF processing runs through the in-house `@qrcommunication/gigapdf-lib`
-  (read/write/edit, redaction, AcroForm, annotations, OCR, HTML/CSS→PDF via a
-  native JS interpreter, Office↔PDF conversion, rasterisation, crypto/signatures,
+  (read/write/edit, redaction, AcroForm, annotations, HTML/CSS→PDF with the
+  bundled Boa JS engine, Office↔PDF conversion, rasterisation, crypto/signatures,
   image codecs). No third-party PDF binary (Tesseract, poppler, LibreOffice,
   Ghostscript, Chromium/Playwright, mupdf, pdf-lib) is required.
 - The same WASM module runs in two places. In the browser it powers the live
   editor (page rasterisation and direct text editing). In the Next.js API
   routes (Node) it runs the heavy, privacy-sensitive operations **server-side**:
-  OCR (`/api/pdf/ocr`), Office/HTML conversions (`/api/office/*`,
-  `/api/pdf/convert`), signing, encryption, redaction and preview rendering.
+  Office/HTML conversions (`/api/office/*`, `/api/pdf/convert`), signing,
+  encryption, redaction and preview rendering. OCR recognition is delegated to
+  the local native OCR service (`gigapdf-ocr`, `:8077`): `/api/pdf/ocr`
+  rasterises pages with WASM, then proxies recognition and bakes the text layer.
   Documents are never sent to a third-party service. The FastAPI backend
   persists results and computes embeddings locally for semantic search.
 
@@ -61,6 +63,11 @@ documents/versions).
 - Single-page and continuous (Word-like) views share the same `EditorCanvas`
   component, so editing behaves identically. In the continuous view the focused
   page is a full editor; other pages are fast, read-only page bitmaps.
+- **Lazy page loading**: the initial editor load parses the first page and
+  returns geometry-only shells for all others; pages then hydrate in phases as
+  they become visible (request deduplication, bounded retries), and thumbnails
+  render only for visible, active and neighbouring pages. See
+  `docs/guides/conversion-fidelity.md:178-195`.
 
 ### Editor element editing & layers
 - Every element parsed from the PDF — text, **images and vector shapes** — is
@@ -117,7 +124,8 @@ documents/versions).
   paint keys preserve text/image/vector z-order without changing Office reading
   order. Text fully covered by a later opaque image is recognised as occluded,
   so stale layers do not leak into PDF or Office exports.
-- Radial/mesh shadings retain their existing fallbacks. Soft-masked vector paints
+- Radial shadings round-trip as real gradients; mesh/function/tiling patterns
+  survive as cropped RGBA raster fallbacks. Soft-masked vector paints
   are baked into cropped RGBA images to preserve their appearance; those regions
   are no longer editable vector shapes.
 - These improvements apply automatically during conversion and need no additional
@@ -139,10 +147,13 @@ documents/versions).
 - Redis: Cache, queue, rate limiting.
 - S3: Long-term document storage.
 - fastembed: Local, offline multilingual embeddings (no external API).
+- gigapdf-ocr: In-house native OCR microservice (PaddleOCR on RTen, `ocr_serve`,
+  port 8077), provisioned separately from the web stack.
 
 No third-party PDF/OCR binary (Tesseract, poppler, LibreOffice, Ghostscript,
-Chromium/Playwright, fontforge) is required — all PDF processing is handled by
-the in-house gigapdf-lib (Rust → WASM).
+Chromium/Playwright, fontforge) is required — PDF/Office/HTML processing runs in
+the in-house gigapdf-lib (Rust → WASM); OCR recognition runs in the in-house
+native gigapdf-ocr service (the WASM engine rasterises and bakes the text layer).
 
 ## Environments
 

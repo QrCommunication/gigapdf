@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.65",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Scanned image-only PDFs become editable automatically on open: the editor now runs editable OCR on load when every page is image-only, the OCR service is available and the document is within the auto-OCR page limit, so scanned text can be corrected without opening the OCR dialog.",
+      },
+      {
+        type: "improvement",
+        description:
+          "A page rendering indicator shows while the PDF background rasterises: the active page displays a 'Rendering page…' spinner and inactive continuous-view pages show a skeleton until their bitmap is ready, so image-heavy pages no longer look blank while rendering.",
+      },
+    ],
+  },
+  {
     version: "1.28.64",
     date: "2026-12-12",
     type: "patch",

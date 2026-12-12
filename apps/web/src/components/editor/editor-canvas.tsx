@@ -972,6 +972,12 @@ export function EditorCanvas({
   // Ref pour documentId (évite les closures stale dans loadPage)
   const documentIdRef = useRef(documentId);
 
+  // Indicateur de rendu du fond PDF (raster WASM) pendant loadPage. La ref de
+  // génération invalide les loadPage périmés (interrompus par un changement de
+  // page) : seul le chargement actif peut masquer l'indicateur.
+  const [isRenderingBackground, setIsRenderingBackground] = useState(false);
+  const loadPageGenerationRef = useRef(0);
+
   // Refs for callbacks to avoid stale closures in Fabric.js event handlers
   const onElementAddedRef = useRef(onElementAdded);
   const onElementModifiedRef = useRef(onElementModified);
@@ -3284,136 +3290,146 @@ export function EditorCanvas({
     async (pageData: PageObject, fabricModule: typeof import("fabric")) => {
       if (!fabricRef.current) return;
       const canvas = fabricRef.current;
+      const generation = ++loadPageGenerationRef.current;
 
-      // Bloquer les événements object:added/removed pendant le chargement pour
-      // éviter d'envoyer des appels API pour des éléments déjà existants
-      beginProgrammaticApply();
+      try {
+        // Bloquer les événements object:added/removed pendant le chargement pour
+        // éviter d'envoyer des appels API pour des éléments déjà existants
+        beginProgrammaticApply();
 
-      canvas.clear();
-      canvas.backgroundColor = "#ffffff";
+        canvas.clear();
+        canvas.backgroundColor = "#ffffff";
 
-      // --- Rendu du fond PDF ---
-      // On rend la page PDF comme une image Fabric.js non-sélectionnable à
-      // l'index 0, de sorte qu'elle soit affectée par canvas.setZoom() comme
-      // tous les autres objets (backgroundImage ne l'est pas).
-      const docId = documentIdRef.current;
-      if (docId) {
-        try {
-          // Document partagé via le cache module-level : UN fetch + UN parse
-          // par documentId, réutilisé à chaque changement de page.
-          const pdfDoc = await getPdfDocument(docId);
-          pdfDoc.activeRenders += 1;
+        // --- Rendu du fond PDF ---
+        // On rend la page PDF comme une image Fabric.js non-sélectionnable à
+        // l'index 0, de sorte qu'elle soit affectée par canvas.setZoom() comme
+        // tous les autres objets (backgroundImage ne l'est pas).
+        const docId = documentIdRef.current;
+        if (docId) {
+          if (loadPageGenerationRef.current === generation) {
+            setIsRenderingBackground(true);
+          }
           try {
-            const renderer = pdfDoc.renderer;
-            // Rendre à une résolution plus élevée (HiDPI) pour un rendu net,
-            // puis réduire l'image via scaleX/scaleY pour garder les dimensions PDF correctes.
-            const renderScale = backgroundRenderScale(window.devicePixelRatio);
+            // Document partagé via le cache module-level : UN fetch + UN parse
+            // par documentId, réutilisé à chaque changement de page.
+            const pdfDoc = await getPdfDocument(docId);
+            pdfDoc.activeRenders += 1;
+            try {
+              const renderer = pdfDoc.renderer;
+              // Rendre à une résolution plus élevée (HiDPI) pour un rendu net,
+              // puis réduire l'image via scaleX/scaleY pour garder les dimensions PDF correctes.
+              const renderScale = backgroundRenderScale(window.devicePixelRatio);
 
-            // Helper: render + validate + add background. Returns true on success.
-            // Some scanned PDFs produce an empty/invalid raster when skipText:true
-            // (engine silently fails on certain encodings). We detect that and let
-            // the caller retry with skipText:false as a degraded-but-visible fallback.
-            const MIN_VALID_DATA_URL_LENGTH = 100;
-            const tryRenderBackground = async (skipText: boolean): Promise<boolean> => {
-              try {
-                const dataUrl = await renderer.renderPageToDataURL(pageData.pageNumber, {
-                  scale: renderScale,
-                  // Text-free raster: the engine renders everything EXCEPT text
-                  // (vector art, gradients/shadings, IMAGES and SHAPES stay 1:1).
-                  // The REAL editable text is painted as a visible Fabric overlay on
-                  // top, so editing is direct and works on any background — no colour
-                  // mask. SHAPES stay in this raster (= visual ground truth) and the
-                  // overlay paints them as transparent, editable hit-targets revealed
-                  // on selection (render-elements.ts). We deliberately do NOT pass
-                  // `excludeIndices` for shapes: `renderPageExcluding` is fed by the
-                  // unified element index, but the engine honours it only for SOME
-                  // vector paths (e.g. it drops index 34 yet keeps 101 on real docs),
-                  // and mixing in the text-run ordinals (a different index space)
-                  // over-excludes unrelated content — both left whole colored
-                  // section backgrounds blank. Keeping shapes in the raster makes
-                  // their fidelity exact and independent of that engine quirk.
-                  skipText,
-                  // In Word-like H/F edit mode, drop the baked `/GPHF` band so the
-                  // editable HeaderFooterZone overlaid on top never doubles it.
-                  ...(headerFooterActiveRef.current
-                    ? { excludeMarkedContent: true }
-                    : {}),
-                  // SharedRenderer (interface du pool) ne déclare pas
-                  // `excludeMarkedContent` ; le PDFRenderer concret l'accepte.
-                } as Parameters<SharedRenderer["renderPageToDataURL"]>[1]);
+              // Helper: render + validate + add background. Returns true on success.
+              // Some scanned PDFs produce an empty/invalid raster when skipText:true
+              // (engine silently fails on certain encodings). We detect that and let
+              // the caller retry with skipText:false as a degraded-but-visible fallback.
+              const MIN_VALID_DATA_URL_LENGTH = 100;
+              const tryRenderBackground = async (skipText: boolean): Promise<boolean> => {
+                try {
+                  const dataUrl = await renderer.renderPageToDataURL(pageData.pageNumber, {
+                    scale: renderScale,
+                    // Text-free raster: the engine renders everything EXCEPT text
+                    // (vector art, gradients/shadings, IMAGES and SHAPES stay 1:1).
+                    // The REAL editable text is painted as a visible Fabric overlay on
+                    // top, so editing is direct and works on any background — no colour
+                    // mask. SHAPES stay in this raster (= visual ground truth) and the
+                    // overlay paints them as transparent, editable hit-targets revealed
+                    // on selection (render-elements.ts). We deliberately do NOT pass
+                    // `excludeIndices` for shapes: `renderPageExcluding` is fed by the
+                    // unified element index, but the engine honours it only for SOME
+                    // vector paths (e.g. it drops index 34 yet keeps 101 on real docs),
+                    // and mixing in the text-run ordinals (a different index space)
+                    // over-excludes unrelated content — both left whole colored
+                    // section backgrounds blank. Keeping shapes in the raster makes
+                    // their fidelity exact and independent of that engine quirk.
+                    skipText,
+                    // In Word-like H/F edit mode, drop the baked `/GPHF` band so the
+                    // editable HeaderFooterZone overlaid on top never doubles it.
+                    ...(headerFooterActiveRef.current
+                      ? { excludeMarkedContent: true }
+                      : {}),
+                    // SharedRenderer (interface du pool) ne déclare pas
+                    // `excludeMarkedContent` ; le PDFRenderer concret l'accepte.
+                  } as Parameters<SharedRenderer["renderPageToDataURL"]>[1]);
 
-                if (!dataUrl || typeof dataUrl !== "string" || dataUrl.length < MIN_VALID_DATA_URL_LENGTH) {
+                  if (!dataUrl || typeof dataUrl !== "string" || dataUrl.length < MIN_VALID_DATA_URL_LENGTH) {
+                    return false;
+                  }
+
+                  const bg = await addPdfBackground(canvas, fabricModule, dataUrl, renderScale);
+                  return bg !== null;
+                } catch (renderErr) {
+                  clientLogger.warn(
+                    `[EditorCanvas] renderPageToDataURL failed (skipText=${skipText}):`,
+                    renderErr,
+                  );
                   return false;
                 }
+              };
 
-                const bg = await addPdfBackground(canvas, fabricModule, dataUrl, renderScale);
-                return bg !== null;
-              } catch (renderErr) {
+              // Primary attempt: text-free raster for the editable-overlay workflow.
+              let bgOk = await tryRenderBackground(true);
+
+              // Fallback: if skipText:true produced nothing (scanned PDF encoding issue),
+              // retry with the full page raster so the user at least sees the content.
+              if (!bgOk) {
                 clientLogger.warn(
-                  `[EditorCanvas] renderPageToDataURL failed (skipText=${skipText}):`,
-                  renderErr,
+                  "[EditorCanvas] skipText:true background invalid, falling back to full raster",
                 );
-                return false;
+                bgOk = await tryRenderBackground(false);
               }
-            };
 
-            // Primary attempt: text-free raster for the editable-overlay workflow.
-            let bgOk = await tryRenderBackground(true);
-
-            // Fallback: if skipText:true produced nothing (scanned PDF encoding issue),
-            // retry with the full page raster so the user at least sees the content.
-            if (!bgOk) {
-              clientLogger.warn(
-                "[EditorCanvas] skipText:true background invalid, falling back to full raster",
-              );
-              bgOk = await tryRenderBackground(false);
+              // PAS de renderer.dispose() ici : le renderer est partagé via le
+              // cache module-level et disposé uniquement quand plus aucun
+              // EditorCanvas ne consomme ce document (TTL d'oisiveté / LRU).
+              if (!bgOk) {
+                clientLogger.warn("[EditorCanvas] PDF background render failed after fallback");
+              }
+            } finally {
+              pdfDoc.activeRenders -= 1;
             }
-
-            // PAS de renderer.dispose() ici : le renderer est partagé via le
-            // cache module-level et disposé uniquement quand plus aucun
-            // EditorCanvas ne consomme ce document (TTL d'oisiveté / LRU).
-            if (!bgOk) {
-              clientLogger.warn("[EditorCanvas] PDF background render failed after fallback");
-            }
-          } finally {
-            pdfDoc.activeRenders -= 1;
-          }
-        } catch (e) {
-          clientLogger.warn("[EditorCanvas] Could not render PDF background:", e);
-        }
-      }
-
-      // --- Charger les éléments éditables par-dessus le fond PDF ---
-      // renderElementsOverlay handles all element types (text/image/shape/annotation/form_field),
-      // attaches rich metadata to each Fabric object's .data property, and awaits async image loads
-      // before the final canvas.renderAll() — so the canvas is fully populated in one shot.
-      if (pageData.elements && pageData.elements.length > 0) {
-        // Capturer les bounds initiaux POUR CHAQUE élément. Sans ça
-        // la première modification d'un élément parsé efface la NOUVELLE
-        // zone (oldBounds undefined → fallback element.bounds) et le
-        // glyphe original reste visible.
-        for (const el of pageData.elements) {
-          if (el.elementId && el.bounds) {
-            lastKnownBoundsRef.current.set(el.elementId, el.bounds);
+          } catch (e) {
+            clientLogger.warn("[EditorCanvas] Could not render PDF background:", e);
           }
         }
-        await renderElementsOverlayRef.current(
-          canvas,
-          pageData.elements,
-          fabricModule,
-          pageData.blockGroups,
-        );
-      } else {
-        canvas.renderAll();
+
+        // --- Charger les éléments éditables par-dessus le fond PDF ---
+        // renderElementsOverlay handles all element types (text/image/shape/annotation/form_field),
+        // attaches rich metadata to each Fabric object's .data property, and awaits async image loads
+        // before the final canvas.renderAll() — so the canvas is fully populated in one shot.
+        if (pageData.elements && pageData.elements.length > 0) {
+          // Capturer les bounds initiaux POUR CHAQUE élément. Sans ça
+          // la première modification d'un élément parsé efface la NOUVELLE
+          // zone (oldBounds undefined → fallback element.bounds) et le
+          // glyphe original reste visible.
+          for (const el of pageData.elements) {
+            if (el.elementId && el.bounds) {
+              lastKnownBoundsRef.current.set(el.elementId, el.bounds);
+            }
+          }
+          await renderElementsOverlayRef.current(
+            canvas,
+            pageData.elements,
+            fabricModule,
+            pageData.blockGroups,
+          );
+        } else {
+          canvas.renderAll();
+        }
+
+        // Re-apply collaborative soft-locks onto the freshly-built objects: the
+        // badges/overlays were wiped by canvas.clear() above, but the store still
+        // holds the peers' locks for elements on this page. Inside the
+        // programmatic-apply window so the badge adds never emit element events.
+        applyCollabLocksRef.current?.();
+
+        endProgrammaticApply();
+      } finally {
+        if (loadPageGenerationRef.current === generation) {
+          setIsRenderingBackground(false);
+        }
       }
-
-      // Re-apply collaborative soft-locks onto the freshly-built objects: the
-      // badges/overlays were wiped by canvas.clear() above, but the store still
-      // holds the peers' locks for elements on this page. Inside the
-      // programmatic-apply window so the badge adds never emit element events.
-      applyCollabLocksRef.current?.();
-
-      endProgrammaticApply();
     },
     // beginProgrammaticApply/endProgrammaticApply/renderElementsOverlay sont
     // référencés via la closure du premier render (deps [] volontaires,
@@ -4660,6 +4676,23 @@ export function EditorCanvas({
       {overlay ? (
         <div className="absolute inset-0 z-10 pointer-events-none">
           {overlay}
+        </div>
+      ) : null}
+
+      {/* Indicateur discret pendant le raster WASM du fond PDF (loadPage) :
+          spinner + libellé, disparaît dès le fond prêt (succès ou échec).
+          pointer-events-none : n'intercepte aucun événement outil. */}
+      {isRenderingBackground ? (
+        <div
+          role="status"
+          className="absolute inset-0 z-20 flex items-center justify-center bg-white/60 pointer-events-none"
+        >
+          <div className="flex flex-col items-center gap-2">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-500" />
+            <span className="text-xs text-gray-600">
+              {t("renderingBackground")}
+            </span>
+          </div>
         </div>
       ) : null}
 

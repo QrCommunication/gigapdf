@@ -7,7 +7,7 @@ installed on production, how to reproduce it, and the known caveats.
 ## Architecture (where each piece runs)
 
 ```
-OCR (TS / gigapdf-lib WASM, doc.ocr)         ── produces {page, bbox, text} blocks
+OCR (native gigapdf-ocr-rten service via /api/pdf/ocr) ── produces {page, bbox, text} blocks
         │  POST /api/v1/storage/documents/{id}/ocr-blocks   (owner-only)
         ▼
 Python backend (FastAPI / Celery, user `gigapdf`)
@@ -19,7 +19,7 @@ PostgreSQL 17 + pgvector       ── ocr_blocks.embedding vector(384), HNSW cos
         │  POST /api/v1/search/semantic  ── embed(query) → `<=>` cosine, ownership JOIN
 ```
 
-- **The lib (gigapdf-lib, WASM) stays pure** (OCR / render / convert). Embeddings
+- **The lib (gigapdf-lib, WASM) stays pure** (render / convert / text-layer). Embeddings
   are an **app** concern: ONNX Runtime is a native lib linked into our own Python
   worker — **not** a third-party CLI we shell out to (unlike the tesseract/poppler
   binaries removed in #61), and **not** a separate daemon (unlike Meilisearch).
@@ -75,7 +75,7 @@ sudo -u postgres psql -p 5432 -d gigapdf -tAc \
 # app still imports after the pip (numpy/onnxruntime upgrades are additive)
 /opt/gigapdf/.venv/bin/python -c "import numpy,PIL,fastapi,sqlalchemy,celery,pypdf; print('ok')"
 # services healthy
-for s in gigapdf-api gigapdf-celery gigapdf-celery-billing gigapdf-web gigapdf-admin; do \
+for s in gigapdf-api gigapdf-celery gigapdf-celery-billing gigapdf-web gigapdf-admin gigapdf-ocr; do \
   echo "$s: $(systemctl is-active $s)"; done
 ```
 
