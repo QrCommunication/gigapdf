@@ -476,6 +476,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.24",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX math-plus outlines, reduced extent and literal arm thickness (engine 0.125.33).",
+      },
+    ],
+  },
+  {
+    version: "1.28.23",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX six-point star outlines with literal inner-radius adjustments (engine 0.125.32).",
+      },
+    ],
+  },
+  {
+    version: "1.28.22",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX four-point star outlines with literal inner-radius adjustments (engine 0.125.31).",
+      },
+    ],
+  },
+  {
+    version: "1.28.21",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve normalized PPTX five-point star outlines with literal inner-radius adjustments (engine 0.125.30).",
+      },
+    ],
+  },
+  {
+    version: "1.28.20",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve PPTX/ODP/ODG pentagon, hexagon and octagon outlines with exact vertices and literal adjustments (engine 0.125.29).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
