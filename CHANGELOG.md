@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.67] - 2026-12-12
+
+### Fixed
+
+- **Auto-OCR completes on dense scans.** The per-page OCR recognition timeout
+  (`getOcrWords`) was raised from 120 s to 300 s. Dense full-page scans can take
+  over two minutes to recognise on the native service; the short abort surfaced
+  as a 500 "aborted due to timeout" and broke whole-document auto-OCR on open.
+  Whole-document editable OCR now completes on large scans.
+
 ## [1.28.66] - 2026-12-12
 
 ### Fixed

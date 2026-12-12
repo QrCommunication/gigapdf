@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.67",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Auto-OCR on open no longer times out on dense scanned pages: the per-page OCR recognition timeout was raised from 2 to 5 minutes, so whole-document editable OCR completes on large scans instead of failing with a timeout.",
+      },
+    ],
+  },
+  {
     version: "1.28.66",
     date: "2026-12-12",
     type: "patch",

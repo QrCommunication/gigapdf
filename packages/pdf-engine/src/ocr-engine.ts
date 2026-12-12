@@ -115,7 +115,10 @@ export async function getOcrWords(
     method: 'POST',
     headers,
     body: png,
-    signal: AbortSignal.timeout(120_000),
+    // Dense full-page scans (many text lines) can take well over two minutes to
+    // recognise on the native service; a short abort here surfaced as a 500
+    // "aborted due to timeout" and broke whole-document auto-OCR on open.
+    signal: AbortSignal.timeout(300_000),
   });
   if (!response.ok) {
     throw new Error(`OCR service /ocr responded ${response.status} ${response.statusText}`);
