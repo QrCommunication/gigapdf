@@ -116,6 +116,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.54",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native OOXML pie/bar-of-pie and canonical HLC/OHLC stock charts: split/connectors, secondary plots, non-zero stock scales, candles, doji and drop lines (engine 0.125.64).",
+      },
+    ],
+  },
+  {
+    version: "1.28.53",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native OOXML Column+Line combinations, strict rectangular legacy PPT editable tables, Word 97–2003 binary lists, and expanded BIFF number formats with XF inheritance and safe FORMAT/CONTINUE/BIFF5 decoding (engine 0.125.63).",
+      },
+    ],
+  },
+  {
+    version: "1.28.52",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Explicit OOXML unknown-type and mixed-combination fallbacks: unknown charts no longer inherit false Line or first-type geometry; type, title and data tables survive (engine 0.125.62).",
+      },
+    ],
+  },
+  {
+    version: "1.28.51",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native filled RadarArea charts for BIFF and OOXML with shared radar geometry and accessible data; OOXML Surface charts keep explicit title/type/data fallbacks (engine 0.125.61).",
+      },
+    ],
+  },
+  {
+    version: "1.28.50",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "BIFF NAME resolution for uncached PPTX charts backed by embedded XLS: Unicode global/local names, base 2D/3D references, unions and bounded aliases with cycle detection (engine 0.125.60).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
