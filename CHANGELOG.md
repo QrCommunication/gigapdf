@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   over two minutes to recognise on the native service; the short abort surfaced
   as a 500 "aborted due to timeout" and broke whole-document auto-OCR on open.
   Whole-document editable OCR now completes on large scans.
+- **Deployment: nginx OCR proxy timeout.** Whole-document editable OCR is one
+  synchronous request (~20-25 s/page, up to ~20 min for 50 pages). The Ploi
+  `location /` inherited `proxy_read_timeout 300s` and cut the response with a
+  504 before completion. A dedicated `location /api/pdf/ocr` block now waits up
+  to 1800 s (`deploy/ploi/nginx/.../20-gigapdf-routing.conf`).
 
 ## [1.28.66] - 2026-12-12
 
