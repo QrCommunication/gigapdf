@@ -356,6 +356,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.34",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Real baseline multi-page TIFF conversion: one model/PDF page per IFD, independent PNG resources, checked offsets, cycle guards and bounded cumulative decoding (engine 0.125.44).",
+      },
+    ],
+  },
+  {
+    version: "1.28.33",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Transformed Form XObject BBox clipping in editable reconstruction and omission of fully clipped invisible text from converted content (engine 0.125.43).",
+      },
+    ],
+  },
+  {
+    version: "1.28.32",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "Bounded JPEG/GIF/AVIF decoding, explicit failure on excessive accumulated GIF animation memory, and checked 64 Mi-pixel limits for PDF pages and secondary reconstruction canvases (engine 0.125.41).",
+      },
+    ],
+  },
+  {
+    version: "1.28.31",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Large-scan recovery and bounded editor resources; windowed OCR indexing with real progress; visible lazy-page retry; consistent encrypted-PDF errors; WASM lifecycle fixes; expanded OCR and conversion UI (engine 0.125.40).",
+      },
+    ],
+  },
+  {
+    version: "1.28.30",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Preserve exact PPTX diagonal-stripe quadrilaterals with literal offsets (engine 0.125.39).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
