@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Faster JPEG decoding for scanned PDFs.** Engine 0.126.2 decodes Huffman
+  symbols with canonical code bounds instead of per-bit hash lookups, with
+  byte-identical pixels. (lib 0.126.2)
 - **Image-only PDFs open without a prolonged blank editor.** The engine now
   decodes only the scan painted on the requested page instead of every image in
   a shared resource dictionary, and reuses JPEG inverse-DCT cosine values.

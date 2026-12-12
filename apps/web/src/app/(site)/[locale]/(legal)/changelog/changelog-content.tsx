@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.62",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Scanned PDFs decode faster: JPEG Huffman symbols use canonical code bounds instead of per-bit hash lookups, with identical page pixels (engine 0.126.2).",
+      },
+    ],
+  },
+  {
     version: "1.28.61",
     date: "2026-12-12",
     type: "patch",
