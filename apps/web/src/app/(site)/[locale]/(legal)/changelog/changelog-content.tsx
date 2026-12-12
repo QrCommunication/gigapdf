@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.63",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "The loading screen explains a slow image-heavy PDF analysis after 10 seconds instead of 30, so large scanned documents feel less like a stall.",
+      },
+    ],
+  },
+  {
     version: "1.28.62",
     date: "2026-12-12",
     type: "patch",

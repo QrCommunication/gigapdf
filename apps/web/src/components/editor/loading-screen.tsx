@@ -6,7 +6,7 @@ import { Progress } from "@giga-pdf/ui";
 import type { LoadPhase } from "@/hooks/use-document";
 
 /** Délai (ms) avant d'afficher l'indice « document volumineux » en phase analyzing. */
-const SLOW_ANALYSIS_HINT_MS = 30_000;
+const SLOW_ANALYSIS_HINT_MS = 10_000;
 
 export interface LoadingScreenProps {
   /** Progression 0 → 100 (déjà bornée/monotone côté hook). */

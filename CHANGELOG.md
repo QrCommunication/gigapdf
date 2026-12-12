@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Earlier large-document hint during PDF analysis.** The loading screen now
+  explains a slow image-heavy analysis after 10 s instead of 30 s.
 - **Faster JPEG decoding for scanned PDFs.** Engine 0.126.2 decodes Huffman
   symbols with canonical code bounds instead of per-bit hash lookups, with
   byte-identical pixels. (lib 0.126.2)
