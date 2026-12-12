@@ -172,6 +172,19 @@ lit la version applicative dans le `package.json` racine et la version de
 met donc à jour ces manifests comme auparavant, sans modifier de composant UI ni
 recopier de numéro dans les traductions.
 
+### Montée de version `@qrcommunication/gigapdf-lib`
+
+1. Publier la vraie librairie depuis `gigapdf-lib/sdk` (Rust→WASM + SDK), puis
+   vérifier `npm view @qrcommunication/gigapdf-lib version dist-tags` et que le
+   tarball contient bien `gigapdf.wasm`. Ne pas publier le wrapper applicatif
+   `@giga-pdf/pdf-engine` sous ce nom (incident `0.126.0`, déprécié).
+2. Épingler la même version dans `packages/pdf-engine/package.json` **et**
+   `packages/canvas/package.json`, puis `pnpm install`.
+3. Vérifier que `apps/web/public/gigapdf.wasm` a le même SHA-256 que
+   `node_modules/@qrcommunication/gigapdf-lib/gigapdf.wasm`.
+4. Lancer les tests moteur/éditeur, mettre à jour les changelogs, puis déployer.
+   Le footer se met à jour automatiquement via les manifests.
+
 ---
 
 ## Surveillance
