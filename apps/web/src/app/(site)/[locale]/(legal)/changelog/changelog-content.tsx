@@ -536,6 +536,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.19",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Automatic application and library versions in marketing, authentication, editor and embedded-editor footers, read directly from package manifests with a regression test.",
+      },
+    ],
+  },
+  {
+    version: "1.28.18",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX parallelograms, trapezoids, home plates and chevrons preserve exact vertices, points and literal offsets with ECMA bounds (engine 0.125.28).",
+      },
+    ],
+  },
+  {
+    version: "1.28.17",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX snipped and mixed snipped/rounded rectangles preserve literal diagonal corner cuts and placements (engine 0.125.27).",
+      },
+    ],
+  },
+  {
+    version: "1.28.16",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX one-corner, same-side and diagonal rounded rectangles preserve literal corner-specific radii and sharp zero-radius corners (engine 0.125.26).",
+      },
+    ],
+  },
+  {
+    version: "1.28.15",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX rounded rectangles preserve literal radius and four rounded corners; ODP/ODG round rectangles reuse the default geometry (engine 0.125.25).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
