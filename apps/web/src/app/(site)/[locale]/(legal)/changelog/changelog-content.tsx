@@ -716,6 +716,42 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.4",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Standalone sh paints preserve exact graphics state and clip, recovered alpha, automatic crop and paint order (engine 0.125.14).",
+      },
+    ],
+  },
+  {
+    version: "1.28.3",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PDF /CA stroking opacity applies independently from /ca for flat and patterned vector strokes, including reconstruction (engine 0.125.13).",
+      },
+    ],
+  },
+  {
+    version: "1.28.2",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PDF line joins and miter limits survive model JSON, SVG and PDF reconstruction; optional line_join/miter_limit fields added; double vertical flip of asymmetric top-down paths corrected (engine 0.125.12).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
