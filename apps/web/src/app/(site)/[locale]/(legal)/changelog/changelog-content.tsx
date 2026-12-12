@@ -596,6 +596,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.14",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX left-right and up-down double arrows preserve both heads, central shafts and literal adjustments with ECMA geometry bounds (engine 0.125.24).",
+      },
+    ],
+  },
+  {
+    version: "1.28.13",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Literal PPTX arrow adj1/adj2 values preserve custom shaft widths and head lengths through editable reconstruction and modelToPdf (engine 0.125.23).",
+      },
+    ],
+  },
+  {
+    version: "1.28.12",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX and ODP/ODG right/left/up/down arrows retain default ECMA outlines and proportions instead of rectangles (engine 0.125.22).",
+      },
+    ],
+  },
+  {
+    version: "1.28.11",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX and ODP/ODG triangle, right-triangle and diamond presets retain exact polygon outlines in editable reconstruction and direct Office to PDF (engine 0.125.21).",
+      },
+    ],
+  },
+  {
+    version: "1.28.10",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX shapes, pictures, tables, inherited placeholders, nested groups, charts and SmartArt preserve native top-down DrawingML positions through reconstruction and re-export (engine 0.125.20).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
