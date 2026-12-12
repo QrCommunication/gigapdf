@@ -29,6 +29,7 @@
 
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { parseDocument, flattenFormXObjects, extractPageGeometry } from "@giga-pdf/pdf-engine";
@@ -281,14 +282,19 @@ export async function POST(request: NextRequest): Promise<Response> {
           allPages.push(parsed);
         } else {
           const geom = geometryByPage.get(i);
+          const mediaBox = geom?.mediaBox ?? { x: 0, y: 0, width: 595.28, height: 841.89 };
           allPages.push({
+            pageId: randomUUID(),
             pageNumber: i,
             elements: [],
             dimensions: {
-              width: geom?.width ?? 595.28,
-              height: geom?.height ?? 841.89,
+              width: geom?.width ?? mediaBox.width,
+              height: geom?.height ?? mediaBox.height,
               rotation: geom?.rotation ?? 0,
             },
+            mediaBox,
+            cropBox: null,
+            preview: { thumbnailUrl: null, fullUrl: null },
           } as unknown as (typeof documentObject.pages)[number]);
         }
       }

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Image-only PDFs open without a prolonged blank editor.** The engine now
+  decodes only the scan painted on the requested page instead of every image in
+  a shared resource dictionary, and reuses JPEG inverse-DCT cosine values.
+  Pixel output remains identical. (lib 0.126.1)
+- **Lazy-loaded page shells keep their editor identity.** Pending pages returned
+  by `parse-from-s3` again carry a unique `pageId`, `mediaBox`, `cropBox` and
+  `preview`, preserving React keys, page-change detection and structural
+  signatures while only selected pages are parsed fully.
+
 ### Added
 
 - **Native Volume-HLC and Volume-OHLC stock charts.** Canonical sibling

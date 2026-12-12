@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.61",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Image-only PDFs now open without a prolonged blank editor. The engine decodes only the scan used on the requested page instead of every image in shared resources, and reuses JPEG inverse-DCT cosine values. Page pixels remain identical (engine 0.126.1).",
+      },
+      {
+        type: "fix",
+        description:
+          "Lazy-loaded pages keep stable editor identities while the rest of the document loads: pending page shells retain their page ID, boxes and preview placeholders, preventing duplicate React keys and page-change detection issues.",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",

@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { parseDocument } from "@giga-pdf/pdf-engine";
+import { extractPageGeometry, parseDocument } from "@giga-pdf/pdf-engine";
 import { POST } from "../parse-from-s3/route";
 
 vi.mock("server-only", () => ({}));
 
 vi.mock("@giga-pdf/pdf-engine", () => ({
   parseDocument: vi.fn(),
+  extractPageGeometry: vi.fn(),
   flattenFormXObjects: vi.fn(),
   PDFParseError: class PDFParseError extends Error {},
   PDFCorruptedError: class PDFCorruptedError extends Error {},
@@ -83,6 +84,20 @@ describe("parse-from-s3 lazy pages", () => {
       }
       return { pages: [shellPage(1), shellPage(2), shellPage(3)] } as never;
     });
+    vi.mocked(extractPageGeometry).mockResolvedValue({
+      pageCount: 3,
+      geometryByPage: new Map(
+        [1, 2, 3].map((n) => [
+          n,
+          {
+            width: 612,
+            height: 792,
+            rotation: 0 as const,
+            mediaBox: { x: 0, y: 0, width: 612, height: 792 },
+          },
+        ])
+      ),
+    });
   });
 
   it("returns no pendingPages and parses once when pages is omitted", async () => {
@@ -109,19 +124,18 @@ describe("parse-from-s3 lazy pages", () => {
     expect(byNumber[2].elements).toHaveLength(1);
     expect(byNumber[1].elements).toHaveLength(0);
     expect(byNumber[3].elements).toHaveLength(0);
+    expect(byNumber[1].pageId).toEqual(expect.any(String));
+    expect(byNumber[3].pageId).toEqual(expect.any(String));
+    expect(byNumber[1].pageId).not.toBe(byNumber[3].pageId);
+    expect(byNumber[1].mediaBox).toEqual({ x: 0, y: 0, width: 612, height: 792 });
+    expect(byNumber[1].cropBox).toBeNull();
+    expect(byNumber[1].preview).toEqual({ thumbnailUrl: null, fullUrl: null });
     expect(body.pendingPages).toEqual([1, 3]);
 
     const calls = vi.mocked(parseDocument).mock.calls;
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
     expect(calls[0]?.[1]).toMatchObject({ pages: [2], extractText: true });
-    expect(calls[1]?.[1]).toMatchObject({
-      extractText: false,
-      extractImages: false,
-      extractAnnotations: false,
-      extractFormFields: false,
-      extractDrawings: false,
-    });
-    expect(calls[1]?.[1]).not.toHaveProperty("pages");
+    expect(vi.mocked(extractPageGeometry)).toHaveBeenCalledTimes(1);
   });
 
   it.each([
