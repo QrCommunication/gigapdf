@@ -296,6 +296,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.39",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Real cell-based X values for XLS Scatter charts, cross-sheet ranges and numeric X scale, with index fallback only when absent (engine 0.125.49).",
+      },
+    ],
+  },
+  {
+    version: "1.28.38",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native vector XLS Bar, Line, Pie, Area, Scatter and Radar charts with preserved cross-sheet source data and explicit unsupported fallbacks (engine 0.125.48).",
+      },
+    ],
+  },
+  {
+    version: "1.28.37",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Unsupported non-column XLS plots keep their explicit type and accessible series data instead of becoming false columns (engine 0.125.47).",
+      },
+    ],
+  },
+  {
+    version: "1.28.36",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Standalone XLS chart sheets, internal cross-sheet chart references, safe external-workbook handling and preserved worksheets/embedded charts (engine 0.125.46).",
+      },
+    ],
+  },
+  {
+    version: "1.28.35",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Text-less PPTX bevels retain independent vector faces, literal depth and documented fixed shading (engine 0.125.45).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
