@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.68] - 2026-12-12
+
+### Fixed
+
+- **Auto-OCR reliably starts on open.** The trigger effect read `pages` through
+  a ref and dropped it from the dependency array: lazy hydration replaces the
+  `pages` array, which previously re-ran the effect, cancelled the in-flight OCR
+  (pending availability/`makeEditable`) and then skipped the re-run because the
+  document was already marked attempted — so no OCR fired at all. Stable deps
+  (`loading`, `currentFile`, `documentId`) keep the in-flight flow alive.
+
 ## [1.28.67] - 2026-12-12
 
 ### Fixed

@@ -168,4 +168,34 @@ describe("useAutoOcr — un seul essai par documentId", () => {
 
     expect(mockMakeEditable).not.toHaveBeenCalled();
   });
+
+  it("l'OCR part même si `pages` s'hydrate PENDANT le check de disponibilité (pas d'annulation du flux en vol)", async () => {
+    // Disponibilité bloquée : le flux async est en vol au moment où l'hydratation
+    // lazy remplace `pages`. L'effet ne doit PAS être annulé/re-skipper.
+    let releaseAvailability: (() => void) | null = null;
+    mockIsOcrAvailable.mockImplementation(
+      () =>
+        new Promise<boolean>((resolve) => {
+          releaseAvailability = () => resolve(true);
+        }),
+    );
+
+    const options = baseOptions({ pages: imageOnlyPages(3) });
+    const { rerender } = renderHook((props) => useAutoOcr(props), {
+      initialProps: options,
+    });
+
+    // Hydratation lazy pendant que la disponibilité est encore en attente.
+    rerender({ ...options, pages: imageOnlyPages(3) });
+    rerender({ ...options, pages: imageOnlyPages(3) });
+
+    releaseAvailability?.();
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(options.onApplied).toHaveBeenCalledTimes(1);
+    });
+  });
 });
