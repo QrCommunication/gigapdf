@@ -656,6 +656,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.9",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PPTX custom freeform paths preserve native top-down orientation through editable reconstruction, modelToPdf and Office re-export (engine 0.125.19).",
+      },
+    ],
+  },
+  {
+    version: "1.28.8",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "ODP/ODG model reconstruction preserves native top-down positions, group offsets, line endpoints, polylines and polygons without vertical mirroring (engine 0.125.18).",
+      },
+    ],
+  },
+  {
+    version: "1.28.7",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "ODP/ODG draw:path elements retain svg:d lines, Béziers, arcs, viewBox scaling and orientation in editable reconstruction and direct ODP to PDF (engine 0.125.17).",
+      },
+    ],
+  },
+  {
+    version: "1.28.6",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "ODP text-bearing shapes retain fills, strokes, gradients and dash patterns in editable reconstruction and direct ODP to PDF conversion (engine 0.125.16).",
+      },
+    ],
+  },
+  {
+    version: "1.28.5",
+    date: "2026-12-07",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Named ODF draw:stroke-dash definitions resolve into Shape.dash for model reconstruction and direct Office-to-PDF output (engine 0.125.15).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
