@@ -176,6 +176,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.49",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Whole-row and whole-column chart references for XLSX and embedded XLSX/XLS, including unions and defined names; open axes clamp to used cells with checked A1 parsing (engine 0.125.59).",
+      },
+    ],
+  },
+  {
+    version: "1.28.48",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Workbook defined-name chart resolution for XLSX and PPTX embedded XLSX: global names, sheet-qualified local shadowing, range/union definitions and bounded aliases with cycle detection (engine 0.125.58).",
+      },
+    ],
+  },
+  {
+    version: "1.28.47",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Multi-area chart reference unions across XLSX and PPTX embedded XLSX/XLS, with sheet groups, inherited sheets, quote-aware names and a 100,000-cell union cap (engine 0.125.57).",
+      },
+    ],
+  },
+  {
+    version: "1.28.46",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Uncached PPTX chart resolution from embedded legacy XLS OLE2/BIFF workbooks as well as XLSX, with bounded A1 and quoted cross-sheet resolution (engine 0.125.56).",
+      },
+    ],
+  },
+  {
+    version: "1.28.45",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Lazy PPTX uncached chart resolution through externalData embedded XLSX workbooks in model and direct HTML, reusing the bounded typed-cell resolver (engine 0.125.55).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
