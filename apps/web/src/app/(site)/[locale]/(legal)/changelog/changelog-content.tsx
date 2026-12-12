@@ -236,6 +236,66 @@ const changelog: ChangelogEntry[] = [
     ],
   },
   {
+    version: "1.28.44",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Uncached XLSX chart formula resolution against typed workbook cells in model and direct HTML, with bounded A1 ranges, quoted cross-sheet references and cache priority (engine 0.125.54).",
+      },
+    ],
+  },
+  {
+    version: "1.28.43",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Uniform aspect-preserving chart fit for PPTX/XLSX anchors: geometry, labels, strokes and dashes scale together with centred letterboxing instead of canvas overflow (engine 0.125.53).",
+      },
+    ],
+  },
+  {
+    version: "1.28.42",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "OOXML Bubble charts and anchored XLSX chart import in editable model and direct HTML, with bubbleScale, area/width sizing and safe malformed-input handling (engine 0.125.52).",
+      },
+    ],
+  },
+  {
+    version: "1.28.41",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native vector XLS Bubble charts with real X/Y and cross-sheet size ranges, area-proportional circles and accessible Series/X/Y/Size tables (engine 0.125.51).",
+      },
+    ],
+  },
+  {
+    version: "1.28.40",
+    date: "2026-12-08",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Specification-correct BIFF BRAI roles for XLS Scatter X/Y values, cross-sheet references and explicit Bubble-chart detection instead of a false Scatter plot that drops sizes (engine 0.125.50).",
+      },
+    ],
+  },
+  {
     version: "1.28.1",
     date: "2026-12-06",
     type: "patch",
