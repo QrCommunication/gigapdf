@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.70] - 2026-12-12
+
+### Improved
+
+- **Smoother zoom and page navigation.** Engine 0.126.6 caches decoded page
+  images (content-addressed, LRU-bounded), so re-rendering a page no longer
+  re-decodes its scan — repeated full renders are ~34 % faster on image-heavy
+  documents. Pixels stay bit-identical. (lib 0.126.6)
+
 ## [1.28.69] - 2026-12-12
 
 ### Fixed

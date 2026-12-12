@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.70",
+    date: "2026-12-12",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Zooming and navigating between pages is smoother: the engine now caches decoded page images, so re-rendering a page no longer re-decodes its scan. Pixels stay bit-identical (engine 0.126.6).",
+      },
+    ],
+  },
+  {
     version: "1.28.69",
     date: "2026-12-12",
     type: "patch",
