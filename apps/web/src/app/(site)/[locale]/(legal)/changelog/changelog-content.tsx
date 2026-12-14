@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.71",
+    date: "2026-12-14",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Zooming and re-rendering the active page is faster: the editor paints the page background directly from decoded pixels, skipping the PNG encode/base64/browser-decode round-trip. Pixels stay bit-identical (engine 0.126.7).",
+      },
+    ],
+  },
+  {
     version: "1.28.70",
     date: "2026-12-12",
     type: "patch",

@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.71] - 2026-12-14
+
+### Improved
+
+- **Faster active-page re-renders (zoom, navigation).** The editor paints the
+  active page's background directly from the engine's decoded RGBA pixels
+  (`renderPageNoTextRgba`, engine 0.126.7) via `putImageData`, skipping the PNG
+  encode → base64 → browser PNG decode round-trip (~434 ms per render on a
+  full-page scan). Pixels stay bit-identical to the PNG path; the header/footer
+  band mode and the degraded full-raster fallback keep the PNG path. Inactive
+  continuous-view pages keep their cached PNG bitmaps.
+
 ## [1.28.70] - 2026-12-12
 
 ### Improved

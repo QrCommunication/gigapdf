@@ -181,6 +181,33 @@ export class PDFRenderer {
   }
 
   /**
+   * Rasterise page `pageNumber` (1-indexed) to raw non-premultiplied RGBA pixels
+   * at `scale`, skipping the PNG encode → base64 → browser PNG decode round-trip
+   * (the editor paints these with `putImageData`). Same render pass as
+   * `renderPageToDataURL`'s text-free background, so pixels are bit-identical.
+   * Only the plain text-free case is supported here: `excludeMarkedContent` and
+   * `excludeIndices` keep the PNG path (returns `null`). `null` also when no
+   * document is loaded or the engine returns an empty raster.
+   */
+  renderPageToRgba(
+    pageNumber: number,
+    options: PDFRenderOptions = {},
+  ): { width: number; height: number; rgba: Uint8Array } | null {
+    if (!this.doc) return null;
+    if (
+      options.excludeMarkedContent ||
+      (options.excludeIndices && options.excludeIndices.length > 0)
+    ) {
+      return null;
+    }
+    const r = this.doc.renderPageNoTextRgba(pageNumber, options.scale ?? 1);
+    if (r.width > 0 && r.height > 0 && r.rgba.length === r.width * r.height * 4) {
+      return r;
+    }
+    return null;
+  }
+
+  /**
    * Each text run's **text-run ordinal** on `pageNumber` (1-indexed) — the value
    * `replaceText` accepts. NOTE: this is NOT the unified `pageElements` index
    * that `renderPageExcluding` consumes (the two spaces only overlap by

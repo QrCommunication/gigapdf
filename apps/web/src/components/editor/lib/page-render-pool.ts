@@ -47,6 +47,16 @@ export interface SharedRenderer {
     pageNumber: number,
     options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
   ): Promise<string>;
+  /**
+   * Optional raw-RGBA fast path for the text-free background (same render pass
+   * as `renderPageToDataURL`, pixels bit-identical, no PNG/base64 round-trip).
+   * Returns `null` for unsupported options or an empty raster — callers fall
+   * back to the PNG path. Present on `PDFRenderer`; absent on lighter stubs.
+   */
+  renderPageToRgba?(
+    pageNumber: number,
+    options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
+  ): { width: number; height: number; rgba: Uint8Array } | null;
   dispose(): void;
 }
 

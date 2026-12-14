@@ -24,7 +24,7 @@ import { clientLogger } from "@/lib/client-logger";
 import { useCollaborationStore } from "@giga-pdf/editor";
 // Shared PDF-background builder — the same index-0 FabricImage construction the
 // continuous-view PageCanvasHost uses, so the logic lives in one place.
-import { addPdfBackground, backgroundRenderScale } from "./lib/pdf-background";
+import { addPdfBackground, addPdfBackgroundFromRgba, backgroundRenderScale } from "./lib/pdf-background";
 // Interface structurelle du renderer partagé (même abstraction que le pool de
 // la vue continue) — import type-only, aucune évaluation runtime du module.
 import type { SharedRenderer } from "./lib/page-render-pool";
@@ -3327,6 +3327,29 @@ export function EditorCanvas({
               const MIN_VALID_DATA_URL_LENGTH = 100;
               const tryRenderBackground = async (skipText: boolean): Promise<boolean> => {
                 try {
+                  // Fast path: raw RGBA for the plain text-free background (no H/F
+                  // band). Same render pass as the PNG path — pixels bit-identical —
+                  // but skips the PNG encode → base64 → browser decode round-trip.
+                  // `renderPageToRgba` is absent on lighter SharedRenderer stubs and
+                  // returns null on an empty raster → fall through to the PNG path.
+                  if (skipText && !headerFooterActiveRef.current) {
+                    const rgba = renderer.renderPageToRgba?.(pageData.pageNumber, {
+                      scale: renderScale,
+                    });
+                    if (rgba) {
+                      const bg = addPdfBackgroundFromRgba(
+                        canvas,
+                        fabricModule,
+                        rgba.rgba,
+                        rgba.width,
+                        rgba.height,
+                        renderScale,
+                      );
+                      if (bg !== null) {
+                        return true;
+                      }
+                    }
+                  }
                   const dataUrl = await renderer.renderPageToDataURL(pageData.pageNumber, {
                     scale: renderScale,
                     // Text-free raster: the engine renders everything EXCEPT text
