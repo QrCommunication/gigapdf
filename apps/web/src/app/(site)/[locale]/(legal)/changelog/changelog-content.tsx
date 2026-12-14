@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.72",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "The editor now shows a persistent 'OCR running' indicator while a scanned document is being recognized on open, so long scans no longer look stalled during automatic OCR.",
+      },
+    ],
+  },
+  {
     version: "1.28.71",
     date: "2026-12-14",
     type: "patch",

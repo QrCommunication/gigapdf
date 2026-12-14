@@ -2004,6 +2004,7 @@
       "searchableButton": "Make searchable",
       "searchableFailed": "Failed to generate the searchable PDF.",
       "editableProcessing": "Running OCR, masking the background and inserting the text…",
+      "running": "OCR running…",
       "editableButton": "Make editable",
       "editableFailed": "Failed to generate the editable PDF.",
       "appliedTitle": "OCR applied",

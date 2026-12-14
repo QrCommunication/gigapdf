@@ -3505,6 +3505,10 @@ export default function EditorPage() {
   // pages, puis adopte le PDF éditable via le même contrat que le dialog manuel.
   // Le toast de succès est déjà émis par handleOcrApplied ; onNotify ne couvre
   // que le démarrage et l'échec (le dialog manuel reste le repli).
+  // Indicateur persistant pendant l'auto-OCR whole-doc (lent sur les gros scans,
+  // ~30-90 s/page) : le toast de démarrage s'auto-supprime ; ce badge garde
+  // l'utilisateur informé que la reconnaissance tourne en arrière-plan.
+  const [autoOcrRunning, setAutoOcrRunning] = useState(false);
   useAutoOcr({
     loading,
     pages,
@@ -3513,8 +3517,12 @@ export default function EditorPage() {
     onApplied: handleOcrApplied,
     onNotify: (event, detail) => {
       if (event === "start") {
+        setAutoOcrRunning(true);
         toast({ title: t("ocr.editableProcessing") });
+      } else if (event === "complete") {
+        setAutoOcrRunning(false);
       } else if (event === "error") {
+        setAutoOcrRunning(false);
         toast({
           title: t("ocr.editableFailed"),
           description: detail,
@@ -6353,6 +6361,12 @@ export default function EditorPage() {
           </span>
         </div>
         <div className="flex items-center gap-2">
+          {autoOcrRunning && (
+            <span className="flex items-center gap-1 text-muted-foreground" role="status">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              {t("ocr.running")}
+            </span>
+          )}
           {saving && <Loader2 className="h-3 w-3 animate-spin" />}
           {saveError ? (
             <span className="text-destructive">{saveError}</span>

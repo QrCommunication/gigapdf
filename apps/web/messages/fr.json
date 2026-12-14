@@ -2004,6 +2004,7 @@
       "searchableButton": "Rendre cherchable",
       "searchableFailed": "Échec de la génération du PDF cherchable.",
       "editableProcessing": "OCR, masquage du fond et insertion du texte en cours…",
+      "running": "OCR en cours…",
       "editableButton": "Rendre éditable",
       "editableFailed": "Échec de la génération du PDF éditable.",
       "appliedTitle": "OCR appliqué",
@@ -2186,14 +2187,14 @@
       "mobileTools": {
         "title": "Tous les outils",
         "sections": {
-          "edit": "Outils d'\u00e9dition",
+          "edit": "Outils d'édition",
           "colors": "Couleurs",
-          "insert": "Ins\u00e9rer",
+          "insert": "Insérer",
           "annotate": "Annoter",
           "forms": "Formulaires",
           "document": "Document",
           "view": "Affichage",
-          "editing": "\u00c9dition"
+          "editing": "Édition"
         }
       }
     },

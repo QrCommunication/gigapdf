@@ -28,6 +28,11 @@ const h = vi.hoisted(() => {
     toastMock: vi.fn(),
     indexOcrBlocksMock: vi.fn(),
     retryPageHydrationMock: vi.fn(),
+    // Mocks auto-OCR contrôlables : par défaut service indisponible (pas
+    // d'auto-OCR) pour ne pas polluer les assertions du flux Indexer OCR ; les
+    // tests du badge les surchargent.
+    ocrAvailable: vi.fn(async () => false),
+    makeEditable: vi.fn(),
     pageHydrationErrors: {} as Record<number, string>,
     emptyArray,
     visiblePages: [0, 1, 2],
@@ -230,8 +235,8 @@ vi.mock("@giga-pdf/api", () => ({
   usePdfPageOperation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   // Auto-OCR (useAutoOcr) : service « indisponible » → le hook ne déclenche
   // rien et ne pollue pas les assertions fetch/indexation du flux Indexer OCR.
-  useMakeEditableOcrPdf: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useIsOcrAvailable: () => ({ mutateAsync: vi.fn(async () => false), isPending: false }),
+  useMakeEditableOcrPdf: () => ({ mutateAsync: h.makeEditable, isPending: false }),
+  useIsOcrAvailable: () => ({ mutateAsync: h.ocrAvailable, isPending: false }),
   downloadBlob: vi.fn(),
   useApplyElements: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useApplyOcgLayers: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -430,6 +435,9 @@ beforeEach(() => {
   h.toastMock.mockReset();
   h.indexOcrBlocksMock.mockReset();
   h.retryPageHydrationMock.mockReset();
+  h.ocrAvailable.mockReset();
+  h.ocrAvailable.mockResolvedValue(false);
+  h.makeEditable.mockReset();
   h.pageHydrationErrors = {};
   h.indexOcrBlocksMock.mockResolvedValue({
     semantic_search_available: true,
@@ -623,5 +631,46 @@ describe("EditorPage — Indexer OCR fenêtré", () => {
     );
     // La fenêtre suivante n'a jamais été demandée.
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("EditorPage — badge OCR persistant (auto-OCR whole-doc)", () => {
+  it("le badge est visible pendant l'auto-OCR puis disparaît à la complétion", async () => {
+    h.ocrAvailable.mockResolvedValue(true);
+    const gate: { release: (() => void) | null } = { release: null };
+    h.makeEditable.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          gate.release = () =>
+            resolve({ blob: new Blob(["%PDF-ocr"]), pagesProcessed: 3, wordsAdded: 10 });
+        }),
+    );
+    setPages(3); // pages image-only → auto-OCR se déclenche à l'ouverture
+    render(<EditorPage />);
+
+    // Le badge est visible pendant la reconnaissance (OCR en vol).
+    expect(await screen.findByText("ocr.running")).toBeInTheDocument();
+
+    // Complétion → le badge disparaît.
+    gate.release?.();
+    await waitFor(() => {
+      expect(screen.queryByText("ocr.running")).toBeNull();
+    });
+  });
+
+  it("le badge n'est pas affiché après un échec de l'OCR (et le toast d'erreur est émis)", async () => {
+    h.ocrAvailable.mockResolvedValue(true);
+    h.makeEditable.mockRejectedValue(new Error("OCR boom"));
+    setPages(3);
+    render(<EditorPage />);
+
+    // L'échec est remonté via un toast destructeur…
+    await waitFor(() => {
+      expect(h.toastMock).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "ocr.editableFailed" }),
+      );
+    });
+    // …et le badge n'est plus affiché (autoOcrRunning repassé à false).
+    expect(screen.queryByText("ocr.running")).toBeNull();
   });
 });

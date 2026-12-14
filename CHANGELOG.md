@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.72] - 2026-12-15
+
+### Improved
+
+- **Persistent auto-OCR indicator.** While a scanned image-only document is
+  recognized on open (whole-document editable OCR, which can take a while on
+  large scans), the editor's status bar shows a persistent "OCR running" badge
+  with a spinner — the start toast auto-dismisses, but the badge stays until the
+  OCR completes or fails, so long scans no longer look stalled.
+
 ## [1.28.71] - 2026-12-14
 
 ### Improved
