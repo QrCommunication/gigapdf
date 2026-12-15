@@ -2005,6 +2005,7 @@
       "searchableFailed": "Échec de la génération du PDF cherchable.",
       "editableProcessing": "OCR, masquage du fond et insertion du texte en cours…",
       "running": "OCR en cours…",
+      "runningProgress": "OCR en cours… {completed}/{total} pages",
       "editableButton": "Rendre éditable",
       "editableFailed": "Échec de la génération du PDF éditable.",
       "appliedTitle": "OCR appliqué",

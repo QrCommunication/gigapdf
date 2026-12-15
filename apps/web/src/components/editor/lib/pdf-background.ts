@@ -72,15 +72,22 @@ function applyBackgroundSettings(
  * `PDFRenderer.renderPageToDataURL` or {@link PageRenderPool.renderBackground}),
  * and for ensuring the canvas is otherwise empty so the image lands at index 0.
  *
- * @returns the created `FabricImage`, or `null` if image construction failed.
+ * `isCurrent` (optional) is re-checked AFTER the async image decode, right
+ * before the canvas mutation: a newer loadPage may have taken over the canvas
+ * while `fromURL` was pending, and a stale background must not be added to it.
+ *
+ * @returns the created `FabricImage`, or `null` if image construction failed or
+ *   `isCurrent` returned false (stale generation — nothing added).
  */
 export async function addPdfBackground(
   canvas: FabricCanvas,
   fabric: FabricModule,
   dataUrl: string,
   renderScale: number,
+  isCurrent?: () => boolean,
 ): Promise<FabricObject | null> {
   const bgImg = await fabric.FabricImage.fromURL(dataUrl);
+  if (isCurrent && !isCurrent()) return null;
   applyBackgroundSettings(bgImg, renderScale);
   canvas.add(bgImg); // canvas is empty here → bgImg is at index 0
   return bgImg as unknown as FabricObject;

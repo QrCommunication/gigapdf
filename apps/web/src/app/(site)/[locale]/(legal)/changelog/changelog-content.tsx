@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.80",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Automatic OCR now processes one page per bounded request with real completed/total progress, avoiding whole-document proxy timeouts. The final PDF is adopted only after all pages succeed; failures identify the page and never apply partial output.",
+      },
+      {
+        type: "fix",
+        description:
+          "The active page background now follows live PDF bytes after OCR and other edits instead of a stale download cache. Stable page ids, stale rendering generations and in-flight renderer disposal are handled explicitly.",
+      },
+    ],
+  },
+  {
     version: "1.28.79",
     date: "2026-12-15",
     type: "patch",

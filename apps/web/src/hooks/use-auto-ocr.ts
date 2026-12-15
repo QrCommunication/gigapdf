@@ -8,9 +8,9 @@ import { clientLogger } from "@/lib/client-logger";
 const AUTO_OCR_DISABLED_KEY = "gigapdf-auto-ocr-disabled";
 
 /**
- * Maximum page count for which automatic whole-document searchable OCR may fire
- * on load. Above this threshold the auto-trigger is disabled entirely — the
- * manual OcrDialog (whole document or current page) remains the way to OCR large documents.
+ * Maximum page count for which automatic searchable OCR may fire on load.
+ * Above this threshold the auto-trigger is disabled entirely — the manual
+ * OcrDialog (whole document or current page) remains the way to OCR large documents.
  */
 export const AUTO_OCR_MAX_PAGES = 50;
 
@@ -59,6 +59,15 @@ function isImageOnlyDocument(pages: PageObject[]): boolean {
   });
 }
 
+/**
+ * Progression de l'auto-OCR page par page : `completed` pages réellement
+ * terminées sur `total` pages du document (0/total au démarrage).
+ */
+export interface AutoOcrProgress {
+  completed: number;
+  total: number;
+}
+
 export interface UseAutoOcrOptions {
   /** Whether the initial document load has completed. */
   loading: boolean;
@@ -81,13 +90,18 @@ export interface UseAutoOcrOptions {
   onApplied: (blob: Blob) => void;
   /**
    * Optional toast/notification bridge. When provided, the hook calls
-   * `onNotify("start")` before OCR begins and `onNotify("complete")` after
-   * success, or `onNotify("error", message)` on failure. A result with zero
-   * words added (unchanged blob) counts as a failure: it is reported via
-   * `onNotify("error", …)` and `onApplied` is NOT called. The host component
-   * maps these to Ant Design `message.info` / `message.success` / `message.error`.
+   * `onNotify("start")` before OCR begins, `onNotify("progress", { completed,
+   * total })` at start (0/total) and after each page actually completes,
+   * `onNotify("complete")` after success, or `onNotify("error", message)` on
+   * failure — the message names the failing page (`page N/total`). A result
+   * with zero words added across ALL pages (unchanged document) counts as a
+   * failure: it is reported via `onNotify("error", …)` and `onApplied` is NOT
+   * called. A single page with zero words does not stop the flow.
    */
-  onNotify?: (event: "start" | "complete" | "error", detail?: string) => void;
+  onNotify?: (
+    event: "start" | "complete" | "error" | "progress",
+    detail?: string | AutoOcrProgress
+  ) => void;
 }
 
 /**
@@ -102,10 +116,17 @@ export interface UseAutoOcrOptions {
  *   - The user has not opted out via localStorage (`gigapdf-auto-ocr-disabled`)
  *   - A currentFile is available to feed to the OCR pipeline
  *
+ * The OCR runs SEQUENTIALLY, one bounded request per page
+ * (`pageRange: { from: i, to: i }`), feeding each call the blob returned by the
+ * previous one — a single whole-document request exceeded the proxy timeout on
+ * large scans (HTTP 504 after >30 min, original scan left unchanged). The final
+ * blob is applied ONCE via onApplied at the very end: applying an intermediate
+ * blob would change currentFile and the effect cleanup would cancel the flow.
+ *
  * The hook fires at most once per document identity (tracked by ref). Re-renders
  * caused by state updates during the OCR flow do not re-trigger it. Failures are
- * logged and surfaced via onNotify but never throw — the manual OcrDialog remains
- * the fallback.
+ * logged and surfaced via onNotify (naming the failing page) but never throw —
+ * no partial result is ever applied, and the manual OcrDialog remains the fallback.
  */
 export function useAutoOcr({
   loading,
@@ -123,8 +144,9 @@ export function useAutoOcr({
   // page, et le garder en deps re-exécuterait l'effet → le cleanup annulerait le
   // flux OCR en vol (pending availability/makeSearchable) puis le re-run skipperait
   // (documentId déjà « attempted ») → aucun OCR ne partirait. Les deps stables
-  // `[loading, currentFile, documentId]` ne changent pas pendant l'hydratation,
-  // donc le flux lancé n'est jamais annulé par une mise à jour de pages.
+  // `[loading, currentFile, documentId]` ne changent pas pendant l'hydratation
+  // ni pendant le flux (onApplied n'est appelé qu'à la toute fin), donc le flux
+  // lancé n'est jamais annulé par une mise à jour de pages.
   const attemptedDocRef = useRef<string | null>(null);
   const pagesRef = useRef(pages);
   pagesRef.current = pages;
@@ -155,6 +177,9 @@ export function useAutoOcr({
     attemptedDocRef.current = documentId;
 
     (async () => {
+      const total = currentPages.length;
+      // Page dont la requête est en vol (0 = aucune) : sert à localiser l'erreur.
+      let pageInFlight = 0;
       try {
         const available = await availabilityCheck.mutateAsync();
         if (cancelled || !available) {
@@ -165,25 +190,44 @@ export function useAutoOcr({
         }
 
         clientLogger.info("[useAutoOcr] Image-only document detected — triggering searchable OCR", {
-          pageCount: currentPages.length,
+          pageCount: total,
         });
         onNotify?.("start");
+        onNotify?.("progress", { completed: 0, total });
 
-        const result = await makeSearchable.mutateAsync({
-          file: currentFile,
-          options: { dpi: 144 },
-        });
+        // UNE requête bornée par page, séquentielle : chaque réponse contient le
+        // document entier avec le calque de texte de la page traitée, et le blob
+        // résultat alimente l'appel suivant. Une requête whole-doc unique
+        // dépassait le timeout proxy sur les gros scans (HTTP 504 après >30 min) ;
+        // des requêtes courtes page par page restent sous le timeout.
+        let working: File | Blob = currentFile;
+        let wordsAdded = 0;
+        for (let page = 1; page <= total; page++) {
+          if (cancelled) return;
+          pageInFlight = page;
+          const result = await makeSearchable.mutateAsync({
+            file: working,
+            options: { dpi: 144, pageRange: { from: page, to: page } },
+          });
+          if (cancelled) return;
+          // Une page sans mots ajoutés n'interrompt pas le flux : on chaîne
+          // quand même son blob et on continue (le total decide du succès).
+          working = result.blob;
+          wordsAdded += result.wordsAdded;
+          onNotify?.("progress", { completed: page, total });
+        }
+        pageInFlight = 0;
 
         if (cancelled) return;
 
-        // Réponse 200 mais X-Ocr-Words-Added: 0 (aucun texte reconnu) : le
-        // blob est inchangé. Ne JAMAIS l'adopter comme un
-        // succès — notifier l'absence de texte cherchable. `attemptedDocRef`
-        // reste posé : pas de retry automatique, le dialog manuel est le repli.
-        if (result.wordsAdded <= 0) {
+        // Toutes les pages à 0 mot (X-Ocr-Words-Added: 0 partout) : le document
+        // est inchangé. Ne JAMAIS l'adopter comme un succès — notifier l'absence
+        // de texte cherchable. `attemptedDocRef` reste posé : pas de retry
+        // automatique, le dialog manuel est le repli.
+        if (wordsAdded <= 0) {
           clientLogger.warn("[useAutoOcr] Searchable OCR produced no text — blob not applied", {
-            pagesProcessed: result.pagesProcessed,
-            wordsAdded: result.wordsAdded,
+            pagesProcessed: total,
+            wordsAdded,
           });
           onNotify?.(
             "error",
@@ -193,16 +237,25 @@ export function useAutoOcr({
         }
 
         clientLogger.info("[useAutoOcr] Searchable OCR complete", {
-          pagesProcessed: result.pagesProcessed,
-          wordsAdded: result.wordsAdded,
+          pagesProcessed: total,
+          wordsAdded,
         });
         onNotify?.("complete");
-        onApplied(result.blob);
+        // UNE seule application, du blob FINAL : adopter un blob intermédiaire
+        // changerait currentFile → le cleanup de l'effet annulerait le flux en vol.
+        onApplied(working);
       } catch (err) {
         if (cancelled) return;
         const message = err instanceof Error ? err.message : "Unknown error";
-        clientLogger.warn("[useAutoOcr] Auto-OCR failed — manual dialog remains available", err);
-        onNotify?.("error", message);
+        // L'erreur indique la page fautive ; aucun succès partiel n'est appliqué.
+        const detail =
+          pageInFlight > 0 ? `OCR failed on page ${pageInFlight}/${total}: ${message}` : message;
+        clientLogger.warn("[useAutoOcr] Auto-OCR failed — manual dialog remains available", {
+          page: pageInFlight,
+          total,
+          err,
+        });
+        onNotify?.("error", detail);
       }
     })();
 

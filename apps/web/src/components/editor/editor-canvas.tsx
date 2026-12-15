@@ -338,6 +338,15 @@ export interface EditorCanvasProps {
   page: PageObject | null;
   /** ID du document (session backend) — utilisé pour rendre le fond PDF */
   documentId?: string | null;
+  /**
+   * Bytes vivants du PDF courant (le `currentPdfFile` du parent). Prioritaire
+   * sur le téléchargement `/download` pour le fond de la page active : après un
+   * bake (adoptModifiedPdf), le nouveau binaire est rasterisé sans re-fetch ni
+   * course save/download. Un changement d'identité invalide le document en
+   * cache et re-rasterise la page, même si `page.pageId` est inchangé. Absent ⇒
+   * fallback sur l'ancien téléchargement par documentId.
+   */
+  pdfFile?: File | Blob | null;
   /** Outil actif */
   tool: Tool;
   /** Niveau de zoom (1 = 100%) */
@@ -717,6 +726,13 @@ interface PdfDocumentBucket {
   idleTimer: ReturnType<typeof setTimeout> | null;
   /** Promesse partagée de chargement (fetch + parse dédupliqués). */
   entry: Promise<CachedPdfDocument> | null;
+  /**
+   * Identité des bytes vivants à l'origine de `entry` (File/Blob du parent), ou
+   * `null` quand le document vient du téléchargement `/download`. Un changement
+   * d'identité (adoptModifiedPdf → nouveau File) invalide l'entry : le fond
+   * actif doit refléter le binaire courant, pas une version périmée en cache.
+   */
+  source: File | Blob | null;
 }
 
 /** Nombre max de documents conservés (courant + précédent). */
@@ -789,7 +805,7 @@ function pdfDocumentBucketFor(docId: string): PdfDocumentBucket {
     pdfDocumentBuckets.set(docId, existing);
     return existing;
   }
-  const bucket: PdfDocumentBucket = { refs: 0, idleTimer: null, entry: null };
+  const bucket: PdfDocumentBucket = { refs: 0, idleTimer: null, entry: null, source: null };
   pdfDocumentBuckets.set(docId, bucket);
   // Cap borné : évincer le plus ancien bucket sans consommateur monté.
   while (pdfDocumentBuckets.size > PDF_DOCUMENT_CACHE_MAX) {
@@ -807,27 +823,76 @@ function pdfDocumentBucketFor(docId: string): PdfDocumentBucket {
 }
 
 /**
+ * Dispose un renderer évincé par un changement de bytes vivants, en différant
+ * tant qu'un render est en vol dessus (même garde que le TTL d'oisiveté). Les
+ * `refs` du bucket restent attachés aux consommateurs montés : on ne peut pas
+ * les utiliser ici, d'où une scrutation courte de `activeRenders`.
+ */
+function retirePdfDocumentEntry(entry: Promise<CachedPdfDocument>): void {
+  void entry.then(
+    (loaded) => {
+      const disposeWhenIdle = (): void => {
+        if (loaded.activeRenders > 0) {
+          setTimeout(disposeWhenIdle, 250);
+          return;
+        }
+        try {
+          loaded.renderer.dispose();
+        } catch (err) {
+          clientLogger.warn("[EditorCanvas] retired PDF renderer dispose failed:", err);
+        }
+      };
+      disposeWhenIdle();
+    },
+    () => {
+      // Entry rejetée : loadDocument en échec a déjà disposé son renderer.
+    },
+  );
+}
+
+/**
  * Document PDF partagé pour `docId` : UN fetch + UN parse par document, la
  * promesse en vol étant dédupliquée entre appelants concurrents. Une promesse
- * rejetée est purgée du cache — l'appel suivant retente le téléchargement.
+ * rejetée est purgée du cache — l'appel suivant retente le chargement.
+ *
+ * `liveBytes` (File/Blob courant du parent) est prioritaire sur le
+ * téléchargement : le fond actif reflète ainsi le binaire vivant sans course
+ * save/download. Quand son identité change (adoptModifiedPdf), l'entry
+ * périmée est évincée (dispose différé) et le document est re-ouvert sur les
+ * nouveaux bytes. Absent ⇒ fallback sur l'ancien GET /download.
  */
-function getPdfDocument(docId: string): Promise<CachedPdfDocument> {
+function getPdfDocument(
+  docId: string,
+  liveBytes?: File | Blob | null,
+): Promise<CachedPdfDocument> {
   const bucket = pdfDocumentBucketFor(docId);
+  const source = liveBytes ?? null;
+  if (bucket.entry && bucket.source !== source) {
+    // Les bytes vivants ont changé : le renderer en cache est périmé.
+    retirePdfDocumentEntry(bucket.entry);
+    bucket.entry = null;
+  }
   if (!bucket.entry) {
+    bucket.source = source;
     const pending = (async (): Promise<CachedPdfDocument> => {
-      const { getAuthToken } = await import("@/lib/api");
-      const token = await getAuthToken();
-      const response = await fetch(
-        `/backend-api/api/v1/documents/${docId}/download`,
-        {
-          credentials: "include",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-        },
-      );
-      if (!response.ok) {
-        throw new Error(`PDF download failed (HTTP ${response.status})`);
+      let arrayBuffer: ArrayBuffer;
+      if (source) {
+        arrayBuffer = await source.arrayBuffer();
+      } else {
+        const { getAuthToken } = await import("@/lib/api");
+        const token = await getAuthToken();
+        const response = await fetch(
+          `/backend-api/api/v1/documents/${docId}/download`,
+          {
+            credentials: "include",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          },
+        );
+        if (!response.ok) {
+          throw new Error(`PDF download failed (HTTP ${response.status})`);
+        }
+        arrayBuffer = await response.arrayBuffer();
       }
-      const arrayBuffer = await response.arrayBuffer();
       // Import dynamique pour éviter les problèmes SSR
       const { PDFRenderer } = await import("@giga-pdf/canvas");
       const renderer: SharedRenderer = new PDFRenderer();
@@ -882,6 +947,7 @@ export async function __clearPdfDocumentCacheForTests(): Promise<void> {
 export function EditorCanvas({
   page,
   documentId,
+  pdfFile = null,
   tool,
   zoom,
   width = 800,
@@ -971,6 +1037,16 @@ export function EditorCanvas({
 
   // Ref pour documentId (évite les closures stale dans loadPage)
   const documentIdRef = useRef(documentId);
+  // Miroir ref des bytes vivants : loadPage (deps []) lit la valeur COURANTE,
+  // pas celle du premier render.
+  const pdfFileRef = useRef<File | Blob | null>(pdfFile);
+  // Identité du dernier pdfFile chargé — un changement re-déclenche loadPage
+  // même si page.pageId est stable (bake sans re-parse, ou re-parse à ids
+  // stables), pour que le fond actif suive le binaire vivant. Initialisé à
+  // pdfFile (et non undefined) : le montage charge via l'effet d'init Fabric
+  // (qui ne passe pas par l'effet [page]), donc un premier re-render avec un
+  // nouvel objet page à pageId/pdfFile stables ne doit PAS re-déclencher loadPage.
+  const previousPdfFileRef = useRef<File | Blob | null>(pdfFile);
 
   // Indicateur de rendu du fond PDF (raster WASM) pendant loadPage. La ref de
   // génération invalide les loadPage périmés (interrompus par un changement de
@@ -1079,6 +1155,7 @@ export function EditorCanvas({
   // Update refs when props change
   useEffect(() => {
     documentIdRef.current = documentId;
+    pdfFileRef.current = pdfFile;
     onElementAddedRef.current = onElementAdded;
     onElementModifiedRef.current = onElementModified;
     onElementReorderedRef.current = onElementReordered;
@@ -3311,8 +3388,10 @@ export function EditorCanvas({
           }
           try {
             // Document partagé via le cache module-level : UN fetch + UN parse
-            // par documentId, réutilisé à chaque changement de page.
-            const pdfDoc = await getPdfDocument(docId);
+            // par documentId, réutilisé à chaque changement de page. Les bytes
+            // vivants (pdfFile) sont prioritaires : après un bake, le fond
+            // actif suit le binaire courant sans re-téléchargement.
+            const pdfDoc = await getPdfDocument(docId, pdfFileRef.current);
             pdfDoc.activeRenders += 1;
             try {
               const renderer = pdfDoc.renderer;
@@ -3326,6 +3405,11 @@ export function EditorCanvas({
               // the caller retry with skipText:false as a degraded-but-visible fallback.
               const MIN_VALID_DATA_URL_LENGTH = 100;
               const tryRenderBackground = async (skipText: boolean): Promise<boolean> => {
+                // Une loadPage plus récente (changement de page OU de bytes
+                // vivants) a pu évincer ce renderer pendant l'await : ne jamais
+                // rendre sur une génération périmée (renderer potentiellement
+                // disposé par retirePdfDocumentEntry).
+                if (loadPageGenerationRef.current !== generation) return false;
                 try {
                   // Fast path: raw RGBA for the plain text-free background (no H/F
                   // band). Same render pass as the PNG path — pixels bit-identical —
@@ -3376,11 +3460,23 @@ export function EditorCanvas({
                     // `excludeMarkedContent` ; le PDFRenderer concret l'accepte.
                   } as Parameters<SharedRenderer["renderPageToDataURL"]>[1]);
 
+                  // Re-check après le raster : une loadPage plus récente a pu
+                  // prendre la main pendant l'await — ne pas décoder/ajouter un
+                  // fond périmé sur son canvas.
+                  if (loadPageGenerationRef.current !== generation) return false;
                   if (!dataUrl || typeof dataUrl !== "string" || dataUrl.length < MIN_VALID_DATA_URL_LENGTH) {
                     return false;
                   }
 
-                  const bg = await addPdfBackground(canvas, fabricModule, dataUrl, renderScale);
+                  // La garde est re-vérifiée DANS addPdfBackground après le
+                  // décodage async de l'image, juste avant canvas.add.
+                  const bg = await addPdfBackground(
+                    canvas,
+                    fabricModule,
+                    dataUrl,
+                    renderScale,
+                    () => loadPageGenerationRef.current === generation,
+                  );
                   return bg !== null;
                 } catch (renderErr) {
                   clientLogger.warn(
@@ -3415,6 +3511,18 @@ export function EditorCanvas({
           } catch (e) {
             clientLogger.warn("[EditorCanvas] Could not render PDF background:", e);
           }
+        }
+
+        // Re-check après le bloc fond / avant l'overlay : une loadPage plus
+        // récente (changement de page OU de bytes vivants) a pu prendre la main
+        // pendant le rendu du fond. Sans ça, cette génération périmée ajouterait
+        // son overlay (et ses collab locks) par-dessus le canvas de la génération
+        // courante. On sort proprement : endProgrammaticApply équilibre le begin
+        // du début (sinon programmaticApplyDepthRef fuiterait), et le finally
+        // ne touche pas l'indicateur (la génération courante le pilote).
+        if (loadPageGenerationRef.current !== generation) {
+          endProgrammaticApply();
+          return;
         }
 
         // --- Charger les éléments éditables par-dessus le fond PDF ---
@@ -3462,16 +3570,21 @@ export function EditorCanvas({
     []
   );
 
-  // Mettre à jour la page quand elle change
+  // Mettre à jour la page quand elle change — OU quand les bytes vivants
+  // changent (bake adoptModifiedPdf) : le fond actif doit suivre le binaire
+  // courant même si page.pageId est stable (re-parse à ids stables, ou bake
+  // sans re-parse). L'identité du File/Blob sert de jeton de révision.
   useEffect(() => {
     if (!fabricRef.current || !page) return;
-    if (previousPageRef.current === page.pageId) return;
+    const pdfFileChanged = previousPdfFileRef.current !== pdfFile;
+    if (previousPageRef.current === page.pageId && !pdfFileChanged) return;
     previousPageRef.current = page.pageId;
+    previousPdfFileRef.current = pdfFile;
 
     import("fabric").then((fabricModule) => {
       loadPage(page, fabricModule);
     });
-  }, [page, loadPage]);
+  }, [page, pdfFile, loadPage]);
 
   // Rebuild ONLY the editable overlay (keep the index-0 text-free PDF background
   // — no re-fetch, no flash) with the CURRENT embedded-font resolver. Used by the

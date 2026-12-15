@@ -2005,6 +2005,7 @@
       "searchableFailed": "Failed to generate the searchable PDF.",
       "editableProcessing": "Running OCR, masking the background and inserting the text…",
       "running": "OCR running…",
+      "runningProgress": "OCR running… {completed}/{total} pages",
       "editableButton": "Make editable",
       "editableFailed": "Failed to generate the editable PDF.",
       "appliedTitle": "OCR applied",

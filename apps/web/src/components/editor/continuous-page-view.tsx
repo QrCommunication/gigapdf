@@ -894,6 +894,7 @@ function ContinuousPageViewImpl(
                     ? { onRedactionMarksChanged }
                     : {})}
                   {...(isActive ? { documentId } : {})}
+                  {...(isActive ? { pdfFile } : {})}
                   {...(isActive ? { headerFooterActive } : {})}
                   {...(isActive ? { fillSignActive } : {})}
                   {...(isActive && onSignatureFieldClick

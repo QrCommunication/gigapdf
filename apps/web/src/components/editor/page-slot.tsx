@@ -69,6 +69,12 @@ export interface PageSlotProps {
   bgRevision?: number;
   /** Document ID (session backend) — forwarded to the active page's EditorCanvas. */
   documentId?: string | null;
+  /**
+   * Live PDF bytes (the parent's `currentPdfFile`) — forwarded to the active
+   * page's EditorCanvas so its background follows the current binary after a
+   * bake, without re-downloading. Inactive pages use the pool's `replaceBytes`.
+   */
+  pdfFile?: File | Blob | null;
   /** Active tool — forwarded to the active page's EditorCanvas (create/select/…). */
   tool?: Tool;
   /** Show the rulers (active page only). */
@@ -179,6 +185,7 @@ function PageSlotImpl({
   pool,
   bgRevision = 0,
   documentId,
+  pdfFile,
   tool,
   showRulers = false,
   rulerUnit = "mm",
@@ -243,6 +250,7 @@ function PageSlotImpl({
             embedded
             page={page}
             documentId={documentId}
+            pdfFile={pdfFile}
             zoom={zoom}
             width={slot.width}
             height={slot.height}

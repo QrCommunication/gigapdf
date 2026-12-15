@@ -75,7 +75,7 @@ import { useDocument } from "@/hooks/use-document";
 import { useDocumentSave } from "@/hooks/use-document-save";
 import { useCollaboration } from "@/hooks/use-collaboration";
 import { usePageThumbnails } from "@/hooks/use-page-thumbnails";
-import { useAutoOcr, AUTO_OCR_MAX_PAGES } from "@/hooks/use-auto-ocr";
+import { useAutoOcr, AUTO_OCR_MAX_PAGES, type AutoOcrProgress } from "@/hooks/use-auto-ocr";
 import {
   useEmbeddedFonts,
   buildDocumentFontOptions,
@@ -3560,13 +3560,16 @@ export default function EditorPage() {
 
   // Auto-OCR des PDF image-only (scans) à l'ouverture : le hook détecte un
   // document sans texte, vérifie la disponibilité du service OCR et le seuil de
-  // pages, puis adopte le PDF cherchable via le même contrat que le dialog manuel.
-  // Le toast de succès est déjà émis par handleOcrApplied ; onNotify ne couvre
-  // que le démarrage et l'échec (le dialog manuel reste le repli).
-  // Indicateur persistant pendant l'auto-OCR whole-doc (lent sur les gros scans,
+  // pages, puis OCR séquentiellement UNE page à la fois (requêtes bornées sous
+  // le timeout proxy) et adopte le PDF cherchable final via le même contrat que
+  // le dialog manuel. Le toast de succès est déjà émis par handleOcrApplied ;
+  // onNotify couvre le démarrage, la progression page/total et l'échec (le
+  // dialog manuel reste le repli).
+  // Indicateur persistant pendant l'auto-OCR (lent sur les gros scans,
   // ~30-90 s/page) : le toast de démarrage s'auto-supprime ; ce badge garde
-  // l'utilisateur informé que la reconnaissance tourne en arrière-plan.
+  // l'utilisateur informé avec la progression RÉELLE pages terminées / total.
   const [autoOcrRunning, setAutoOcrRunning] = useState(false);
+  const [autoOcrProgress, setAutoOcrProgress] = useState<AutoOcrProgress | null>(null);
   useAutoOcr({
     loading,
     pages,
@@ -3576,19 +3579,36 @@ export default function EditorPage() {
     onNotify: (event, detail) => {
       if (event === "start") {
         setAutoOcrRunning(true);
+        setAutoOcrProgress(null);
         toast({ title: t("ocr.searchableProcessing") });
+      } else if (event === "progress") {
+        if (detail && typeof detail === "object") {
+          setAutoOcrProgress(detail);
+        }
       } else if (event === "complete") {
         setAutoOcrRunning(false);
+        setAutoOcrProgress(null);
       } else if (event === "error") {
         setAutoOcrRunning(false);
+        setAutoOcrProgress(null);
         toast({
           title: t("ocr.searchableFailed"),
-          description: detail,
+          description: typeof detail === "string" ? detail : undefined,
           variant: "destructive",
         });
       }
     },
   });
+  // Changement de document OU swap du binaire (édition) en cours de route : le
+  // cleanup du hook annule silencieusement le flux et attemptedDocRef empêche la
+  // relance — sans ce reset le badge resterait infini. On remet le badge à zéro
+  // même si le nouveau document/binaire ne déclenche pas d'auto-OCR (mixte,
+  // > seuil, opt-out…). Toutes les fins (complete, error, start d'un nouveau
+  // flux) remettent aussi la progression à zéro.
+  useEffect(() => {
+    setAutoOcrRunning(false);
+    setAutoOcrProgress(null);
+  }, [documentId, currentPdfFile]);
 
   // Apply the PII redaction zones drawn on the active page. The zones are
   // transient canvas markers (read off the canvas handle in web coordinates);
@@ -6059,6 +6079,9 @@ export default function EditorPage() {
                 <EditorCanvas
                   page={currentPage}
                   documentId={documentId}
+                  // Bytes vivants : le fond de la page active suit currentPdfFile
+                  // après chaque bake (adoptModifiedPdf), sans re-téléchargement.
+                  pdfFile={currentPdfFile}
                   getFontFaceName={getFontFaceName}
                   fontsLoading={fontsLoading}
                   embeddedFonts={embeddedFonts}
@@ -6523,7 +6546,12 @@ export default function EditorPage() {
           {autoOcrRunning && (
             <span className="text-muted-foreground flex items-center gap-1" role="status">
               <Loader2 className="h-3 w-3 animate-spin" />
-              {t("ocr.running")}
+              {autoOcrProgress
+                ? t("ocr.runningProgress", {
+                    completed: autoOcrProgress.completed,
+                    total: autoOcrProgress.total,
+                  })
+                : t("ocr.running")}
             </span>
           )}
           {saving && <Loader2 className="h-3 w-3 animate-spin" />}

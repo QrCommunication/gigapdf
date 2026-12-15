@@ -15,6 +15,8 @@
  * Le réseau est stubbé via vi.stubGlobal("fetch") — la convention du dépôt
  * (pas de MSW installé : cf. documents-import-flow.test.tsx).
  */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -637,43 +639,116 @@ describe("EditorPage — Indexer OCR fenêtré", () => {
   });
 });
 
-describe("EditorPage — badge OCR persistant (auto-OCR whole-doc)", () => {
-  it("le badge est visible pendant l'auto-OCR puis disparaît à la complétion", async () => {
+describe("EditorPage — badge OCR persistant (auto-OCR page par page)", () => {
+  it("affiche la progression réelle page/total pendant l'auto-OCR puis disparaît à la complétion", async () => {
     h.ocrAvailable.mockResolvedValue(true);
     const gate: { release: (() => void) | null } = { release: null };
-    h.makeSearchable.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          gate.release = () =>
-            resolve({ blob: new Blob(["%PDF-ocr"]), pagesProcessed: 3, wordsAdded: 10 });
-        }),
-    );
+    h.makeSearchable.mockImplementation(({ options }: any) => {
+      const page = options?.pageRange?.from ?? 1;
+      const result = {
+        blob: new Blob([`%PDF-ocr-page-${page}`]),
+        pagesProcessed: 1,
+        wordsAdded: 5,
+      };
+      if (page === 2) {
+        return new Promise((resolve) => {
+          gate.release = () => resolve(result);
+        });
+      }
+      return Promise.resolve(result);
+    });
     setPages(3); // pages image-only → auto-OCR se déclenche à l'ouverture
     render(<EditorPage />);
 
-    // Le badge est visible pendant la reconnaissance (OCR en vol).
-    expect(await screen.findByText("ocr.running")).toBeInTheDocument();
+    // Page 1 terminée, page 2 en vol → badge avec progression RÉELLE 1/3
+    // (le mock next-intl rend "clé valeur1 valeur2").
+    expect(await screen.findByText("ocr.runningProgress 1 3")).toBeInTheDocument();
 
-    // Complétion → le badge disparaît.
+    // Complétion (pages 2 et 3) → le badge disparaît.
     gate.release?.();
     await waitFor(() => {
-      expect(screen.queryByText("ocr.running")).toBeNull();
+      expect(screen.queryByText(/ocr\.running/)).toBeNull();
     });
   });
 
-  it("le badge n'est pas affiché après un échec de l'OCR (et le toast d'erreur est émis)", async () => {
+  it("swap de currentPdfFile pendant une page en vol : le badge/progress disparaît, sans complete ni onApplied", async () => {
+    h.ocrAvailable.mockResolvedValue(true);
+    const gate: { release: (() => void) | null } = { release: null };
+    h.makeSearchable.mockImplementation(({ options }: any) => {
+      const page = options?.pageRange?.from ?? 1;
+      const result = {
+        blob: new Blob([`%PDF-ocr-page-${page}`]),
+        pagesProcessed: 1,
+        wordsAdded: 5,
+      };
+      if (page === 2) {
+        return new Promise((resolve) => {
+          gate.release = () => resolve(result);
+        });
+      }
+      return Promise.resolve(result);
+    });
+    setPages(3);
+    const { rerender } = render(<EditorPage />);
+
+    // Page 1 terminée, page 2 en vol → badge avec progression réelle 1/3.
+    expect(await screen.findByText("ocr.runningProgress 1 3")).toBeInTheDocument();
+
+    // Une édition swappe le binaire : flattenedPdfFile → effet d'adoption →
+    // currentPdfFile. Le cleanup du hook annule silencieusement le flux et
+    // attemptedDocRef empêche la relance : le badge ne doit PAS rester infini.
+    h.pdfFile = new File(["%PDF-1.4 edited-bytes"], "edited.pdf", {
+      type: "application/pdf",
+    });
+    rerender(<EditorPage />);
+
+    await waitFor(() => {
+      expect(screen.queryByText(/ocr\.running/)).toBeNull();
+    });
+
+    // La continuation de la page annulée est silencieuse : pas de page 3,
+    // aucune application (pas de toast de succès), aucune erreur.
+    gate.release?.();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(h.makeSearchable).toHaveBeenCalledTimes(2);
+    expect(h.toastMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "ocr.appliedTitle" }),
+    );
+    expect(h.toastMock).not.toHaveBeenCalledWith(
+      expect.objectContaining({ title: "ocr.searchableFailed" }),
+    );
+  });
+
+  it("le badge n'est pas affiché après un échec de l'OCR (toast d'erreur indiquant la page)", async () => {
     h.ocrAvailable.mockResolvedValue(true);
     h.makeSearchable.mockRejectedValue(new Error("OCR boom"));
     setPages(3);
     render(<EditorPage />);
 
-    // L'échec est remonté via un toast destructeur…
+    // L'échec est remonté via un toast destructeur qui indique la page fautive…
     await waitFor(() => {
       expect(h.toastMock).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "ocr.searchableFailed" }),
+        expect.objectContaining({
+          title: "ocr.searchableFailed",
+          description: expect.stringContaining("page 1/3"),
+        }),
       );
     });
     // …et le badge n'est plus affiché (autoOcrRunning repassé à false).
-    expect(screen.queryByText("ocr.running")).toBeNull();
+    expect(screen.queryByText(/ocr\.running/)).toBeNull();
+  });
+});
+
+describe("editor.ocr.runningProgress — clés i18n fr/en", () => {
+  it("la clé de progression existe, non vide, avec {completed} et {total} en fr et en", () => {
+    const fr = JSON.parse(readFileSync(resolve(process.cwd(), "messages/fr.json"), "utf8"));
+    const en = JSON.parse(readFileSync(resolve(process.cwd(), "messages/en.json"), "utf8"));
+    for (const messages of [fr, en]) {
+      const value = messages.editor.ocr.runningProgress;
+      expect(typeof value).toBe("string");
+      expect(value.trim().length).toBeGreaterThan(0);
+      expect(value).toContain("{completed}");
+      expect(value).toContain("{total}");
+    }
   });
 });

@@ -33,6 +33,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.80] - 2026-12-15
+
+### Fixed
+
+- **Automatic OCR no longer exceeds the whole-document proxy timeout.** Eligible
+  scans are recognized sequentially, one bounded request per page, with real
+  `completed/total` progress in the editor. Each response feeds the next page;
+  the final PDF is adopted only after every page succeeds. Empty pages are
+  tolerated, a zero-word document is reported honestly, and failures identify
+  the page without applying a partial result.
+- **The active page background follows live PDF bytes.** After OCR or any other
+  binary adoption, `EditorCanvas` uses `currentPdfFile` instead of a stale
+  document-id download cache. Byte changes re-render even at a stable page id;
+  stale generations cannot add old backgrounds or overlays, and replaced
+  renderers are disposed only after in-flight rendering finishes. Inactive pages
+  retain the existing render-pool behavior.
+
 ## [1.28.79] - 2026-12-15
 
 ### Fixed

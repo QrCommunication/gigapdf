@@ -176,7 +176,10 @@ pnpm exec vitest run \
 ```
 
 For eligible image-only documents up to 50 pages, automatic OCR on load adds an
-invisible searchable layer and leaves the scanned pixels unchanged. The OCR
+invisible searchable layer and leaves the scanned pixels unchanged. Recognition
+runs sequentially with one bounded request per page and real `completed/total`
+progress; each result feeds the next page and only the final, complete PDF is
+adopted. A page failure names its page and never applies partial output. The OCR
 dialog's **Rendre éditable** mode remains an explicit, destructive replacement
 of recognized lines and can process the whole document or only the current page;
 **Rendre cherchable** preserves appearance. Documents above 50 pages never start
@@ -192,9 +195,11 @@ hydrate on demand with request deduplication, and backend user elements are
 merged only for loaded pages rather than through an N+1 initial request loop.
 A failed visible-page hydration retries at most three times with 500/1000 ms
 backoff, then leaves the shell in place and lists the affected page in an editor
-alert with a manual retry. The active-document background renderer cache shares
-in-flight loads, retains at most two documents and disposes idle WASM renderers
-after 60 seconds. Whole-document OCR indexing uses sequential windows of at most
+alert with a manual retry. The active-document background renderer uses the live `currentPdfFile` bytes and
+re-rasterises on binary identity changes even when the page id is stable, with
+stale-generation guards and deferred disposal; the authenticated download remains
+a fallback when no live bytes are provided. Shared loads are deduplicated, at most
+two document entries are retained and idle renderers are disposed after 60 seconds. Whole-document OCR indexing uses sequential windows of at most
 20 pages, reports pages actually completed and indexes only after all windows
 succeed; closing the editor aborts the in-flight request.
 
