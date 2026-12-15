@@ -74,7 +74,8 @@ documents/versions).
   and tiling patterns always use the `d1` coverage mask, including when opacity
   is intrinsic to the tile and the outer state is opaque, preventing overlapping
   marks from accumulating either intrinsic or outer pattern opacity while keeping
-  the direct path's glyph-space mapping.
+  the direct path's glyph-space mapping. Tiling primitives also inherit the active
+  external blend mode without inheriting unrelated external graphics state.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

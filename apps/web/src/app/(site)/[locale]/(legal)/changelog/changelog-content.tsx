@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.90",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Tiling patterns now honour the active external blend mode for every tile primitive instead of resetting to Normal. Tile-local colours and unrelated graphics-state parameters remain independent.",
+      },
+    ],
+  },
+  {
     version: "1.28.89",
     date: "2026-12-15",
     type: "patch",
