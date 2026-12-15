@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.83",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "New OCR layers now ignore inherited horizontal scale, spacing and text rise from earlier PDF content. Searchable text keeps the same bounds and baselines as on a clean page, including multi-script OCR.",
+      },
+    ],
+  },
+  {
     version: "1.28.82",
     date: "2026-12-15",
     type: "patch",

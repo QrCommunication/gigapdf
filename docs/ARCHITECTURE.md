@@ -72,7 +72,10 @@ documents/versions).
   and are also checked against the engine snapshot, so stale indexes cannot
   trigger destructive redaction. Unsupported generic updates to invisible runs
   are ignored without blocking other queued edits; the dedicated line session
-  is the only supported way to replace OCR content. The browser loads the same
+  is the only supported way to replace OCR content. Adding a searchable OCR
+  layer itself also starts from clean spacing, horizontal scale and text-rise
+  parameters, so its invisible extraction bounds do not inherit earlier page
+  text state. The browser loads the same
   Liberation Sans program as the PDF engine before measuring the preview, so its
   width and appearance match the baked replacement. Reparse is part of the
   commit: fresh bytes and scene graph are adopted only after parsing succeeds;
