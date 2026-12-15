@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.92",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Form XObjects now honour the active external blend mode for every nested primitive instead of resetting to Normal. Form-local colours and unrelated graphics-state parameters remain independent.",
+      },
+    ],
+  },
+  {
     version: "1.28.91",
     date: "2026-12-16",
     type: "patch",

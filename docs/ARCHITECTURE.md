@@ -77,7 +77,8 @@ documents/versions).
   the direct path's glyph-space mapping. Tiling primitives also inherit the active
   external blend mode without inheriting unrelated external graphics state. The
   shared compositor implements all 16 PDF blend modes, including the ISO
-  non-separable Hue, Saturation, Color and Luminosity RGB functions.
+  non-separable Hue, Saturation, Color and Luminosity RGB functions. Form-XObject
+  primitives inherit the active external blend mode with the same isolation.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

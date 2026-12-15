@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.92] - 2026-12-16
+
+### Fixed
+
+- **Form XObjects honour external blend modes.** Library 0.126.22 applies the
+  active blend mode to nested form primitives instead of resetting to `Normal`,
+  without leaking unrelated external graphics-state parameters. No workflow or
+  UI change is required.
+
 ## [1.28.91] - 2026-12-16
 
 ### Fixed
