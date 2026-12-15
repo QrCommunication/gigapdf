@@ -51,21 +51,28 @@
  *
  * Batch index stability
  * =====================
- * `removeElement` shifts the indices of every later run on the same page;
+ * `removeElement` shifts the indices of every later element on the same page;
  * `reorderElement` MOVES an element's op range (to the end for front, the start
  * for back), which renumbers indices on the page too; `replaceText`/
  * `moveElement`/`transformElement`/`setPathStyle`/`setElementOpacity` do not
- * change the element count or order. The robust rule is therefore to process a
- * page's in-place ops in two phases:
- *   1. Count-/order-STABLE ops (replace/move/transform/restyle/opacity) and
- *      `remove` in DESCENDING index order — a remove can only invalidate HIGHER
- *      indices, which have already been processed, so a lower (not-yet-processed)
- *      index is never disturbed.
- *   2. `reorder` ops LAST, one at a time, each RE-READING the current element by
- *      its original identity is not needed because reorders are applied after all
- *      other edits and each `reorderElement` returns the post-move state; we
- *      apply reorders sequentially on the still-valid pre-reorder indices (no
- *      other reorder has run yet for the first, and we re-read between them).
+ * change the element count or order.
+ *
+ * Index spaces: `removeElement`/`transformElement`/`setPathStyle` take the UNIFIED
+ * image+path+text index (what `imageElements()`/`vectorPaths()` report). Text runs
+ * are surfaced by `textElements()` with a TEXT-RELATIVE index (the space
+ * `replaceText` accepts), so a text `delete` is mapped to its unified index via the
+ * paint-order `elements()` listing (kind==="text" entries align 1:1 with
+ * `textElements()`) — correct under arbitrary image/path/text interleaving.
+ *
+ * The robust rule is therefore to process a page's in-place ops in three phases:
+ *   1. Count-/order-STABLE ops (replace/move/transform/restyle/opacity) FIRST, at
+ *      their original captured indexes — none changes the element count, so every
+ *      index (text-relative or unified) stays valid.
+ *   2. `remove` ops next, in DESCENDING UNIFIED index order — a remove can only
+ *      invalidate HIGHER unified indices, which have already been processed, so a
+ *      lower (not-yet-removed) index is never disturbed.
+ *   3. `reorder` ops LAST, one at a time, applied sequentially on the still-valid
+ *      pre-reorder indices (each `reorderElement` renumbers the page).
  * If two in-place edits target the same `(page, index)` that's a caller bug:
  * last wins, logged.
  *
@@ -553,6 +560,26 @@ export async function applyOperations(
     return runs;
   };
 
+  // `textElements().index` is the TEXT-RELATIVE run index (the space `replaceText`
+  // accepts), but `removeElement` expects the UNIFIED image+path+text index. On a
+  // page where images/paths precede the text (e.g. a scanned page: image at unified
+  // 0), the two differ. `elements(page)` lists every painted element in true paint
+  // order with its unified `index` and `kind`; the kind==="text" entries, in order,
+  // align 1:1 with `textElements()` — so the k-th text run's unified index is the
+  // k-th text entry's `index`. This honours arbitrary interleaving (no blind offset).
+  const textUnifiedByPage = new Map<number, number[]>();
+  const textUnifiedFor = (page: number): number[] => {
+    let arr = textUnifiedByPage.get(page);
+    if (!arr) {
+      arr = inPlaceHandle._doc
+        .elements(page)
+        .filter((e) => e.kind === 'text')
+        .map((e) => e.index);
+      textUnifiedByPage.set(page, arr);
+    }
+    return arr;
+  };
+
   // Same idea for image/shape geometry: snapshot each page's image and vector
   // elements once so we can (a) validate that the unified index still resolves
   // to an element of the expected geometry kind, and (b) read its ORIGINAL
@@ -813,7 +840,15 @@ export async function applyOperations(
         fallbackOps.push(op);
         continue;
       }
-      inPlaceOps.push({ pageNumber, index, kind: 'remove', originalIndex: opIndex });
+      // `removeElement` takes the UNIFIED index, not the text-relative run index.
+      // Map via the paint-order `elements()` listing; if the run has no unified
+      // counterpart (snapshot mismatch), fall back rather than remove the wrong one.
+      const unifiedIndex = textUnifiedFor(pageNumber)[index];
+      if (unifiedIndex === undefined) {
+        fallbackOps.push(op);
+        continue;
+      }
+      inPlaceOps.push({ pageNumber, index: unifiedIndex, kind: 'remove', originalIndex: opIndex });
       continue;
     }
 
@@ -868,15 +903,16 @@ export async function applyOperations(
     }
 
     for (const [page, ops] of byPage) {
-      // Split count-/order-STABLE + remove ops from reorder ops: a `reorder`
-      // renumbers indices on the page, so it must run LAST (after every other
-      // edit's captured index has been consumed).
+      // Split count-/order-STABLE ops, removes and reorders. A `reorder` renumbers
+      // indices on the page, so it runs LAST; a `remove` shifts higher indices, so
+      // removes run AFTER every count-stable edit (which keeps original indices).
       const reorderOps = ops.filter((ip) => ip.kind === 'reorder');
-      const stableOps = ops.filter((ip) => ip.kind !== 'reorder');
+      const removeOps = ops.filter((ip) => ip.kind === 'remove');
+      const stableOps = ops.filter((ip) => ip.kind !== 'reorder' && ip.kind !== 'remove');
 
-      // Detect duplicate targets among the stable ops (caller bug) — last wins.
+      // Detect duplicate targets among the edit ops (caller bug) — last wins.
       const seen = new Set<number>();
-      for (const ip of stableOps) {
+      for (const ip of [...stableOps, ...removeOps]) {
         if (seen.has(ip.index)) {
           engineLogger.warn('applyOperations: duplicate in-place op for same run', {
             page,
@@ -886,15 +922,16 @@ export async function applyOperations(
         seen.add(ip.index);
       }
 
-      // Phase 1 — stable + remove ops in DESCENDING index order so a
-      // `removeElement` never invalidates a not-yet-processed lower index.
-      stableOps.sort((a, b) => b.index - a.index); // descending
+      // Phase 1a — count-/order-STABLE ops (replace/move/transform/restyle/opacity)
+      // at their ORIGINAL captured indexes. None changes the element count, so all
+      // indexes stay valid; running them before any remove keeps the text-relative
+      // indexes (`replaceText`/`moveElement`) and unified indexes (transform/restyle)
+      // intact regardless of later removals.
+      stableOps.sort((a, b) => b.index - a.index); // descending (count-stable)
 
       for (const ip of stableOps) {
         try {
-          if (ip.kind === 'remove') {
-            if (inPlaceHandle._doc.removeElement(page, ip.index)) inPlaceRemoved++;
-          } else if (ip.kind === 'transform') {
+          if (ip.kind === 'transform') {
             if (ip.matrix && inPlaceHandle._doc.transformElement(page, ip.index, ip.matrix)) {
               inPlaceTransformed++;
             }
@@ -938,6 +975,24 @@ export async function applyOperations(
             page,
             index: ip.index,
             kind: ip.kind,
+            originalIndex: ip.originalIndex,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      // Phase 1b — removes in DESCENDING UNIFIED index order. Every remove (text,
+      // image, shape) carries the unified index `removeElement` accepts; a remove
+      // only invalidates HIGHER unified indexes, which have already been processed,
+      // so a lower (not-yet-removed) index is never disturbed.
+      removeOps.sort((a, b) => b.index - a.index); // descending unified
+      for (const ip of removeOps) {
+        try {
+          if (inPlaceHandle._doc.removeElement(page, ip.index)) inPlaceRemoved++;
+        } catch (err) {
+          engineLogger.warn('applyOperations: in-place remove failed', {
+            page,
+            index: ip.index,
             originalIndex: ip.originalIndex,
             error: err instanceof Error ? err.message : String(err),
           });

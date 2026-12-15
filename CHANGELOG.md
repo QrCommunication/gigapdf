@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.81] - 2026-12-15
+
+### Fixed
+
+- **Text deletion uses the correct engine index on mixed pages.** PDF text runs
+  expose text-relative indexes, while physical removal expects the unified
+  image/path/text paint-order index. Deletions are now mapped through
+  `doc.elements(page)` instead of a blind offset, with stable operations applied
+  before descending unified removals and a safe fallback if snapshots mismatch.
+  This prevents scanned images or neighbouring text runs from being deleted by
+  mistake. Real-WASM tests cover arbitrary image/path interleaving and prove that
+  a one-line OCR edit leaves every pixel outside that line unchanged.
+
 ## [1.28.80] - 2026-12-15
 
 ### Fixed

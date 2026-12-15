@@ -175,6 +175,13 @@ pnpm exec vitest run \
   src/app/api/pdf/__tests__/image-alt.test.ts
 ```
 
+Text deletion in `applyOperations` maps the parser's text-relative index to the
+engine's unified image/path/text paint-order index through `doc.elements(page)`.
+Stable operations run before descending unified removals, with a safe fallback on
+snapshot mismatch. Real-WASM regression fixtures cover arbitrary interleaving and
+a one-line OCR commit (`delete` invisible runs → mask → visible text) with zero
+pixel changes outside the edited line and all other invisible runs preserved.
+
 For eligible image-only documents up to 50 pages, automatic OCR on load adds an
 invisible searchable layer and leaves the scanned pixels unchanged. Recognition
 runs sequentially with one bounded request per page and real `completed/total`

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.81",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Text deletion now maps text-relative indexes to the unified image/path/text paint-order index. Mixed-page operations no longer risk deleting a scanned image or neighbouring run; real-engine tests cover arbitrary interleaving and zero pixel changes outside a one-line OCR edit.",
+      },
+    ],
+  },
+  {
     version: "1.28.80",
     date: "2026-12-15",
     type: "patch",

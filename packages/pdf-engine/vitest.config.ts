@@ -19,6 +19,10 @@ export default defineConfig({
     server: {
       deps: {
         external: ['pdfjs-dist'],
+        // The pure OCR-line helper lives in apps/web (shared with the editor UI).
+        // Inline it so the engine proof can import it cross-package as source
+        // instead of vitest externalising the out-of-root module.
+        inline: [/apps\/web\/src\/components\/editor\/lib\/ocr-line/],
       },
     },
     coverage: {
