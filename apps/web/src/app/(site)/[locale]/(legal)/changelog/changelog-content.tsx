@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.89",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Type 3 d1 tiling patterns now composite once through the glyph coverage mask even when their opacity is intrinsic to the tile and the outer graphics state is opaque. Overlapping marks no longer darken repeatedly, and the original glyph-space pattern mapping is preserved.",
+      },
+    ],
+  },
+  {
     version: "1.28.88",
     date: "2026-12-15",
     type: "patch",

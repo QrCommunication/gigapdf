@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.89] - 2026-12-15
+
+### Fixed
+
+- **Intrinsic Type 3 tiling opacity is stable across overlapping marks.** Library
+  0.126.19 always paints pattern-coloured `d1` glyphs through their coverage
+  mask, including when the outer state is opaque and transparency belongs to the
+  tile itself. The original glyph-space pattern mapping is preserved. No workflow
+  or UI change is required.
+
 ## [1.28.88] - 2026-12-15
 
 ### Fixed
