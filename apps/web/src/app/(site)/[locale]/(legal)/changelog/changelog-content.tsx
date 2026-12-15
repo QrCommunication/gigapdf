@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.85",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Type 3 PDF glyphs now inherit the correct text graphics state. Their d0 and d1 colour rules, image-mask stencils, strokes and translucent overlapping marks render faithfully without accumulating opacity.",
+      },
+    ],
+  },
+  {
     version: "1.28.84",
     date: "2026-12-15",
     type: "patch",

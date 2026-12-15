@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.85] - 2026-12-15
+
+### Fixed
+
+- **Type 3 glyph colours and opacity render correctly.** Library 0.126.15
+  inherits the text-show graphics state for `d0`/`d1`, ignores internal `d1`
+  colour changes, paints image-mask stencils with the current text colour and
+  composites overlapping translucent marks once through a bounded coverage mask.
+  No workflow or UI change is required.
+
 ## [1.28.84] - 2026-12-15
 
 ### Fixed

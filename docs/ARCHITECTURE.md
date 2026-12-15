@@ -60,7 +60,12 @@ documents/versions).
 - Outline-font text clipping modes 4..7 accumulate glyph outlines throughout
   each `BT`/`ET` object and apply the intersection at `ET`. The no-text background
   renderer preserves these clips for subsequent images and vectors; Type 3 fonts
-  use their distinct rule where only mode 3 suppresses the charproc.
+  use their distinct rule where only mode 3 suppresses the charproc. Type 3
+  charprocs inherit the text-show graphics state apart from the CTM: `d0` keeps
+  its colour overrides, while `d1` ignores internal colour changes and paints
+  paths and image-mask stencils with the current text colour. Translucent,
+  blended or clipped `d1` glyphs use a coverage mask bounded to their transformed
+  bounding box so overlapping marks are composited only once.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,
