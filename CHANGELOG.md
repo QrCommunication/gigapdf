@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.74] - 2026-12-15
+
+### Fixed
+
+- **Transparent gradients keep their opacity.** Engine 0.126.9 applies the PDF
+  graphics state's non-stroking `/ca` value to direct `sh` shading paints, so
+  gradients no longer become opaque when their document specifies transparency.
+- **Superscripts and subscripts keep their baseline.** `Ts` text rise persists
+  across text objects and now applies to Type 3 glyph procedures as well as
+  outline fonts, without changing text advance. Raster glyphs and editable
+  element bounds stay aligned in existing documents; no workflow change is
+  needed.
+
 ## [1.28.73] - 2026-12-15
 
 ### Fixed

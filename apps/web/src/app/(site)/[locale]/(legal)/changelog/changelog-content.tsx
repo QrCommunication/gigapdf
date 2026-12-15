@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.74",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Direct PDF gradients now honour non-stroking opacity (/ca) instead of rendering opaque when their graphics state specifies transparency (engine 0.126.9).",
+      },
+      {
+        type: "fix",
+        description:
+          "Superscripts and subscripts keep their baseline across text objects, Type 3 fonts now apply the same text rise as outline fonts, and editable element bounds stay aligned with the rendered glyphs.",
+      },
+    ],
+  },
+  {
     version: "1.28.73",
     date: "2026-12-15",
     type: "patch",
