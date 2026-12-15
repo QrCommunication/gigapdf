@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.86] - 2026-12-15
+
+### Fixed
+
+- **Type 3 glyphs find their page resources.** Library 0.126.16 resolves fonts
+  and image-mask stencils from the page when a Type 3 font has no `/Resources`.
+  Only resources referenced by `Tf`/`Do` are materialized, avoiding unrelated
+  font/image copies. No workflow or UI change is required.
+
 ## [1.28.85] - 2026-12-15
 
 ### Fixed

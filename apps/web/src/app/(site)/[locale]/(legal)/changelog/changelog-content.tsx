@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.86",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Type 3 PDF fonts without their own resources now resolve nested fonts and image-mask stencils from the page. The fallback loads only referenced resources, preserving rendering performance and memory usage.",
+      },
+    ],
+  },
+  {
     version: "1.28.85",
     date: "2026-12-15",
     type: "patch",

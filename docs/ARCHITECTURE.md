@@ -65,7 +65,10 @@ documents/versions).
   its colour overrides, while `d1` ignores internal colour changes and paints
   paths and image-mask stencils with the current text colour. Translucent,
   blended or clipped `d1` glyphs use a coverage mask bounded to their transformed
-  bounding box so overlapping marks are composited only once.
+  bounding box so overlapping marks are composited only once. A Type 3 font
+  without its own `/Resources` resolves the fonts and images referenced by its
+  charprocs from the page; the fallback is filtered to `Tf`/`Do` names so it does
+  not duplicate unrelated page resources for every font.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,
