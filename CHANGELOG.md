@@ -33,6 +33,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.73] - 2026-12-15
+
+### Fixed
+
+- **Complete borders on closed PDF paths.** Engine 0.126.8 implements the `re`,
+  `h`, `s`, `b` and `b*` painting operators' closing semantics, so rectangles,
+  table cells, form fields, annotations and explicit closepaths render their
+  final edge with the correct joins, caps and dash continuity. Construction
+  after `re`/`h` starts a fresh subpath instead of extending the closed one.
+- **Correct rounded XLSX amounts.** Grouped number and currency formats carry
+  fractional rounding into the integer part: `999.999` with `#,##0.00` displays
+  `1,000.00`, not `999.100`. Negative and zero-decimal grouped values follow the
+  same correct rounding, and large integers avoid numeric saturation. No editor
+  workflow change is required.
+
 ## [1.28.72] - 2026-12-15
 
 ### Improved

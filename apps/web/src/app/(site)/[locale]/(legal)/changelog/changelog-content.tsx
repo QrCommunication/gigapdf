@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.73",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Closed PDF paths now render their final edge: rectangles, tables, form fields and annotations no longer lose one border side, and joins and dashes continue correctly around the closing segment (engine 0.126.8).",
+      },
+      {
+        type: "fix",
+        description:
+          "Grouped XLSX numbers and currencies now carry rounding into the integer part, so 999.999 with two decimals displays as 1,000.00 instead of 999.100. Negative and zero-decimal values are corrected too.",
+      },
+    ],
+  },
+  {
     version: "1.28.72",
     date: "2026-12-15",
     type: "patch",
