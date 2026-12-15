@@ -1,6 +1,6 @@
 /**
  * Garde-fou auto-OCR : un document image-only de grande taille (> AUTO_OCR_MAX_PAGES)
- * ne doit JAMAIS déclencher automatiquement l'OCR éditable du document entier
+ * ne doit JAMAIS déclencher automatiquement l'OCR cherchable du document entier
  * au chargement — l'OCR reste accessible manuellement via OcrDialog (page courante),
  * comportement qui n'est PAS couvert ici (ce fichier ne teste que le hook).
  *
@@ -17,10 +17,12 @@ import type { PageObject } from "@giga-pdf/types";
 // Mock du module @giga-pdf/api
 // ---------------------------------------------------------------------------
 
+const mockMakeSearchable = vi.fn();
 const mockMakeEditable = vi.fn();
 const mockIsOcrAvailable = vi.fn();
 
 vi.mock("@giga-pdf/api", () => ({
+  useMakeSearchablePdf: () => ({ mutateAsync: mockMakeSearchable }),
   useMakeEditableOcrPdf: () => ({ mutateAsync: mockMakeEditable }),
   useIsOcrAvailable: () => ({ mutateAsync: mockIsOcrAvailable }),
 }));
@@ -60,7 +62,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   mockIsOcrAvailable.mockResolvedValue(true);
-  mockMakeEditable.mockResolvedValue({
+  mockMakeSearchable.mockResolvedValue({
     blob: new Blob(["%PDF-ocr"], { type: "application/pdf" }),
     pagesProcessed: 3,
     wordsAdded: 42,
@@ -82,7 +84,7 @@ describe("useAutoOcr — garde-fou document de grande taille", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
 
     expect(mockIsOcrAvailable).not.toHaveBeenCalled();
-    expect(mockMakeEditable).not.toHaveBeenCalled();
+    expect(mockMakeSearchable).not.toHaveBeenCalled();
     expect(options.onApplied).not.toHaveBeenCalled();
     expect(options.onNotify).not.toHaveBeenCalledWith("start");
   });
@@ -93,7 +95,7 @@ describe("useAutoOcr — garde-fou document de grande taille", () => {
     renderHook(() => useAutoOcr(options));
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
 
     await waitFor(() => {
@@ -103,18 +105,19 @@ describe("useAutoOcr — garde-fou document de grande taille", () => {
     expect(options.onNotify).toHaveBeenCalledWith("complete");
   });
 
-  it("un petit document image-only (< AUTO_OCR_MAX_PAGES) conserve le comportement automatique", async () => {
+  it("un petit document image-only (< AUTO_OCR_MAX_PAGES) utilise l'OCR searchable sans altérer le scan", async () => {
     const options = baseOptions({ pages: imageOnlyPages(3) });
 
     renderHook(() => useAutoOcr(options));
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
 
     await waitFor(() => {
       expect(options.onApplied).toHaveBeenCalledTimes(1);
     });
+    expect(mockMakeEditable).not.toHaveBeenCalled();
   });
 });
 
@@ -130,7 +133,7 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     });
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
 
     // L'hydratation lazy remplace le tableau `pages` (nouvelle référence, même
@@ -139,7 +142,7 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     rerender({ ...options, pages: imageOnlyPages(3) });
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     expect(options.onApplied).toHaveBeenCalledTimes(1);
   });
 
@@ -150,13 +153,13 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     });
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
 
     rerender({ ...options, documentId: "doc-b", pages: imageOnlyPages(3) });
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(2);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -166,7 +169,7 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     renderHook(() => useAutoOcr(options));
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    expect(mockMakeEditable).not.toHaveBeenCalled();
+    expect(mockMakeSearchable).not.toHaveBeenCalled();
   });
 
   it("l'OCR part même si `pages` s'hydrate PENDANT le check de disponibilité (pas d'annulation du flux en vol)", async () => {
@@ -194,7 +197,7 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     gate.release?.();
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
       expect(options.onApplied).toHaveBeenCalledTimes(1);
@@ -203,14 +206,14 @@ describe("useAutoOcr — un seul essai par documentId", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Résultat sans texte éditable (wordsAdded = 0) : pas de faux succès
+// Résultat sans texte cherchable (wordsAdded = 0) : pas de faux succès
 // ---------------------------------------------------------------------------
 
 describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", () => {
   beforeEach(() => {
     // Réponse 200 mais X-Ocr-Words-Added: 0 (échec embed / scripts non couverts) :
     // le blob renvoyé est inchangé, il ne doit PAS être adopté comme un succès.
-    mockMakeEditable.mockResolvedValue({
+    mockMakeSearchable.mockResolvedValue({
       blob: new Blob(["%PDF-unchanged"], { type: "application/pdf" }),
       pagesProcessed: 3,
       wordsAdded: 0,
@@ -224,7 +227,7 @@ describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", 
     renderHook(() => useAutoOcr(options));
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
       expect(options.onNotify).toHaveBeenCalledWith("error", expect.any(String));
@@ -234,7 +237,7 @@ describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", 
     expect(options.onNotify).not.toHaveBeenCalledWith("complete");
   });
 
-  it("notifie honnêtement qu'aucun texte éditable n'a pu être produit", async () => {
+  it("notifie honnêtement qu'aucun texte cherchable n'a pu être produit", async () => {
     const options = baseOptions();
 
     renderHook(() => useAutoOcr(options));
@@ -242,7 +245,7 @@ describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", 
     await waitFor(() => {
       expect(options.onNotify).toHaveBeenCalledWith(
         "error",
-        expect.stringMatching(/no editable text/i)
+        expect.stringMatching(/no searchable text/i)
       );
     });
   });
@@ -254,7 +257,7 @@ describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", 
     });
 
     await waitFor(() => {
-      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     });
     await waitFor(() => {
       expect(options.onNotify).toHaveBeenCalledWith("error", expect.any(String));
@@ -265,7 +268,7 @@ describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", 
     rerender({ ...options, pages: imageOnlyPages(3) });
     await new Promise((resolve) => setTimeout(resolve, 100));
 
-    expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
     expect(options.onApplied).not.toHaveBeenCalled();
   });
 });
@@ -275,8 +278,8 @@ describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", 
 // ---------------------------------------------------------------------------
 
 describe("useAutoOcr — échec du service OCR", () => {
-  it("notifie 'error' avec le message et n'applique pas le blob quand makeEditable rejette", async () => {
-    mockMakeEditable.mockRejectedValue(new Error("OCR service crashed"));
+  it("notifie 'error' avec le message et n'applique pas le blob quand makeSearchable rejette", async () => {
+    mockMakeSearchable.mockRejectedValue(new Error("OCR service crashed"));
     const options = baseOptions();
 
     renderHook(() => useAutoOcr(options));

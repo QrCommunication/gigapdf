@@ -175,9 +175,13 @@ pnpm exec vitest run \
   src/app/api/pdf/__tests__/image-alt.test.ts
 ```
 
-For image-only documents above 50 pages, automatic editable OCR is not started on
-load. The OCR dialog can still process the current page on demand, without making
-initial preview depend on a whole-document OCR job. Parsing no longer truncates
+For eligible image-only documents up to 50 pages, automatic OCR on load adds an
+invisible searchable layer and leaves the scanned pixels unchanged. The OCR
+dialog's **Rendre éditable** mode remains an explicit, destructive replacement
+of recognized lines and can process the whole document or only the current page;
+**Rendre cherchable** preserves appearance. Documents above 50 pages never start
+automatic whole-document OCR on load, so initial preview does not depend on that
+job. Parsing no longer truncates
 at 500 pages: an explicit `maxPages` option is required for an intentional cap.
 The continuous-view background cache retains at most 40 entries and the thumbnail
 cache 60. Thumbnails render only for visible, active and neighbouring pages.

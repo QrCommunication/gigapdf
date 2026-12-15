@@ -40,6 +40,7 @@ const h = vi.hoisted(() => {
     reloadMock: vi.fn(),
     ocrAvailable: vi.fn(async () => false),
     makeEditable: vi.fn(),
+    makeSearchable: vi.fn(),
     isDirty: false,
     pageHydrationErrors: {} as Record<number, string>,
     emptyArray,
@@ -237,6 +238,7 @@ vi.mock("@giga-pdf/api", () => ({
   useFlattenPdf: () => ({ mutateAsync: vi.fn(), isPending: false }),
   usePdfPageOperation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useMakeEditableOcrPdf: () => ({ mutateAsync: h.makeEditable, isPending: false }),
+  useMakeSearchablePdf: () => ({ mutateAsync: h.makeSearchable, isPending: false }),
   useIsOcrAvailable: () => ({ mutateAsync: h.ocrAvailable, isPending: false }),
   downloadBlob: vi.fn(),
   useApplyElements: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -405,6 +407,7 @@ beforeEach(() => {
   h.ocrAvailable.mockReset();
   h.ocrAvailable.mockResolvedValue(false);
   h.makeEditable.mockReset();
+  h.makeSearchable.mockReset();
   h.isDirty = false;
   h.pageHydrationErrors = {};
   confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);

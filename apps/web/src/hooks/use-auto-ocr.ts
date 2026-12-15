@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useMakeEditableOcrPdf, useIsOcrAvailable } from "@giga-pdf/api";
+import { useMakeSearchablePdf, useIsOcrAvailable } from "@giga-pdf/api";
 import type { PageObject, Element } from "@giga-pdf/types";
 import { clientLogger } from "@/lib/client-logger";
 
 const AUTO_OCR_DISABLED_KEY = "gigapdf-auto-ocr-disabled";
 
 /**
- * Maximum page count for which automatic whole-document editable OCR may fire
+ * Maximum page count for which automatic whole-document searchable OCR may fire
  * on load. Above this threshold the auto-trigger is disabled entirely — the
- * manual OcrDialog (current page) remains the way to OCR large documents.
+ * manual OcrDialog (whole document or current page) remains the way to OCR large documents.
  */
 export const AUTO_OCR_MAX_PAGES = 50;
 
@@ -72,7 +72,7 @@ export interface UseAutoOcrOptions {
    * and time out. At most one attempt per documentId.
    */
   documentId: string | null;
-  /** The current PDF file backing the editor (fed to makeEditableOcrPdf). */
+  /** The current PDF file backing the editor (fed to makeSearchablePdf). */
   currentFile: File | null;
   /**
    * Called with the OCR'd blob so the editor can adopt it as the live
@@ -91,7 +91,7 @@ export interface UseAutoOcrOptions {
 }
 
 /**
- * Post-parse hook that automatically runs editable OCR on image-only PDFs.
+ * Post-parse hook that automatically runs searchable OCR on image-only PDFs.
  *
  * Trigger conditions (ALL must be met):
  *   - Initial load has completed (`loading === false`)
@@ -115,13 +115,13 @@ export function useAutoOcr({
   onApplied,
   onNotify,
 }: UseAutoOcrOptions): void {
-  const makeEditable = useMakeEditableOcrPdf();
+  const makeSearchable = useMakeSearchablePdf();
   const availabilityCheck = useIsOcrAvailable();
 
   // Un seul essai par IDENTITÉ DE DOCUMENT. `pages` est lu via une ref et n'est
   // PAS dans les deps de l'effet : l'hydratation lazy remplace `pages` à chaque
   // page, et le garder en deps re-exécuterait l'effet → le cleanup annulerait le
-  // flux OCR en vol (pending availability/makeEditable) puis le re-run skipperait
+  // flux OCR en vol (pending availability/makeSearchable) puis le re-run skipperait
   // (documentId déjà « attempted ») → aucun OCR ne partirait. Les deps stables
   // `[loading, currentFile, documentId]` ne changent pas pendant l'hydratation,
   // donc le flux lancé n'est jamais annulé par une mise à jour de pages.
@@ -136,9 +136,9 @@ export function useAutoOcr({
     if (attemptedDocRef.current === documentId) return;
     if (isAutoOcrDisabled()) return;
     if (!isImageOnlyDocument(currentPages)) return;
-    // Garde-fou : au-delà de AUTO_OCR_MAX_PAGES, ne JAMAIS lancer l'OCR éditable
-    // du document entier au chargement — le dialog manuel (page courante) reste
-    // la voie pour les gros documents.
+    // Garde-fou : au-delà de AUTO_OCR_MAX_PAGES, ne JAMAIS lancer l'OCR searchable
+    // du document entier au chargement — le dialog manuel (document entier ou page
+    // courante) reste la voie pour les gros documents.
     if (currentPages.length > AUTO_OCR_MAX_PAGES) {
       attemptedDocRef.current = documentId;
       clientLogger.info(
@@ -164,35 +164,35 @@ export function useAutoOcr({
           return;
         }
 
-        clientLogger.info("[useAutoOcr] Image-only document detected — triggering editable OCR", {
+        clientLogger.info("[useAutoOcr] Image-only document detected — triggering searchable OCR", {
           pageCount: currentPages.length,
         });
         onNotify?.("start");
 
-        const result = await makeEditable.mutateAsync({
+        const result = await makeSearchable.mutateAsync({
           file: currentFile,
           options: { dpi: 144 },
         });
 
         if (cancelled) return;
 
-        // Réponse 200 mais X-Ocr-Words-Added: 0 (échec embed, scripts non
-        // couverts…) : le blob est inchangé. Ne JAMAIS l'adopter comme un
-        // succès — notifier l'absence de texte éditable. `attemptedDocRef`
+        // Réponse 200 mais X-Ocr-Words-Added: 0 (aucun texte reconnu) : le
+        // blob est inchangé. Ne JAMAIS l'adopter comme un
+        // succès — notifier l'absence de texte cherchable. `attemptedDocRef`
         // reste posé : pas de retry automatique, le dialog manuel est le repli.
         if (result.wordsAdded <= 0) {
-          clientLogger.warn("[useAutoOcr] Editable OCR produced no text — blob not applied", {
+          clientLogger.warn("[useAutoOcr] Searchable OCR produced no text — blob not applied", {
             pagesProcessed: result.pagesProcessed,
             wordsAdded: result.wordsAdded,
           });
           onNotify?.(
             "error",
-            "OCR produced no editable text (0 words added) — the document was left unchanged. Try the manual OCR dialog."
+            "OCR produced no searchable text (0 words added) — the document was left unchanged. Try the manual OCR dialog."
           );
           return;
         }
 
-        clientLogger.info("[useAutoOcr] Editable OCR complete", {
+        clientLogger.info("[useAutoOcr] Searchable OCR complete", {
           pagesProcessed: result.pagesProcessed,
           wordsAdded: result.wordsAdded,
         });

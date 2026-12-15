@@ -33,6 +33,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.79] - 2026-12-15
+
+### Fixed
+
+- **Automatic OCR preserves scanned pages pixel for pixel.** Opening an
+  image-only PDF now adds an invisible searchable text layer instead of
+  replacing every recognized line with masks and a single visible font.
+  Recognition remains automatic for eligible documents up to 50 pages, while
+  the destructive editable mode is reserved for an explicit choice in the OCR
+  dialog (whole document or current page). Progress and error notifications now
+  describe searchable OCR accurately.
+- **Invisible text stays invisible in the shared Canvas package.** `PDFText`
+  honours PDF rendering mode 3 without losing its selectable hit target and
+  preserves the mode and zero opacity during element round-trips. Visible text
+  keeps its own opacity.
+
 ## [1.28.78] - 2026-12-15
 
 ### Added

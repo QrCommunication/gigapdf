@@ -3560,7 +3560,7 @@ export default function EditorPage() {
 
   // Auto-OCR des PDF image-only (scans) à l'ouverture : le hook détecte un
   // document sans texte, vérifie la disponibilité du service OCR et le seuil de
-  // pages, puis adopte le PDF éditable via le même contrat que le dialog manuel.
+  // pages, puis adopte le PDF cherchable via le même contrat que le dialog manuel.
   // Le toast de succès est déjà émis par handleOcrApplied ; onNotify ne couvre
   // que le démarrage et l'échec (le dialog manuel reste le repli).
   // Indicateur persistant pendant l'auto-OCR whole-doc (lent sur les gros scans,
@@ -3576,13 +3576,13 @@ export default function EditorPage() {
     onNotify: (event, detail) => {
       if (event === "start") {
         setAutoOcrRunning(true);
-        toast({ title: t("ocr.editableProcessing") });
+        toast({ title: t("ocr.searchableProcessing") });
       } else if (event === "complete") {
         setAutoOcrRunning(false);
       } else if (event === "error") {
         setAutoOcrRunning(false);
         toast({
-          title: t("ocr.editableFailed"),
+          title: t("ocr.searchableFailed"),
           description: detail,
           variant: "destructive",
         });

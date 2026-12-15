@@ -26,6 +26,7 @@ export type PDFTextOptions = Partial<fabric.TextboxProps> & {
 export class PDFText extends fabric.Textbox {
   elementId?: UUID;
   element?: TextElement;
+  renderingMode?: number;
 
   constructor(text: string, options: PDFTextOptions = {}) {
     // Fabric stores extra (non-prop) options at runtime via assign, but its TS
@@ -40,6 +41,7 @@ export class PDFText extends fabric.Textbox {
 
     this.elementId = options.elementId;
     this.element = options.element;
+    this.renderingMode = options.element?.style.renderingMode;
   }
 
   /**
@@ -67,7 +69,7 @@ export class PDFText extends fabric.Textbox {
       fontWeight: element.style.fontWeight,
       fontStyle: element.style.fontStyle,
       fill: element.style.color,
-      opacity: element.style.opacity,
+      opacity: element.style.renderingMode === 3 ? 0 : element.style.opacity,
       // Word-like decorations: Fabric Textbox supports `underline`,
       // `linethrough` (strikethrough) and `textBackgroundColor` (highlight).
       underline: element.style.underline ?? false,
@@ -119,7 +121,8 @@ export class PDFText extends fabric.Textbox {
         fontWeight: (this.fontWeight as "normal" | "bold") || "normal",
         fontStyle: (this.fontStyle as "normal" | "italic") || "normal",
         color: (this.fill as string) || "#000000",
-        opacity: this.opacity || 1,
+        opacity: this.opacity ?? 1,
+        renderingMode: this.renderingMode,
         textAlign: (this.textAlign as any) || "left",
         lineHeight: this.lineHeight || 1.16,
         letterSpacing: this.charSpacing || 0,
@@ -137,7 +140,7 @@ export class PDFText extends fabric.Textbox {
         originalFont: this.element?.style.originalFont ?? null,
       },
       locked: this.lockMovementX || false,
-      visible: this.visible || true,
+      visible: this.visible ?? true,
     };
   }
 
@@ -166,13 +169,16 @@ export class PDFText extends fabric.Textbox {
       });
     }
     if (element.style) {
+      if (element.style.renderingMode !== undefined) {
+        this.renderingMode = element.style.renderingMode;
+      }
       this.set({
         fontFamily: element.style.fontFamily,
         fontSize: element.style.fontSize,
         fontWeight: element.style.fontWeight,
         fontStyle: element.style.fontStyle,
         fill: element.style.color,
-        opacity: element.style.opacity,
+        opacity: this.renderingMode === 3 ? 0 : element.style.opacity,
         textAlign: element.style.textAlign,
         lineHeight: element.style.lineHeight,
         charSpacing: element.style.letterSpacing,

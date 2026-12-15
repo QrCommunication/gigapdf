@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.79",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Automatic OCR now preserves every scanned pixel: opening an image-only PDF adds an invisible searchable layer instead of repainting the page with masks and a substitute font. Explicit editable OCR remains available in the OCR dialog, including current-page scope.",
+      },
+      {
+        type: "fix",
+        description:
+          "The shared Canvas text object now honours invisible PDF rendering mode 3, keeps its selectable hit target and preserves the mode during round-trips.",
+      },
+    ],
+  },
+  {
     version: "1.28.78",
     date: "2026-12-15",
     type: "patch",
