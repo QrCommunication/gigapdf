@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.77",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Editable OCR now loads its bundled Liberation Sans font correctly in the Next.js standalone production build, instead of failing before page processing and returning zero words.",
+      },
+    ],
+  },
+  {
     version: "1.28.76",
     date: "2026-12-15",
     type: "patch",

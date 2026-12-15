@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.77] - 2026-12-15
+
+### Fixed
+
+- **Editable OCR works in the standalone production build.** The bundled font
+  loader now falls back from its module-relative path to deterministic monorepo
+  and `standalone/apps/web` locations. Next.js production returned zero words
+  before page processing because `embedFont` could not load Liberation Sans;
+  both the automatic and manual dialogs now receive the real OCR pipeline. The
+  zero-word safeguards remain in place for genuine no-op/failure results.
+
 ## [1.28.76] - 2026-12-15
 
 ### Fixed

@@ -20,46 +20,46 @@
  * from Google Fonts (OFL).
  */
 
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 // ESM-safe __dirname equivalent
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Fonts live under packages/pdf-engine/fonts/. The path is relative to the
-// COMPILED location so it survives bundling. fileURLToPath handles both
-// dev (TS source) and production (transpiled .js).
-const FONTS_DIR = resolve(__dirname, '..', '..', 'fonts');
+// Fonts live under packages/pdf-engine/fonts/. The module-relative location works
+// for the package build; Next standalone executes from apps/web and needs the
+// process.cwd() fallbacks below (monorepo root and standalone/apps/web).
+const FONTS_DIR = resolve(__dirname, "..", "..", "fonts");
 
-export type BundledFontStyle = 'regular' | 'bold' | 'italic' | 'bold-italic';
-export type BundledFontFamily = 'sans' | 'serif' | 'mono' | 'ocr';
+export type BundledFontStyle = "regular" | "bold" | "italic" | "bold-italic";
+export type BundledFontFamily = "sans" | "serif" | "mono" | "ocr";
 
 const FILE_MAP: Record<BundledFontFamily, Record<BundledFontStyle, string>> = {
   sans: {
-    regular: 'LiberationSans-Regular.ttf',
-    bold: 'LiberationSans-Bold.ttf',
-    italic: 'LiberationSans-Italic.ttf',
-    'bold-italic': 'LiberationSans-BoldItalic.ttf',
+    regular: "LiberationSans-Regular.ttf",
+    bold: "LiberationSans-Bold.ttf",
+    italic: "LiberationSans-Italic.ttf",
+    "bold-italic": "LiberationSans-BoldItalic.ttf",
   },
   serif: {
-    regular: 'LiberationSerif-Regular.ttf',
-    bold: 'LiberationSerif-Bold.ttf',
-    italic: 'LiberationSerif-Italic.ttf',
-    'bold-italic': 'LiberationSerif-BoldItalic.ttf',
+    regular: "LiberationSerif-Regular.ttf",
+    bold: "LiberationSerif-Bold.ttf",
+    italic: "LiberationSerif-Italic.ttf",
+    "bold-italic": "LiberationSerif-BoldItalic.ttf",
   },
   mono: {
-    regular: 'LiberationMono-Regular.ttf',
-    bold: 'LiberationMono-Bold.ttf',
-    italic: 'LiberationMono-Italic.ttf',
-    'bold-italic': 'LiberationMono-BoldItalic.ttf',
+    regular: "LiberationMono-Regular.ttf",
+    bold: "LiberationMono-Bold.ttf",
+    italic: "LiberationMono-Italic.ttf",
+    "bold-italic": "LiberationMono-BoldItalic.ttf",
   },
   ocr: {
-    regular: 'CourierPrime-Regular.ttf',
-    bold: 'CourierPrime-Bold.ttf',
-    italic: 'CourierPrime-Italic.ttf',
-    'bold-italic': 'CourierPrime-BoldItalic.ttf',
+    regular: "CourierPrime-Regular.ttf",
+    bold: "CourierPrime-Bold.ttf",
+    italic: "CourierPrime-Italic.ttf",
+    "bold-italic": "CourierPrime-BoldItalic.ttf",
   },
 };
 
@@ -71,13 +71,21 @@ const fontByteCache = new Map<string, Uint8Array>();
 /** Load a bundled TTF as raw bytes ready for pdf-lib's embedFont(). */
 export function loadBundledFontBytes(
   family: BundledFontFamily,
-  style: BundledFontStyle,
+  style: BundledFontStyle
 ): Uint8Array {
   const filename = FILE_MAP[family][style];
   if (fontByteCache.has(filename)) {
     return fontByteCache.get(filename)!;
   }
-  const filePath = resolve(FONTS_DIR, filename);
+  const candidates = [
+    resolve(FONTS_DIR, filename),
+    resolve(process.cwd(), "..", "..", "packages", "pdf-engine", "fonts", filename),
+    resolve(process.cwd(), "packages", "pdf-engine", "fonts", filename),
+  ];
+  const filePath = candidates.find((candidate) => existsSync(candidate));
+  if (!filePath) {
+    throw new Error(`Bundled font not found: ${filename} (searched ${candidates.join(", ")})`);
+  }
   const bytes = readFileSync(filePath);
   const arr = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   fontByteCache.set(filename, arr);
@@ -94,27 +102,27 @@ export function loadBundledFontBytes(
  *   - everything else                   → 'sans' (LiberationSans)
  */
 export function pickBundledFamily(fontName: string | null | undefined): BundledFontFamily {
-  const name = (fontName ?? '').toLowerCase();
-  if (/ocr|pitch/.test(name)) return 'ocr';
-  if (/courier|mono|typewriter|consolas|menlo/.test(name)) return 'mono';
+  const name = (fontName ?? "").toLowerCase();
+  if (/ocr|pitch/.test(name)) return "ocr";
+  if (/courier|mono|typewriter|consolas|menlo/.test(name)) return "mono";
   if (/times|garamond|serif|roman|iliad|georgia|caslon|palatino|book/.test(name)) {
-    return 'serif';
+    return "serif";
   }
-  return 'sans';
+  return "sans";
 }
 
 export function pickBundledStyle(
   weight: string | undefined,
   style: string | undefined,
-  fontName?: string | null,
+  fontName?: string | null
 ): BundledFontStyle {
-  const name = (fontName ?? '').toLowerCase();
-  const isBold = weight === 'bold' || /\bbold\b|heavy|black|extrabold/.test(name);
-  const isItalic = style === 'italic' || /italic|oblique/.test(name);
-  if (isBold && isItalic) return 'bold-italic';
-  if (isBold) return 'bold';
-  if (isItalic) return 'italic';
-  return 'regular';
+  const name = (fontName ?? "").toLowerCase();
+  const isBold = weight === "bold" || /\bbold\b|heavy|black|extrabold/.test(name);
+  const isItalic = style === "italic" || /italic|oblique/.test(name);
+  if (isBold && isItalic) return "bold-italic";
+  if (isBold) return "bold";
+  if (isItalic) return "italic";
+  return "regular";
 }
 
 /**
@@ -135,36 +143,36 @@ export function pickBundledStyle(
 export function base14NameFor(
   fontName: string | null | undefined,
   weight: string | undefined,
-  style: string | undefined,
+  style: string | undefined
 ): string | null {
-  const name = (fontName ?? '').toLowerCase();
-  const isBold = weight === 'bold' || /\bbold\b|heavy|black|extrabold/.test(name);
-  const isItalic = style === 'italic' || /italic|oblique/.test(name);
+  const name = (fontName ?? "").toLowerCase();
+  const isBold = weight === "bold" || /\bbold\b|heavy|black|extrabold/.test(name);
+  const isItalic = style === "italic" || /italic|oblique/.test(name);
 
   // Symbol / ZapfDingbats have no style variants.
-  if (/zapf|dingbat/.test(name)) return 'ZapfDingbats';
-  if (/\bsymbol\b/.test(name)) return 'Symbol';
+  if (/zapf|dingbat/.test(name)) return "ZapfDingbats";
+  if (/\bsymbol\b/.test(name)) return "Symbol";
 
   // Helvetica / Arial → Helvetica family (sans).
   if (/helvetica|arial/.test(name)) {
-    if (isBold && isItalic) return 'Helvetica-BoldOblique';
-    if (isBold) return 'Helvetica-Bold';
-    if (isItalic) return 'Helvetica-Oblique';
-    return 'Helvetica';
+    if (isBold && isItalic) return "Helvetica-BoldOblique";
+    if (isBold) return "Helvetica-Bold";
+    if (isItalic) return "Helvetica-Oblique";
+    return "Helvetica";
   }
   // Times / Times New Roman → Times family (serif).
   if (/times/.test(name)) {
-    if (isBold && isItalic) return 'Times-BoldItalic';
-    if (isBold) return 'Times-Bold';
-    if (isItalic) return 'Times-Italic';
-    return 'Times-Roman';
+    if (isBold && isItalic) return "Times-BoldItalic";
+    if (isBold) return "Times-Bold";
+    if (isItalic) return "Times-Italic";
+    return "Times-Roman";
   }
   // Courier → Courier family (mono). Exclude OCR/Pitch (specialised bundled).
   if (/courier/.test(name) && !/ocr|pitch/.test(name)) {
-    if (isBold && isItalic) return 'Courier-BoldOblique';
-    if (isBold) return 'Courier-Bold';
-    if (isItalic) return 'Courier-Oblique';
-    return 'Courier';
+    if (isBold && isItalic) return "Courier-BoldOblique";
+    if (isBold) return "Courier-Bold";
+    if (isItalic) return "Courier-Oblique";
+    return "Courier";
   }
   return null;
 }
