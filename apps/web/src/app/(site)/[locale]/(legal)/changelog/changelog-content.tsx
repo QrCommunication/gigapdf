@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.87",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "Cyclic Type 3 font resources can no longer overflow the renderer stack. Recursive construction is bounded, keeping malformed or hostile PDFs from aborting the document process.",
+      },
+    ],
+  },
+  {
     version: "1.28.86",
     date: "2026-12-15",
     type: "patch",

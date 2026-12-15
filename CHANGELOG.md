@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.87] - 2026-12-15
+
+### Fixed
+
+- **Cyclic Type 3 resources cannot crash rendering.** Library 0.126.17 bounds
+  recursive font-resource construction, so a malicious or malformed A→B→A font
+  graph no longer overflows the process stack. No workflow or UI change is
+  required.
+
 ## [1.28.86] - 2026-12-15
 
 ### Fixed
