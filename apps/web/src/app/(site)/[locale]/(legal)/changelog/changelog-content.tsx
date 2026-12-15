@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.91",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "The shared raster compositor now implements all 16 PDF blend modes. Hue, Saturation, Color and Luminosity use the ISO non-separable RGB functions instead of falling back to Normal.",
+      },
+    ],
+  },
+  {
     version: "1.28.90",
     date: "2026-12-15",
     type: "patch",

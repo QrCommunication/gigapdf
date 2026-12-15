@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.91] - 2026-12-16
+
+### Fixed
+
+- **All 16 PDF blend modes are implemented.** Library 0.126.21 adds the ISO
+  non-separable `Hue`, `Saturation`, `Color` and `Luminosity` functions to the
+  shared raster compositor instead of treating them as `Normal`. No workflow or
+  UI change is required.
+
 ## [1.28.90] - 2026-12-15
 
 ### Fixed
