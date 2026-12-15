@@ -1,0 +1,207 @@
+/**
+ * ocr-dialog.test.tsx
+ *
+ * Garde-fou « faux succès » du chemin manuel editable : une réponse 200 avec
+ * X-Ocr-Words-Added: 0 (échec embed / scripts non couverts) renvoie un blob
+ * INCHANGÉ. Le dialog ne doit ni l'appliquer (onApplied), ni le télécharger,
+ * ni se fermer — il affiche une erreur honnête. Les succès editable
+ * (wordsAdded > 0) et searchable (wordsAdded > 0) restent inchangés.
+ */
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+
+// next-intl mock : namespacé, même SHAPE de factory que les autres tests du
+// dossier (labels queryables : "editor.ocr.modeEditable", …).
+vi.mock("next-intl", () => ({
+  useTranslations: (ns: string) => (key: string) => `${ns}.${key}`,
+}));
+
+const { mockOcr, mockMakeSearchable, mockMakeEditable, mockIsOcrAvailable, mockDownloadBlob } =
+  vi.hoisted(() => ({
+    mockOcr: vi.fn(),
+    mockMakeSearchable: vi.fn(),
+    mockMakeEditable: vi.fn(),
+    mockIsOcrAvailable: vi.fn(),
+    mockDownloadBlob: vi.fn(),
+  }));
+
+vi.mock("@giga-pdf/api", () => ({
+  useOcrPdf: () => ({
+    mutateAsync: mockOcr,
+    isPending: false,
+    isError: false,
+    error: null,
+    data: undefined,
+    reset: vi.fn(),
+  }),
+  useMakeSearchablePdf: () => ({
+    mutateAsync: mockMakeSearchable,
+    isPending: false,
+    isError: false,
+    error: null,
+    reset: vi.fn(),
+  }),
+  useMakeEditableOcrPdf: () => ({
+    mutateAsync: mockMakeEditable,
+    isPending: false,
+    isError: false,
+    error: null,
+    reset: vi.fn(),
+  }),
+  useIsOcrAvailable: () => ({ mutateAsync: mockIsOcrAvailable }),
+  downloadBlob: mockDownloadBlob,
+}));
+
+import { OcrDialog } from "../ocr-dialog";
+
+afterEach(cleanup);
+
+const unchangedBlob = new Blob(["%PDF-unchanged"], { type: "application/pdf" });
+const ocrBlob = new Blob(["%PDF-ocr"], { type: "application/pdf" });
+
+function baseProps(overrides: Partial<Parameters<typeof OcrDialog>[0]> = {}) {
+  return {
+    open: true,
+    onClose: vi.fn(),
+    currentFile: new File(["%PDF-fake"], "scan.pdf", { type: "application/pdf" }),
+    ...overrides,
+  };
+}
+
+/** Sélectionne le mode de sortie puis soumet le formulaire. */
+function selectModeAndSubmit(mode: "searchable" | "editable", buttonKey: string) {
+  fireEvent.click(screen.getByDisplayValue(mode));
+  fireEvent.click(screen.getByText(`editor.ocr.${buttonKey}`));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mockIsOcrAvailable.mockResolvedValue(true);
+});
+
+describe("OcrDialog — editable avec wordsAdded = 0 (blob inchangé)", () => {
+  beforeEach(() => {
+    mockMakeEditable.mockResolvedValue({
+      blob: unchangedBlob,
+      pagesProcessed: 1,
+      wordsAdded: 0,
+      masksAdded: 0,
+    });
+  });
+
+  it("n'applique PAS le blob, ne ferme PAS le dialog et affiche une erreur honnête", async () => {
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/aucun texte éditable/i)).toBeInTheDocument();
+    });
+
+    expect(props.onApplied).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("ne télécharge PAS le blob et ne ferme PAS le dialog sans onApplied (fallback download)", async () => {
+    const props = baseProps();
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/aucun texte éditable/i)).toBeInTheDocument();
+    });
+
+    expect(mockDownloadBlob).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("efface l'erreur et applique normalement quand un nouvel essai produit des mots", async () => {
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+    await waitFor(() => {
+      expect(screen.getByText(/aucun texte éditable/i)).toBeInTheDocument();
+    });
+
+    mockMakeEditable.mockResolvedValue({
+      blob: ocrBlob,
+      pagesProcessed: 1,
+      wordsAdded: 12,
+      masksAdded: 2,
+    });
+    fireEvent.click(screen.getByText("editor.ocr.editableButton"));
+
+    await waitFor(() => {
+      expect(props.onApplied).toHaveBeenCalledWith(ocrBlob);
+    });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/aucun texte éditable/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("OcrDialog — succès préservés (wordsAdded > 0)", () => {
+  it("editable wordsAdded > 0 : applique le blob et ferme le dialog", async () => {
+    mockMakeEditable.mockResolvedValue({
+      blob: ocrBlob,
+      pagesProcessed: 1,
+      wordsAdded: 42,
+      masksAdded: 3,
+    });
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+
+    await waitFor(() => {
+      expect(props.onApplied).toHaveBeenCalledWith(ocrBlob);
+    });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/aucun texte éditable/i)).not.toBeInTheDocument();
+  });
+
+  it("searchable wordsAdded > 0 : applique le blob et ferme le dialog (comportement inchangé)", async () => {
+    mockMakeSearchable.mockResolvedValue({
+      blob: ocrBlob,
+      pagesProcessed: 1,
+      wordsAdded: 7,
+    });
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("searchable", "searchableButton");
+
+    await waitFor(() => {
+      expect(props.onApplied).toHaveBeenCalledWith(ocrBlob);
+    });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(mockMakeEditable).not.toHaveBeenCalled();
+  });
+
+  it("editable wordsAdded > 0 sans onApplied : télécharge le blob et ferme (fallback inchangé)", async () => {
+    mockMakeEditable.mockResolvedValue({
+      blob: ocrBlob,
+      pagesProcessed: 1,
+      wordsAdded: 5,
+      masksAdded: 1,
+    });
+    const props = baseProps({ baseFilename: "scan.pdf" });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+
+    await waitFor(() => {
+      expect(mockDownloadBlob).toHaveBeenCalledWith(ocrBlob, "scan.editable.pdf");
+    });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+});

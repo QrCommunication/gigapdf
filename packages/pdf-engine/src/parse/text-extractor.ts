@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
-import type { TextElement } from '@giga-pdf/types';
-import type { TextElementInfo } from '@qrcommunication/gigapdf-lib';
-import { rgbToHex } from '../utils';
-import { getEngine } from '../wasm';
+import { createHash } from "node:crypto";
+import type { TextElement } from "@giga-pdf/types";
+import type { TextElementInfo } from "@qrcommunication/gigapdf-lib";
+import { rgbToHex } from "../utils";
+import { getEngine } from "../wasm";
 
 // ---------------------------------------------------------------------------
 // Text extractor — backed by the native engine's `textElements()` (no pdfjs).
@@ -43,11 +43,11 @@ export interface TextBlock {
     fontFamily: string;
     /** Font size in points */
     fontSize: number;
-    fontWeight?: 'normal' | 'bold';
-    fontStyle?: 'normal' | 'italic';
+    fontWeight?: "normal" | "bold";
+    fontStyle?: "normal" | "italic";
     /** Fill colour as #RRGGBB */
     color?: string;
-    alignment?: 'left' | 'center' | 'right' | 'justify';
+    alignment?: "left" | "center" | "right" | "justify";
     /** Original font family (engine-resolved) */
     originalFont?: string;
     /**
@@ -58,7 +58,7 @@ export interface TextBlock {
      */
     fontId?: string;
   };
-  direction?: 'ltr' | 'rtl';
+  direction?: "ltr" | "rtl";
   /** Rotation in degrees (0 for upright text) */
   rotation?: number;
 }
@@ -77,10 +77,10 @@ function hashToUuid(hash: string): string {
   return [
     hash.slice(0, 8),
     hash.slice(8, 12),
-    '4' + hash.slice(13, 16),
+    "4" + hash.slice(13, 16),
     ((parseInt(hash[16]!, 16) & 0x3) | 0x8).toString(16) + hash.slice(17, 20),
     hash.slice(20, 32),
-  ].join('-');
+  ].join("-");
 }
 
 /**
@@ -89,9 +89,9 @@ function hashToUuid(hash: string): string {
  * coalesced TextBlock API).
  */
 function deriveBlockId(content: string, x: number, y: number, page: number): string {
-  const hash = createHash('sha256')
+  const hash = createHash("sha256")
     .update(`${page}:${x.toFixed(2)}:${y.toFixed(2)}:${content}`)
-    .digest('hex')
+    .digest("hex")
     .slice(0, 32);
   return hashToUuid(hash);
 }
@@ -102,7 +102,7 @@ function deriveBlockId(content: string, x: number, y: number, page: number): str
  * so two parses of the same PDF produce identical elementIds for the same run.
  */
 function deriveStableId(seed: string): string {
-  return hashToUuid(createHash('sha256').update(seed).digest('hex').slice(0, 32));
+  return hashToUuid(createHash("sha256").update(seed).digest("hex").slice(0, 32));
 }
 
 // ---------------------------------------------------------------------------
@@ -172,8 +172,7 @@ function coalesceLineRuns(line: TextRun[]): TextRun[][] {
   for (let i = 1; i < line.length; i++) {
     const prev = currentGroup[currentGroup.length - 1]!;
     const curr = line[i]!;
-    const sameFont =
-      prev.fontKey === curr.fontKey && Math.abs(prev.fontSize - curr.fontSize) < 0.5;
+    const sameFont = prev.fontKey === curr.fontKey && Math.abs(prev.fontSize - curr.fontSize) < 0.5;
     const closeEnough = curr.webX - (prev.webX + prev.width) <= BLOCK_X_GAP;
 
     if (sameFont && closeEnough) {
@@ -189,9 +188,9 @@ function coalesceLineRuns(line: TextRun[]): TextRun[][] {
 
 /** Detect alignment from the x-variance of a multi-line block's lines. */
 function detectAlignment(
-  lines: Array<{ startX: number; endX: number; midX: number }>,
-): 'left' | 'center' | 'right' | 'justify' {
-  if (lines.length < 2) return 'left';
+  lines: Array<{ startX: number; endX: number; midX: number }>
+): "left" | "center" | "right" | "justify" {
+  if (lines.length < 2) return "left";
 
   const startXs = lines.map((l) => l.startX);
   const endXs = lines.map((l) => l.endX);
@@ -203,10 +202,10 @@ function detectAlignment(
   };
 
   const ALIGN_TOLERANCE = 3; // points
-  if (Math.sqrt(variance(startXs)) <= ALIGN_TOLERANCE) return 'left';
-  if (Math.sqrt(variance(endXs)) <= ALIGN_TOLERANCE) return 'right';
-  if (Math.sqrt(variance(midXs)) <= ALIGN_TOLERANCE) return 'center';
-  return 'justify';
+  if (Math.sqrt(variance(startXs)) <= ALIGN_TOLERANCE) return "left";
+  if (Math.sqrt(variance(endXs)) <= ALIGN_TOLERANCE) return "right";
+  if (Math.sqrt(variance(midXs)) <= ALIGN_TOLERANCE) return "center";
+  return "justify";
 }
 
 // ---------------------------------------------------------------------------
@@ -215,14 +214,18 @@ function detectAlignment(
 
 /** Map one engine text run to an editor `TextElement` (web coordinates).
  *  Exported for unit testing the `baseFont` → `style.originalFont` wiring. */
-export function runToTextElement(run: TextElementInfo, pageHeight: number, pageNumber: number): TextElement {
+export function runToTextElement(
+  run: TextElementInfo,
+  pageHeight: number,
+  pageNumber: number
+): TextElement {
   return {
     // Deterministic id seeded by (page, type, text-run index): parsing the SAME
     // PDF twice yields the SAME elementId — required for cross-session layer
     // persistence keying. The text-run index is the engine's durable identity
     // for the run (stable across position edits via `moveElement`).
     elementId: deriveStableId(`${pageNumber}:text:${run.index}`),
-    type: 'text',
+    type: "text",
     // The engine text-run index drives true in-place editing downstream
     // (`replaceText`/`moveElement`/`removeElement`). A negative sentinel marks
     // FORM-XObject text the engine cannot edit in place — keep it as-is so the
@@ -256,26 +259,25 @@ export function runToTextElement(run: TextElementInfo, pageHeight: number, pageN
     content: run.text,
     style: {
       fontFamily: run.fontFamily,
-      fontWeight: run.bold ? 'bold' : 'normal',
-      fontStyle: run.italic ? 'italic' : 'normal',
+      fontWeight: run.bold ? "bold" : "normal",
+      fontStyle: run.italic ? "italic" : "normal",
       fontSize: run.fontSize,
       color: colorHex(run.color),
       opacity: 1,
-      textAlign: 'left',
+      textAlign: "left",
       lineHeight: 1.2,
       letterSpacing: 0,
-      writingMode: 'horizontal-tb',
+      writingMode: "horizontal-tb",
       direction:
-        [...run.text].filter(
-          (ch) => ch.codePointAt(0)! >= 0x0590 && ch.codePointAt(0)! <= 0x08ff,
-        ).length >
+        [...run.text].filter((ch) => ch.codePointAt(0)! >= 0x0590 && ch.codePointAt(0)! <= 0x08ff)
+          .length >
         run.text.length * 0.4
-          ? 'rtl'
-          : 'ltr',
+          ? "rtl"
+          : "ltr",
       underline: false,
       strikethrough: false,
       backgroundColor: null,
-      verticalAlign: 'baseline',
+      verticalAlign: "baseline",
       // FONT-FIDELITY KEY: carry the run's EXACT `/BaseFont` (subset prefix kept,
       // e.g. "ABCDEF+TimesNewRomanPSMT") resolved in the run's own scope (page or
       // form XObject), NOT the collapsed `fontFamily` ("Times New Roman"). The
@@ -292,6 +294,14 @@ export function runToTextElement(run: TextElementInfo, pageHeight: number, pageN
       // renders with its own glyphs. Absent for runs whose font embeds no
       // program (base-14, Type3) — resolution then falls back to the name.
       fontId: run.fontId || undefined,
+      // WASM rendering fidelity (gigapdf-lib ≥ 0.122): the PDF text rendering
+      // mode (`Tr`) plus its stroke colour and fill alpha. Mode 3 (invisible)
+      // is the OCR text layer — the renderer paints it at opacity 0 but keeps
+      // it selectable; modes 1/2/5/6 paint the stroke. Undefined on legacy
+      // engine runs → the renderer applies its defaults (0 / null / 1).
+      renderingMode: run.renderingMode,
+      strokeColor: run.strokeColor,
+      fillAlpha: run.fillAlpha,
     },
     ocrConfidence: null,
     linkUrl: null,
@@ -323,7 +333,7 @@ export function runToTextElement(run: TextElementInfo, pageHeight: number, pageN
  * runs are skipped. Returns an empty map on failure.
  */
 export async function extractTextElementsByPage(
-  pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pdfBytes: Buffer | ArrayBuffer | Uint8Array
 ): Promise<Map<number, TextElement[]>> {
   const byPage = new Map<number, TextElement[]>();
   try {
@@ -336,7 +346,7 @@ export async function extractTextElementsByPage(
         const pageHeight = doc.pageInfo(pageNumber).height;
         const elements: TextElement[] = [];
         for (const run of doc.textElements(pageNumber)) {
-          if (!run.text || run.text.trim() === '' || run.fontSize < 0.1) continue;
+          if (!run.text || run.text.trim() === "" || run.fontSize < 0.1) continue;
           elements.push(runToTextElement(run, pageHeight, pageNumber));
         }
         if (elements.length > 0) byPage.set(pageNumber, elements);
@@ -353,7 +363,7 @@ export async function extractTextElementsByPage(
 /** Text elements on a single page (convenience wrapper over the grouped map). */
 export async function extractTextElements(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
-  pageNumber: number,
+  pageNumber: number
 ): Promise<TextElement[]> {
   return (await extractTextElementsByPage(pdfBytes)).get(pageNumber) ?? [];
 }
@@ -375,7 +385,7 @@ export async function extractTextElements(
  */
 export async function extractTextBlocks(
   pdfBytes: ArrayBuffer | Uint8Array,
-  pageNumber?: number,
+  pageNumber?: number
 ): Promise<TextBlock[]> {
   const allBlocks: TextBlock[] = [];
   const giga = await getEngine();
@@ -400,7 +410,7 @@ export async function extractTextBlocks(
           fontKey: `${run.fontFamily}|${run.bold ? 1 : 0}|${run.italic ? 1 : 0}`,
           fontFamily: run.fontFamily,
           baseFont: run.baseFont,
-          fontId: run.fontId ?? '',
+          fontId: run.fontId ?? "",
           bold: run.bold,
           italic: run.italic,
           fontSize: run.fontSize,
@@ -425,7 +435,7 @@ export async function extractTextBlocks(
           const firstRun = group[0]!;
           const lastRun = group[group.length - 1]!;
 
-          const content = group.map((r) => r.str).join('');
+          const content = group.map((r) => r.str).join("");
           if (!content.trim()) continue;
 
           const blockX = firstRun.webX;
@@ -434,10 +444,9 @@ export async function extractTextBlocks(
           const blockHeight = Math.max(...group.map((r) => r.height));
 
           const rtlCharCount = [...content].filter(
-            (ch) => ch.codePointAt(0)! >= 0x0590 && ch.codePointAt(0)! <= 0x08ff,
+            (ch) => ch.codePointAt(0)! >= 0x0590 && ch.codePointAt(0)! <= 0x08ff
           ).length;
-          const direction: 'ltr' | 'rtl' =
-            rtlCharCount > content.length * 0.4 ? 'rtl' : 'ltr';
+          const direction: "ltr" | "rtl" = rtlCharCount > content.length * 0.4 ? "rtl" : "ltr";
 
           allBlocks.push({
             elementId: deriveBlockId(content, blockX, blockY, pgNum),
@@ -452,10 +461,10 @@ export async function extractTextBlocks(
             style: {
               fontFamily: firstRun.fontFamily,
               fontSize: firstRun.fontSize,
-              fontWeight: firstRun.bold ? 'bold' : 'normal',
-              fontStyle: firstRun.italic ? 'italic' : 'normal',
+              fontWeight: firstRun.bold ? "bold" : "normal",
+              fontStyle: firstRun.italic ? "italic" : "normal",
               color: firstRun.color,
-              alignment: 'left', // refined below
+              alignment: "left", // refined below
               // Exact `/BaseFont` (subset) for embedded-font matching; falls back
               // to the collapsed family for Type3 runs with no `/BaseFont`.
               originalFont: firstRun.baseFont || firstRun.fontFamily || undefined,
@@ -488,8 +497,7 @@ export async function extractTextBlocks(
             other.style.fontFamily === block.style.fontFamily &&
             Math.abs(other.style.fontSize - block.style.fontSize) < 0.5 &&
             Math.abs(other.bounds.x - block.bounds.x) < block.bounds.width &&
-            other.bounds.y - (block.bounds.y + block.bounds.height) <
-              block.style.fontSize * 2.5
+            other.bounds.y - (block.bounds.y + block.bounds.height) < block.style.fontSize * 2.5
           ) {
             groupBlocks.push(other);
             visited.add(other.elementId);

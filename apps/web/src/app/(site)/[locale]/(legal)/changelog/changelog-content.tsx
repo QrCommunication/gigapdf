@@ -15,6 +15,28 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.76",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Scanned PDF OCR no longer covers the page with giant duplicate text: searchable OCR stays invisible but selectable, and editable OCR exports real visible embedded-font glyphs after its line masks instead of invisible text under blank areas (engine 0.126.11).",
+      },
+      {
+        type: "fix",
+        description:
+          "Text rendering modes 0/1/2/3 now work in the rasterizer, including invisible OCR advance, stroke-only text and faux-bold. Uncovered scripts keep their original scanned pixels rather than blank masks or missing glyphs.",
+      },
+      {
+        type: "fix",
+        description:
+          "Automatic and manual editable OCR no longer announce success when zero words were added: they leave the document unchanged and report that no editable text could be produced.",
+      },
+    ],
+  },
+  {
     version: "1.28.75",
     date: "2026-12-15",
     type: "patch",

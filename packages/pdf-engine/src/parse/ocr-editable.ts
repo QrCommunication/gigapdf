@@ -25,27 +25,47 @@
  *           around the line bbox (median of the perimeter pixels; white fallback)
  *           and paint an opaque rectangle over the line in PDF user space —
  *           hiding the scanned glyphs.
- *        e. For each word: place a real OCR text run (baseline-anchored) on top.
+ *        e. For each word: draw a REAL VISIBLE text run with `addText` (render
+ *           mode 0) in a genuine embedded Unicode font (`embedFont` + the bundled
+ *           Liberation Sans TTF) — NOT the invisible `addTextLayer` (render mode 3)
+ *           used by the searchable pipeline. The run is placed by
+ *           `ocrWordToVisiblePlacement`, which fits the font's em-box to the bbox
+ *           height (descenders inside the mask) and conservatively shrinks the font
+ *           to fit the bbox width (`addText` has no horizontal-scale operand).
  *   4. After a re-parse, the engine surfaces these runs as ordinary editable text
  *      elements (visible + selectable), with NO scan showing through underneath.
  *
- * Order matters: every mask rectangle is painted BEFORE the text layer of the
- * same page, so the content-stream paint order is [scan] → [masks] → [text].
+ * A line is only masked + re-drawn when the embedded font actually carries every
+ * glyph of its words (checked via `webFontCoverage`, identified by the EXACT new
+ * fontId — not a same-name homonym). Lines the font cannot render (e.g. CJK /
+ * Arabic with the Latin bundled face) are left EXACTLY as scanned — no mask, no
+ * text — so they never become white zones or `.notdef` tofu.
+ *
+ * Atomicity / no fake success: if no visible font can be embedded, or an `addText`
+ * fails after its line was masked, the whole operation aborts and the EXACT original
+ * bytes are restored (`status: "failed"`), never a partial PDF with a masked hole.
+ * When nothing renderable was baked, the original bytes are returned untouched
+ * (`status: "noop"`) without a rewrite. The mask fallback on a dark scan uses the
+ * page background (not white) so it never paints a white zone over a dark page.
+ *
+ * Order matters: every mask rectangle is painted BEFORE the text of the same
+ * page, so the content-stream paint order is [scan] → [masks] → [text].
  */
 
-import type { GigaPdfEngine } from '@qrcommunication/gigapdf-lib';
-import { getEngine } from '../wasm';
-import { getOcrWords, scriptTokensToOcrModel, type NativeOcrWord } from '../ocr-engine';
-import { engineLogger } from '../utils/logger';
-import { extractPlainText } from './structured-text';
+import type { GigaPdfEngine } from "@qrcommunication/gigapdf-lib";
+import { getEngine } from "../wasm";
+import { getOcrWords, scriptTokensToOcrModel, type NativeOcrWord } from "../ocr-engine";
+import { engineLogger } from "../utils/logger";
+import { loadBundledFontBytes } from "../utils/bundled-fonts";
+import { extractPlainText } from "./structured-text";
 import {
   filterPagesByRange,
-  ocrWordToPdfPlacement,
+  ocrWordToVisiblePlacement,
   type MakeSearchablePdfOptions,
   type OcrWordBox,
   type PdfPlacementContext,
-} from './ocr-searchable';
-import { ocrWordToPdfBox, pdfBoxToImageRect } from './ocr-blocks';
+} from "./ocr-searchable";
+import { ocrWordToPdfBox, pdfBoxToImageRect } from "./ocr-blocks";
 
 /** Options for {@link makeEditableOcrPdf} (same surface as the searchable mode). */
 export type MakeEditableOcrPdfOptions = MakeSearchablePdfOptions;
@@ -58,6 +78,18 @@ export interface MakeEditableOcrPdfResult {
   wordsAdded: number;
   /** Number of background masks painted (one per recognized line). */
   masksAdded: number;
+  /**
+   * Explicit outcome — never a fake success:
+   *  - `ok`: visible text + masks were baked and saved.
+   *  - `noop`: nothing was renderable/changed; `bytes` is the EXACT original input
+   *    (no rewrite), counts are 0.
+   *  - `failed`: the operation was aborted (no visible font, or an `addText` failed
+   *    after masking); `bytes` is the EXACT original input restored atomically so
+   *    no partial PDF with a masked hole is ever returned. See {@link error}.
+   */
+  status: "ok" | "noop" | "failed";
+  /** Human-readable reason when `status === "failed"`. */
+  error?: string;
 }
 
 /** A decoded raster page: raw RGBA pixels + dimensions (top-left origin). */
@@ -78,14 +110,36 @@ interface ImageRect {
 /** White, used when the local background cannot be sampled. */
 const WHITE_RGB = 0xffffff;
 
+/** Black, the default ink colour when the glyph colour cannot be sampled. */
+const BLACK_RGB = 0x000000;
+
+/**
+ * The real Unicode face embedded for the visible OCR text. Liberation Sans is a
+ * glyf TrueType bundled with the package (`utils/bundled-fonts`); `embedFont`
+ * turns it into an Identity-H Type0 font with a `/ToUnicode` CMap, so `addText`
+ * draws genuine glyphs (render mode 0) that stay selectable and extractable.
+ */
+const OCR_FONT_FAMILY = "LiberationSans-Regular";
+
+/**
+ * Real vertical metrics of the bundled Liberation Sans Regular face (hhea table,
+ * unitsPerEm 2048): ascent 1854, descent −434. Used to fit the visible em-box to
+ * the OCR bbox height and to lift the baseline so descenders stay inside the mask.
+ */
+const OCR_FONT_ASCENT_RATIO = 1854 / 2048;
+const OCR_FONT_DESCENT_RATIO = 434 / 2048;
+
+/**
+ * Minimum total per-channel contrast (vs the local background) for a pixel to
+ * count as ink. Glyph cores contrast strongly; anti-aliased fringes and the
+ * background itself fall below this and are excluded from the ink estimate.
+ */
+const INK_CONTRAST_THRESHOLD = 90;
+
 /** Normalise a rotation angle to 0|90|180|270. */
 function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
   const wrapped = (((Math.round(angle / 90) * 90) % 360) + 360) % 360;
-  return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as
-    | 0
-    | 90
-    | 180
-    | 270;
+  return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as 0 | 90 | 180 | 270;
 }
 
 /** Median of a numeric list (lower-middle for even counts). 0 for an empty list. */
@@ -110,7 +164,7 @@ function median(values: number[]): number {
 export function sampleBackgroundColor(
   image: DecodedPage,
   rect: ImageRect,
-  ring = 2,
+  ring = 2
 ): number | null {
   const { width: imgW, height: imgH, rgba } = image;
   if (imgW <= 0 || imgH <= 0 || rgba.length < imgW * imgH * 4) return null;
@@ -152,6 +206,106 @@ export function sampleBackgroundColor(
 
   if (reds.length === 0) return null;
   return (median(reds) << 16) | (median(greens) << 8) | median(blues);
+}
+
+/**
+ * Estimate the ink colour of a word by taking the per-channel median of the
+ * pixels INSIDE its image rect that contrast strongly with the local background
+ * (`backgroundRgb`, the same colour painted by the line mask). Contrast — not
+ * raw luminance — is the criterion, so this works for dark-on-light AND
+ * light-on-dark scans and preserves coloured ink. Returns `null` when no
+ * background image is available or no pixel contrasts (caller falls back to
+ * black). Pure — unit-tested with inline RGBA fixtures.
+ */
+export function sampleInkColor(
+  image: DecodedPage | null,
+  rect: ImageRect,
+  backgroundRgb: number
+): number | null {
+  if (!image) return null;
+  const { width: imgW, height: imgH, rgba } = image;
+  if (imgW <= 0 || imgH <= 0 || rgba.length < imgW * imgH * 4) return null;
+
+  const br = (backgroundRgb >> 16) & 0xff;
+  const bg = (backgroundRgb >> 8) & 0xff;
+  const bb = backgroundRgb & 0xff;
+
+  const x0 = Math.round(rect.left);
+  const y0 = Math.round(rect.top);
+  const x1 = Math.round(rect.left + rect.width);
+  const y1 = Math.round(rect.top + rect.height);
+
+  const reds: number[] = [];
+  const greens: number[] = [];
+  const blues: number[] = [];
+  for (let py = y0; py < y1; py++) {
+    if (py < 0 || py >= imgH) continue;
+    for (let px = x0; px < x1; px++) {
+      if (px < 0 || px >= imgW) continue;
+      const idx = (py * imgW + px) * 4;
+      if (rgba[idx + 3]! < 200) continue; // ignore (semi-)transparent pixels
+      const r = rgba[idx]!;
+      const g = rgba[idx + 1]!;
+      const b = rgba[idx + 2]!;
+      if (Math.abs(r - br) + Math.abs(g - bg) + Math.abs(b - bb) < INK_CONTRAST_THRESHOLD) {
+        continue; // background-ish / anti-aliased fringe — not ink
+      }
+      reds.push(r);
+      greens.push(g);
+      blues.push(b);
+    }
+  }
+
+  if (reds.length === 0) return null;
+  return (median(reds) << 16) | (median(greens) << 8) | median(blues);
+}
+
+/**
+ * Estimate the whole page's background colour as the per-channel median of a
+ * coarse grid of opaque pixels. Used as the mask fallback when the per-line ring
+ * sample fails (rect flush to an edge, transparent ring): on a DARK scan this
+ * yields the dark background instead of white, so the mask never paints a white
+ * zone over a dark page. `null` when no image is available / fully transparent
+ * (caller then falls back to white). Pure — unit-tested with inline fixtures.
+ */
+export function samplePageBackground(image: DecodedPage | null): number | null {
+  if (!image) return null;
+  const { width: imgW, height: imgH, rgba } = image;
+  if (imgW <= 0 || imgH <= 0 || rgba.length < imgW * imgH * 4) return null;
+
+  const stepX = Math.max(1, Math.floor(imgW / 64));
+  const stepY = Math.max(1, Math.floor(imgH / 64));
+  const reds: number[] = [];
+  const greens: number[] = [];
+  const blues: number[] = [];
+  for (let py = 0; py < imgH; py += stepY) {
+    for (let px = 0; px < imgW; px += stepX) {
+      const idx = (py * imgW + px) * 4;
+      if (rgba[idx + 3]! < 200) continue;
+      reds.push(rgba[idx]!);
+      greens.push(rgba[idx + 1]!);
+      blues.push(rgba[idx + 2]!);
+    }
+  }
+  if (reds.length === 0) return null;
+  return (median(reds) << 16) | (median(greens) << 8) | median(blues);
+}
+
+/**
+ * Whether the embedded font can render EVERY character of EVERY word in a line.
+ * `covered` is the font's Unicode coverage set, or `null` when coverage could not
+ * be determined (then we assume renderable — best effort, never silently skip).
+ * A non-renderable line is left as scanned (no mask, no text) to avoid white
+ * zones and `.notdef` tofu.
+ */
+function lineIsRenderable(line: NativeOcrWord[], covered: Set<number> | null): boolean {
+  if (!covered) return true;
+  return line.every((word) => {
+    for (const ch of word.text) {
+      if (!covered.has(ch.codePointAt(0)!)) return false;
+    }
+    return true;
+  });
 }
 
 /**
@@ -200,7 +354,7 @@ function unionWordBox(line: NativeOcrWord[]): OcrWordBox {
  */
 export async function makeEditableOcrPdf(
   pdfBytes: Uint8Array,
-  options: MakeEditableOcrPdfOptions = {},
+  options: MakeEditableOcrPdfOptions = {}
 ): Promise<MakeEditableOcrPdfResult> {
   const { dpi = 144, force = false } = options;
 
@@ -209,13 +363,13 @@ export async function makeEditableOcrPdf(
   const pageTexts = await extractPlainText(pdfBytes);
   const targetPages = filterPagesByRange(
     (force ? pageTexts : pageTexts.filter((p) => p.text.trim().length === 0)).map(
-      (p) => p.pageNumber,
+      (p) => p.pageNumber
     ),
-    options.pageRange,
+    options.pageRange
   );
 
   if (targetPages.length === 0) {
-    return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0 };
+    return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, status: "noop" };
   }
 
   const scale = dpi / 72;
@@ -228,6 +382,23 @@ export async function makeEditableOcrPdf(
   let masksAdded = 0;
 
   try {
+    // Embed a real Unicode font ONCE for the document and read its EXACT coverage.
+    // Without a visible font we cannot lay editable text, and masking would only
+    // create white zones — so abort and restore the original bytes (no fake success).
+    const { fontObj, covered } = setupOcrFont(doc);
+    if (fontObj === 0) {
+      const error = "no visible font could be embedded";
+      engineLogger.warn("ocr-editable: " + error + "; leaving scan untouched");
+      return {
+        bytes: pdfBytes,
+        pagesProcessed: 0,
+        wordsAdded: 0,
+        masksAdded: 0,
+        status: "failed",
+        error,
+      };
+    }
+
     for (const pageNumber of targetPages) {
       const info = doc.pageInfo(pageNumber);
       const rotation = normalizeRotation(info.rotation);
@@ -257,13 +428,22 @@ export async function makeEditableOcrPdf(
       // A decode failure is non-fatal: masks then fall back to white.
       const background = decodePage(giga, png);
 
-      // 2a. Paint a background mask per line (BEFORE the text, so text is on top).
+      // 2a. Paint a background mask per RENDERABLE line (BEFORE the text, so text
+      //     is on top). A line the embedded font cannot render keeps its scanned
+      //     pixels — no mask, no text — so it never becomes a white zone or tofu.
+      const maskedLines: { line: NativeOcrWord[]; fill: number }[] = [];
       for (const line of lines) {
+        if (!lineIsRenderable(line, covered)) continue;
         const pixelBox = unionWordBox(line);
         const pdfBox = ocrWordToPdfBox(pixelBox, ctx);
         if (pdfBox.w < 0.5 || pdfBox.h < 0.5) continue;
 
-        const fill = sampleLineBackground(background, pdfBox, ctx) ?? WHITE_RGB;
+        // Per-line ring sample, then the whole-page background (dark scans stay
+        // dark — no white zone), then white only when no image could be decoded.
+        const fill =
+          sampleLineBackground(background, pdfBox, ctx) ??
+          samplePageBackground(background) ??
+          WHITE_RGB;
         // Pad the mask by ~10% of its height so anti-aliased glyph fringes from
         // the scan are fully covered (kept tight enough not to eat neighbours).
         const pad = Math.min(pdfBox.h * 0.1, 1.5);
@@ -277,39 +457,104 @@ export async function makeEditableOcrPdf(
             null,
             fill,
             0,
-            1,
+            1
           )
         ) {
           masksAdded += 1;
+          maskedLines.push({ line, fill });
         }
       }
 
-      // 2b. Lay the real OCR text on top of the masks.
-      const runs: { x: number; y: number; size: number; text: string; rotation: number }[] = [];
-      for (const line of lines) {
+      // 2b. Draw REAL VISIBLE text (render mode 0) on top of the masks, one run
+      //     per word, in the embedded Unicode font. The VISIBLE placement fits the
+      //     em-box to the bbox height (descenders inside the mask) and shrinks the
+      //     font to fit the bbox width (no overflow / double text). Only words whose
+      //     line mask succeeded are drawn. Ink colour is sampled from the scan
+      //     (black fallback) to preserve the original text colour.
+      for (const { line, fill } of maskedLines) {
         for (const word of line) {
-          const placement = ocrWordToPdfPlacement(
-            { left: word.x, top: word.y, width: word.w, height: word.h },
-            ctx,
-          );
-          if (placement.fontSize < 1) continue;
-          runs.push({
-            x: placement.x,
-            y: placement.y,
-            size: placement.fontSize,
-            text: word.text,
-            rotation: placement.rotation,
+          const wordRect = { left: word.x, top: word.y, width: word.w, height: word.h };
+          // Helvetica's AFM advances are exact for Liberation Sans ASCII runs.
+          // For non-ASCII text the core falls back to 556/1000 em and can badly
+          // underestimate wide Cyrillic/Greek glyphs, so use a conservative 1.2 em
+          // per non-ASCII code point and keep exact AFM widths for ASCII characters.
+          const hasNonAscii = [...word.text].some((char) => char.codePointAt(0)! > 0x7e);
+          const runWidthPerPt = hasNonAscii
+            ? [...word.text].reduce((width, char) => {
+                const codePoint = char.codePointAt(0)!;
+                return width + (codePoint > 0x7e ? 1.2 : giga.helveticaWidth(100, char) / 100);
+              }, 0)
+            : giga.helveticaWidth(100, word.text) / 100;
+          const placement = ocrWordToVisiblePlacement(wordRect, ctx, {
+            ascentRatio: OCR_FONT_ASCENT_RATIO,
+            descentRatio: OCR_FONT_DESCENT_RATIO,
+            runWidthPerPt,
           });
+          if (placement.fontSize < 1) {
+            const error = `visible font size below 1pt for "${word.text}" on page ${pageNumber}`;
+            engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
+            return {
+              bytes: pdfBytes,
+              pagesProcessed: 0,
+              wordsAdded: 0,
+              masksAdded: 0,
+              status: "failed",
+              error,
+            };
+          }
+          const ink = sampleInkColor(background, wordRect, fill) ?? BLACK_RGB;
+          const ok = doc.addText(
+            pageNumber,
+            placement.x,
+            placement.y,
+            placement.fontSize,
+            word.text,
+            fontObj,
+            ink,
+            1,
+            placement.rotation
+          );
+          if (!ok) {
+            // A mask is already painted; a missing run would leave a masked hole.
+            // Abort the WHOLE operation and restore the original bytes atomically
+            // (the in-memory doc is discarded by close()) — never a partial PDF.
+            const error = `addText failed for "${word.text}" on page ${pageNumber}`;
+            engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
+            return {
+              bytes: pdfBytes,
+              pagesProcessed: 0,
+              wordsAdded: 0,
+              masksAdded: 0,
+              status: "failed",
+              error,
+            };
+          }
+          wordsAdded += 1;
         }
       }
-      if (runs.length > 0) {
-        wordsAdded += doc.addTextLayer(pageNumber, runs);
+    }
+
+    // Finding (1): nothing renderable was baked → return the EXACT original bytes
+    // without a rewrite (no saveCompressed), with coherent zero counts.
+    if (wordsAdded === 0) {
+      if (masksAdded > 0) {
+        const error = "editable OCR painted masks without any visible text";
+        engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
+        return {
+          bytes: pdfBytes,
+          pagesProcessed: 0,
+          wordsAdded: 0,
+          masksAdded: 0,
+          status: "failed",
+          error,
+        };
       }
+      return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, status: "noop" };
     }
 
     const bytes = doc.saveCompressed();
 
-    engineLogger.info('ocr-editable: editable OCR text + background masks added', {
+    engineLogger.info("ocr-editable: editable OCR text + background masks added", {
       pagesProcessed,
       wordsAdded,
       masksAdded,
@@ -318,9 +563,51 @@ export async function makeEditableOcrPdf(
       outputBytes: bytes.byteLength,
     });
 
-    return { bytes, pagesProcessed, wordsAdded, masksAdded };
+    return { bytes, pagesProcessed, wordsAdded, masksAdded, status: "ok" };
   } finally {
     doc.close();
+  }
+}
+
+/** The document handle returned by `GigaPdfEngine.open`. */
+type OcrDoc = ReturnType<GigaPdfEngine["open"]>;
+
+/**
+ * Embed the bundled Liberation Sans TTF as a real Unicode (Identity-H Type0) font
+ * and read the EXACT coverage of the program we just added.
+ *
+ * Identification is by fontId diff (before vs after embed), NOT by family name: a
+ * source PDF may already embed a different program under the same `/BaseFont`
+ * (homonym), whose coverage would wrongly gate our lines. The new program is the
+ * one whose fontId was absent before. Only when `embedFont` deduplicated onto an
+ * existing identical program (no new fontId) do we fall back to the family name —
+ * which then refers to that same program.
+ *
+ * Returns `{ fontObj: 0, covered: null }` on any failure so the caller aborts
+ * safely. `covered` is `null` when coverage cannot be determined (caller assumes
+ * renderable — best effort, never silently skip everything).
+ */
+function setupOcrFont(doc: OcrDoc): { fontObj: number; covered: Set<number> | null } {
+  try {
+    const before = new Set(doc.embeddedFontsV2().map((f) => f.fontId));
+    const fontObj = doc.embedFont(OCR_FONT_FAMILY, loadBundledFontBytes("sans", "regular"));
+    if (fontObj === 0) return { fontObj: 0, covered: null };
+
+    const after = doc.embeddedFontsV2();
+    const added = after.filter((f) => !before.has(f.fontId));
+    const entry =
+      added.find((f) => f.baseFonts.includes(OCR_FONT_FAMILY)) ??
+      added[0] ??
+      after.find((f) => f.baseFonts.includes(OCR_FONT_FAMILY));
+    if (!entry) return { fontObj, covered: null };
+
+    const coverage = doc.webFontCoverage(entry.fontId);
+    return { fontObj, covered: coverage.length > 0 ? new Set(coverage) : null };
+  } catch (err) {
+    engineLogger.warn("ocr-editable: bundling the OCR font failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    return { fontObj: 0, covered: null };
   }
 }
 
@@ -343,7 +630,7 @@ function decodePage(engine: GigaPdfEngine, png: Uint8Array): DecodedPage | null 
 function sampleLineBackground(
   background: DecodedPage | null,
   pdfBox: { x: number; y: number; w: number; h: number },
-  ctx: PdfPlacementContext,
+  ctx: PdfPlacementContext
 ): number | null {
   if (!background) return null;
   const rect = pdfBoxToImageRect(pdfBox, {

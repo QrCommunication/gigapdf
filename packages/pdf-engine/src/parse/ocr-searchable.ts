@@ -19,10 +19,10 @@
  *      non-WinAnsi runs), so non-Latin OCR text is searchable too.
  */
 
-import { getEngine } from '../wasm';
-import { getOcrWords, scriptTokensToOcrModel } from '../ocr-engine';
-import { engineLogger } from '../utils/logger';
-import { extractPlainText } from './structured-text';
+import { getEngine } from "../wasm";
+import { getOcrWords, scriptTokensToOcrModel } from "../ocr-engine";
+import { engineLogger } from "../utils/logger";
+import { extractPlainText } from "./structured-text";
 
 export interface MakeSearchablePdfOptions {
   /** Render DPI for the OCR rasterisation. Defaults to 144. */
@@ -69,7 +69,7 @@ export interface MakeSearchablePdfOptions {
  */
 export function filterPagesByRange(
   pages: number[],
-  range?: { from: number; to: number },
+  range?: { from: number; to: number }
 ): number[] {
   if (!range) return pages;
   const lo = Math.min(range.from, range.to);
@@ -136,7 +136,7 @@ export interface PdfWordPlacement {
  */
 export function ocrWordToPdfPlacement(
   word: OcrWordBox,
-  ctx: PdfPlacementContext,
+  ctx: PdfPlacementContext
 ): PdfWordPlacement {
   const displayedWidth =
     ctx.rotation === 90 || ctx.rotation === 270 ? ctx.pageHeight : ctx.pageWidth;
@@ -175,14 +175,97 @@ export function ocrWordToPdfPlacement(
   }
 }
 
+/**
+ * Real font metrics + measured advance needed to place a VISIBLE OCR run so it
+ * stays inside its mask. `ascentRatio`/`descentRatio` are the face's ascent and
+ * |descent| divided by unitsPerEm; `runWidthPerPt` is the run's advance width per
+ * 1 pt of font size (e.g. `helveticaWidth(100, text) / 100` — exact for the
+ * metric-compatible bundled Liberation Sans).
+ */
+export interface VisiblePlacementMetrics {
+  ascentRatio: number;
+  descentRatio: number;
+  runWidthPerPt: number;
+}
+
+/**
+ * VISIBLE-specific OCR placement (counterpart of {@link ocrWordToPdfPlacement},
+ * which stays tuned for the INVISIBLE searchable layer and is left untouched).
+ *
+ * The invisible helper anchors the baseline at the bbox BOTTOM and sizes the font
+ * at 0.9·height — fine for search geometry, but for real glyphs the descenders
+ * then fall BELOW the mask and a wide run overflows the box. This helper instead:
+ *   - sizes the font so the full ascent+descent em-box fits the bbox HEIGHT
+ *     (`fontSize = heightPt / (ascentRatio + descentRatio)`);
+ *   - raises the baseline by `descent·fontSize` (plus vertical centring) so the
+ *     descenders sit at the bbox bottom, INSIDE the mask;
+ *   - conservatively shrinks the font when the measured advance would exceed the
+ *     bbox WIDTH. `addText` exposes no horizontal-scale (Tz) operand, so fitting
+ *     the width by reducing the font size is the safe available strategy — it
+ *     keeps the run inside the mask on BOTH axes (no overflow, no double text).
+ *
+ * The image→user-space mapping (incl. /Rotate) is identical to the searchable
+ * helper; only the baseline anchor and font size differ. Pure.
+ */
+export function ocrWordToVisiblePlacement(
+  word: OcrWordBox,
+  ctx: PdfPlacementContext,
+  metrics: VisiblePlacementMetrics
+): PdfWordPlacement {
+  const displayedWidth =
+    ctx.rotation === 90 || ctx.rotation === 270 ? ctx.pageHeight : ctx.pageWidth;
+  const scale = displayedWidth / ctx.imageWidth; // points per image pixel
+  const heightPt = word.height * scale;
+  const widthPt = word.width * scale;
+  const emRatio = metrics.ascentRatio + metrics.descentRatio;
+
+  // Vertical fit: the whole em-box (ascent + descent) fits the bbox height.
+  let fontSize = emRatio > 0 ? heightPt / emRatio : heightPt;
+  // Horizontal fit (conservative): shrink so the advance stays within the bbox.
+  if (metrics.runWidthPerPt > 0 && fontSize > 0) {
+    const advance = fontSize * metrics.runWidthPerPt;
+    if (advance > widthPt) fontSize *= widthPt / advance;
+  }
+
+  // Centre the (possibly shrunk) em-box vertically, then lift the baseline by the
+  // descent so descenders land on the bbox bottom rather than below it.
+  const glyphHeight = emRatio * fontSize;
+  const centreOffset = (heightPt - glyphHeight) / 2;
+  const baselineAboveBottom = metrics.descentRatio * fontSize + centreOffset; // pt
+  const baselinePy = word.top + word.height - baselineAboveBottom / scale;
+  const leftPx = word.left;
+
+  switch (ctx.rotation) {
+    case 90:
+      return { x: baselinePy * scale, y: leftPx * scale, fontSize, rotation: 90 };
+    case 180:
+      return {
+        x: ctx.pageWidth - leftPx * scale,
+        y: baselinePy * scale,
+        fontSize,
+        rotation: 180,
+      };
+    case 270:
+      return {
+        x: ctx.pageWidth - baselinePy * scale,
+        y: ctx.pageHeight - leftPx * scale,
+        fontSize,
+        rotation: 270,
+      };
+    default:
+      return {
+        x: leftPx * scale,
+        y: ctx.pageHeight - baselinePy * scale,
+        fontSize,
+        rotation: 0,
+      };
+  }
+}
+
 /** Normalise a rotation angle to 0|90|180|270. */
 function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
-  const wrapped = ((Math.round(angle / 90) * 90) % 360 + 360) % 360;
-  return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as
-    | 0
-    | 90
-    | 180
-    | 270;
+  const wrapped = (((Math.round(angle / 90) * 90) % 360) + 360) % 360;
+  return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as 0 | 90 | 180 | 270;
 }
 
 // Recognition moved host-side: there is no longer a per-script model registry to
@@ -199,7 +282,7 @@ function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
  */
 export async function makeSearchablePdf(
   pdfBytes: Uint8Array,
-  options: MakeSearchablePdfOptions = {},
+  options: MakeSearchablePdfOptions = {}
 ): Promise<MakeSearchablePdfResult> {
   const { dpi = 144, force = false } = options;
 
@@ -208,9 +291,9 @@ export async function makeSearchablePdf(
   const pageTexts = await extractPlainText(pdfBytes);
   const targetPages = filterPagesByRange(
     (force ? pageTexts : pageTexts.filter((p) => p.text.trim().length === 0)).map(
-      (p) => p.pageNumber,
+      (p) => p.pageNumber
     ),
-    options.pageRange,
+    options.pageRange
   );
 
   if (targetPages.length === 0) {
@@ -258,7 +341,7 @@ export async function makeSearchablePdf(
         if (word.text.trim().length === 0) continue;
         const placement = ocrWordToPdfPlacement(
           { left: word.x, top: word.y, width: word.w, height: word.h },
-          ctx,
+          ctx
         );
         if (placement.fontSize < 1) continue;
         runs.push({
@@ -278,7 +361,7 @@ export async function makeSearchablePdf(
 
     const bytes = doc.saveCompressed();
 
-    engineLogger.info('ocr-searchable: invisible text layer added', {
+    engineLogger.info("ocr-searchable: invisible text layer added", {
       pagesProcessed,
       wordsAdded,
       dpi,

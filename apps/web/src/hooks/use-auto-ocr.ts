@@ -82,7 +82,9 @@ export interface UseAutoOcrOptions {
   /**
    * Optional toast/notification bridge. When provided, the hook calls
    * `onNotify("start")` before OCR begins and `onNotify("complete")` after
-   * success, or `onNotify("error", message)` on failure. The host component
+   * success, or `onNotify("error", message)` on failure. A result with zero
+   * words added (unchanged blob) counts as a failure: it is reported via
+   * `onNotify("error", …)` and `onApplied` is NOT called. The host component
    * maps these to Ant Design `message.info` / `message.success` / `message.error`.
    */
   onNotify?: (event: "start" | "complete" | "error", detail?: string) => void;
@@ -173,6 +175,22 @@ export function useAutoOcr({
         });
 
         if (cancelled) return;
+
+        // Réponse 200 mais X-Ocr-Words-Added: 0 (échec embed, scripts non
+        // couverts…) : le blob est inchangé. Ne JAMAIS l'adopter comme un
+        // succès — notifier l'absence de texte éditable. `attemptedDocRef`
+        // reste posé : pas de retry automatique, le dialog manuel est le repli.
+        if (result.wordsAdded <= 0) {
+          clientLogger.warn("[useAutoOcr] Editable OCR produced no text — blob not applied", {
+            pagesProcessed: result.pagesProcessed,
+            wordsAdded: result.wordsAdded,
+          });
+          onNotify?.(
+            "error",
+            "OCR produced no editable text (0 words added) — the document was left unchanged. Try the manual OCR dialog."
+          );
+          return;
+        }
 
         clientLogger.info("[useAutoOcr] Editable OCR complete", {
           pagesProcessed: result.pagesProcessed,

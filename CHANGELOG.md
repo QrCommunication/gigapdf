@@ -33,6 +33,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.76] - 2026-12-15
+
+### Fixed
+
+- **Scanned PDF OCR no longer covers the page with giant duplicate text.** The
+  parser now preserves each run's rendering mode, stroke colour and fill alpha.
+  Searchable OCR layers remain invisible but selectable in the editor, and the
+  engine 0.126.11 rasterizer honours invisible `3 Tr` text while preserving its
+  advance.
+- **Editable OCR exports real visible text.** The editable pipeline embeds
+  Liberation Sans and writes visible `0 Tr` glyphs after the line masks, with
+  the original placement, rotation and sampled ink colour. Lines whose scripts
+  are not covered by the font keep their original scanned pixels instead of
+  being replaced by blank masks or missing glyphs. Text rendering modes 0/1/2/3
+  also fix stroke-only and faux-bold text in existing PDFs.
+- **No more false OCR success.** Automatic and manual editable OCR now check the
+  number of words actually added. A zero-word result leaves the document
+  unchanged and reports that no editable text could be produced instead of
+  applying/downloading the blob and announcing completion.
+
 ## [1.28.75] - 2026-12-15
 
 ### Fixed

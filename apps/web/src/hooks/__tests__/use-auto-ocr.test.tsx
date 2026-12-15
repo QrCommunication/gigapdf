@@ -64,7 +64,7 @@ beforeEach(() => {
     blob: new Blob(["%PDF-ocr"], { type: "application/pdf" }),
     pagesProcessed: 3,
     wordsAdded: 42,
-    masksApplied: 3,
+    masksAdded: 3,
   });
 });
 
@@ -179,7 +179,7 @@ describe("useAutoOcr — un seul essai par documentId", () => {
       () =>
         new Promise<boolean>((resolve) => {
           gate.release = () => resolve(true);
-        }),
+        })
     );
 
     const options = baseOptions({ pages: imageOnlyPages(3) });
@@ -199,5 +199,93 @@ describe("useAutoOcr — un seul essai par documentId", () => {
     await waitFor(() => {
       expect(options.onApplied).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Résultat sans texte éditable (wordsAdded = 0) : pas de faux succès
+// ---------------------------------------------------------------------------
+
+describe("useAutoOcr — OCR terminé sans aucun mot ajouté (wordsAdded = 0)", () => {
+  beforeEach(() => {
+    // Réponse 200 mais X-Ocr-Words-Added: 0 (échec embed / scripts non couverts) :
+    // le blob renvoyé est inchangé, il ne doit PAS être adopté comme un succès.
+    mockMakeEditable.mockResolvedValue({
+      blob: new Blob(["%PDF-unchanged"], { type: "application/pdf" }),
+      pagesProcessed: 3,
+      wordsAdded: 0,
+      masksAdded: 0,
+    });
+  });
+
+  it("n'applique PAS le blob et ne notifie PAS 'complete' quand wordsAdded est 0", async () => {
+    const options = baseOptions();
+
+    renderHook(() => useAutoOcr(options));
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(options.onNotify).toHaveBeenCalledWith("error", expect.any(String));
+    });
+
+    expect(options.onApplied).not.toHaveBeenCalled();
+    expect(options.onNotify).not.toHaveBeenCalledWith("complete");
+  });
+
+  it("notifie honnêtement qu'aucun texte éditable n'a pu être produit", async () => {
+    const options = baseOptions();
+
+    renderHook(() => useAutoOcr(options));
+
+    await waitFor(() => {
+      expect(options.onNotify).toHaveBeenCalledWith(
+        "error",
+        expect.stringMatching(/no editable text/i)
+      );
+    });
+  });
+
+  it("ne relance PAS l'auto-OCR après un résultat à 0 mot (pas de boucle)", async () => {
+    const options = baseOptions();
+    const { rerender } = renderHook((props) => useAutoOcr(props), {
+      initialProps: options,
+    });
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(options.onNotify).toHaveBeenCalledWith("error", expect.any(String));
+    });
+
+    // L'hydratation lazy remplace `pages` (toujours image-only) : aucun retry.
+    rerender({ ...options, pages: imageOnlyPages(3) });
+    rerender({ ...options, pages: imageOnlyPages(3) });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    expect(options.onApplied).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Erreurs existantes préservées
+// ---------------------------------------------------------------------------
+
+describe("useAutoOcr — échec du service OCR", () => {
+  it("notifie 'error' avec le message et n'applique pas le blob quand makeEditable rejette", async () => {
+    mockMakeEditable.mockRejectedValue(new Error("OCR service crashed"));
+    const options = baseOptions();
+
+    renderHook(() => useAutoOcr(options));
+
+    await waitFor(() => {
+      expect(options.onNotify).toHaveBeenCalledWith("error", "OCR service crashed");
+    });
+
+    expect(options.onApplied).not.toHaveBeenCalled();
+    expect(options.onNotify).not.toHaveBeenCalledWith("complete");
   });
 });

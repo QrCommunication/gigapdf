@@ -92,6 +92,8 @@ function scriptToChoice(info: DocumentLanguageInfo | undefined): ScriptChoice | 
  *     colour and a REAL, visible OCR text run is laid on top, so the recognized
  *     text can be edited in the editor (no scan showing through).
  * The "searchable"/"editable" results replace the live document via onApplied.
+ * An editable result with zero words added (unchanged blob) is never applied:
+ * the dialog stays open and shows an error instead.
  * Higher DPI (200/300) takes longer but recovers low-resolution scans better.
  */
 export function OcrDialog({
@@ -124,6 +126,9 @@ export function OcrDialog({
   const makeEditable = useMakeEditableOcrPdf();
   const availabilityCheck = useIsOcrAvailable();
   const [available, setAvailable] = useState<boolean | null>(null);
+  // Résultat editable à 0 mot (échec embed / scripts non couverts) : le blob
+  // renvoyé est inchangé — erreur affichée dans le dialog, sans appliquer ni fermer.
+  const [editableNoText, setEditableNoText] = useState(false);
 
   // Probe availability once per opening.
   useEffect(() => {
@@ -152,6 +157,7 @@ export function OcrDialog({
       ocr.reset();
       makeSearchable.reset();
       makeEditable.reset();
+      setEditableNoText(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -183,6 +189,7 @@ export function OcrDialog({
     if (!currentFile || available === false || busy) return;
 
     if (isBinaryMode) {
+      setEditableNoText(false);
       // Restrict the OCR engine to the chosen writing system's bundled model(s).
       const scripts = SCRIPTS_FOR_CHOICE[script];
       // Handwriting recognition is Latin-only — never send it for other scripts.
@@ -200,6 +207,13 @@ export function OcrDialog({
               file: currentFile,
               options: { dpi, scripts, handwriting: useHandwriting, pageRange },
             });
+      // Réponse 200 mais X-Ocr-Words-Added: 0 en mode editable : le blob est
+      // inchangé. Ne jamais l'appliquer/le télécharger comme un succès — le
+      // dialog reste ouvert avec une erreur honnête (même garde que useAutoOcr).
+      if (outputMode === "editable" && result.wordsAdded <= 0) {
+        setEditableNoText(true);
+        return;
+      }
       if (onApplied) {
         // Hand the OCR'd binary to the editor so it replaces the live document
         // (and gets persisted + re-parsed), exactly like the watermark flow.
@@ -484,6 +498,12 @@ export function OcrDialog({
           {makeEditable.isError && (
             <p className="text-destructive text-sm">
               {(makeEditable.error as Error)?.message ?? t("editableFailed")}
+            </p>
+          )}
+          {editableNoText && (
+            <p className="text-destructive text-sm">
+              L'OCR n'a produit aucun texte éditable (0 mot ajouté) — le document est inchangé.
+              Essayez un autre script ou une qualité (DPI) supérieure.
             </p>
           )}
           {ocr.data && (
