@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.88] - 2026-12-15
+
+### Fixed
+
+- **Type 3 pattern opacity is stable across overlapping marks.** Library
+  0.126.18 paints shading and tiling patterns through the `d1` coverage mask, so
+  translucent repeated marks no longer darken each other. No workflow or UI
+  change is required.
+
 ## [1.28.87] - 2026-12-15
 
 ### Fixed

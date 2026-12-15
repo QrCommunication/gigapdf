@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.88",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Translucent Type 3 shading and tiling patterns now composite through the glyph coverage mask. Overlapping d1 marks preserve the intended colour and opacity instead of darkening repeatedly.",
+      },
+    ],
+  },
+  {
     version: "1.28.87",
     date: "2026-12-15",
     type: "patch",
