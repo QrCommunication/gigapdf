@@ -57,6 +57,10 @@ documents/versions).
 - The real text is drawn on top as **live, editable text** in its embedded
   font and true colour — there is no flattened text image and no colour mask,
   so editing works directly over any background (gradients included).
+- Outline-font text clipping modes 4..7 accumulate glyph outlines throughout
+  each `BT`/`ET` object and apply the intersection at `ET`. The no-text background
+  renderer preserves these clips for subsequent images and vectors; Type 3 fonts
+  use their distinct rule where only mode 3 suppresses the charproc.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

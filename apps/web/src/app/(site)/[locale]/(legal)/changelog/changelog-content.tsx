@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.84",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Text-clipped images, vectors and page backgrounds now render correctly in PDF text modes 4 through 7. Glyph outlines accumulate through each text object, existing clips are preserved, and Type 3 fonts follow their specific rendering rule.",
+      },
+    ],
+  },
+  {
     version: "1.28.83",
     date: "2026-12-15",
     type: "patch",

@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.84] - 2026-12-15
+
+### Fixed
+
+- **Text-clipped artwork renders correctly.** Library 0.126.14 implements PDF
+  text rendering modes 4..7 with glyph accumulation across `BT`/`ET`, existing
+  path clips and `q`/`Q`. No-text page backgrounds retain the text clip for
+  subsequent images/vectors, and Type 3 charprocs follow their distinct ISO
+  rendering rule. No workflow or UI change is required.
+
 ## [1.28.83] - 2026-12-15
 
 ### Fixed
