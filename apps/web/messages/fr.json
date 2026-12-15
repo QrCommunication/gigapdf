@@ -2096,6 +2096,17 @@
       "dialogCancel": "Annuler",
       "saveFailed": "Sauvegarde impossible : la restauration est annulée. Sauvegardez le document puis réessayez."
     },
+    "ocrLineEdit": {
+      "saveFailed": "Impossible d’enregistrer cette ligne OCR. Le scan d’origine a été restauré ; réessayez.",
+      "rejection": {
+        "nonLatin": "Cette édition locale prend actuellement en charge le texte latin uniquement. Aucune partie du scan n’a été modifiée.",
+        "multiline": "Le texte de remplacement tient sur plusieurs lignes. Une seule ligne OCR peut être remplacée à la fois ; le scan d’origine a été restauré.",
+        "rotated": "Les pages dont le drapeau /Rotate est pivoté ne sont pas encore modifiables localement. Aucune partie du scan n’a été modifiée.",
+        "empty": "La ligne de remplacement ne peut pas être vide. Le scan d’origine a été restauré.",
+        "fontUnavailable": "Impossible de charger la police d’édition. Vérifiez votre connexion puis réessayez ; aucune partie du scan n’a été modifiée.",
+        "unsupported": "Cette ligne OCR ne peut pas être modifiée en toute sécurité. Aucune partie du scan n’a été modifiée."
+      }
+    },
     "shortcuts": {
       "hint": "Appuyez sur ? pour voir les raccourcis clavier"
     },

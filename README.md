@@ -227,7 +227,10 @@ The self-hosted version uses the exact same code base.
   Tesseract, no third-party service): a dozen printed scripts — Latin, Cyrillic,
   Arabic, Hebrew, Indic (Devanagari, Tamil, Telugu, Kannada) and CJK — plus
   opt-in Latin (French included), Cyrillic and Greek handwriting; with a
-  "searchable PDF" mode that adds an invisible text layer to image-only pages
+  "searchable PDF" mode that adds an invisible text layer to image-only pages;
+  double-click a recognized line to edit it visibly while preserving the rest
+  of the scan (lines may be inclined at any angle in degrees; replacement text
+  currently supports Latin scripts)
 - Conversion (HTML → PDF, URL → PDF; Word, Excel, PowerPoint and OpenDocument
   ⇄ PDF — import `.doc`/`.docx`/`.xls`/`.xlsx`/`.ppt`/`.pptx`/`.odt`/`.ods`/`.odp`/`.rtf`/`.md`/`.csv`/`.txt`/`.html`,
   export DOCX/XLSX/PPTX/ODT/ODP/RTF/HTML/Markdown/text and EPUB; images ⇄ PDF;

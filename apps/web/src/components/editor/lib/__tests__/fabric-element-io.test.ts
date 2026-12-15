@@ -1090,3 +1090,58 @@ describe("mapLineEditToSingleRun", () => {
     ).toBeNull();
   });
 });
+
+// --- OCR invisible layer (PDF Tr 3): the renderer stamps data.renderingMode;
+// the serialiser must hand it back on style so an invisible OCR run survives
+// edit/save/reload without becoming visible fill text.
+describe("fabricObjectToElement — renderingMode round-trip", () => {
+  function ocrTextStub(data: Record<string, unknown>): FabricObjectWithData {
+    return fabricStub({
+      type: "i-text",
+      text: "Texte OCR",
+      fontSize: 12,
+      fontFamily: "Helvetica",
+      fill: "#000000",
+      data: {
+        elementId: "ocr1",
+        type: "text",
+        originalFont: "Helvetica",
+        ...data,
+      },
+    } as unknown as Partial<FabricObjectWithData> & {
+      type?: string;
+      text?: string;
+    });
+  }
+
+  it("restores style.renderingMode=3 from data.renderingMode (invisible OCR run)", () => {
+    const el = fabricObjectToElement(
+      ocrTextStub({ renderingMode: 3, isOcrInvisible: true }),
+    ) as TextElement;
+    expect(el.type).toBe("text");
+    expect(el.style.renderingMode).toBe(3);
+  });
+
+  it("restores style.renderingMode=0 for a visible run", () => {
+    const el = fabricObjectToElement(
+      ocrTextStub({ renderingMode: 0, isOcrInvisible: false }),
+    ) as TextElement;
+    expect(el.style.renderingMode).toBe(0);
+  });
+
+  it("preserves non-zero visible modes (stroke-only Tr 1)", () => {
+    const el = fabricObjectToElement(
+      ocrTextStub({ renderingMode: 1 }),
+    ) as TextElement;
+    expect(el.style.renderingMode).toBe(1);
+  });
+
+  it("omits renderingMode for legacy objects without the metadata (shape unchanged)", () => {
+    const el = fabricObjectToElement(ocrTextStub({})) as TextElement;
+    expect(el.style.renderingMode).toBeUndefined();
+    // The rest of the text serialisation is untouched.
+    expect(el.content).toBe("Texte OCR");
+    expect(el.style.fontFamily).toBe("Helvetica");
+    expect(el.style.fontSize).toBe(12);
+  });
+});

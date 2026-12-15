@@ -64,8 +64,22 @@ export function isTextElement(element: Element): element is TextElement {
 }
 
 /**
+ * Whether a text run is invisible (PDF text rendering mode 3, ISO 32000-1
+ * §9.3.6) — the searchable OCR layer painted over untouched scan pixels.
+ * Generic find & replace must never propose nor execute a replacement on such
+ * a run: rewriting its content would diverge the searchable text from the
+ * pixels. Only the dedicated OCR line edit session may replace invisible
+ * runs. Mirrors the engine-side fail-closed guard in apply-operations.
+ */
+export function isInvisibleTextRun(element: TextElement): boolean {
+  return element.style.renderingMode === 3;
+}
+
+/**
  * Find every occurrence of `needle` across the text elements of every page,
  * in document order (page, then element order, then offset within content).
+ * Invisible OCR runs (Tr3) are excluded: a generic replacement must never be
+ * proposed on them (see {@link isInvisibleTextRun}).
  *
  * Returns an empty array for an empty / whitespace-only needle so the caller
  * can short-circuit without special-casing.
@@ -86,6 +100,7 @@ export function findOccurrences(
 
     for (const element of page.elements) {
       if (!isTextElement(element)) continue;
+      if (isInvisibleTextRun(element)) continue;
 
       const content = element.content;
       const haystack = caseSensitive ? content : content.toLowerCase();
@@ -168,7 +183,9 @@ export interface ReplacedContent {
 /**
  * Compute the "replace all" result for the whole document: one entry per text
  * element that contained at least one match, with its fully-replaced content.
- * The caller applies each via the normal element-update bake flow.
+ * The caller applies each via the normal element-update bake flow. Invisible
+ * OCR runs (Tr3) are skipped entirely — generic replacement never rewrites
+ * them (see {@link isInvisibleTextRun}).
  *
  * Replacing left-to-right with a running cursor means an empty needle is a
  * no-op (guarded by findOccurrences) and overlapping/self-similar replacements
@@ -191,6 +208,7 @@ export function replaceAllInDocument(
 
     for (const element of page.elements) {
       if (!isTextElement(element)) continue;
+      if (isInvisibleTextRun(element)) continue;
 
       const content = element.content;
       const haystack = caseSensitive ? content : content.toLowerCase();

@@ -33,6 +33,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.82] - 2026-12-15
+
+### Added
+
+- **Edit one visible line on a searchable scan.** Double-click an invisible OCR
+  run to edit the whole recognized line over a locally sampled background mask.
+  Escape restores the exact original objects without any network write. Commit
+  flushes pending edits first, removes only the line's invisible runs and adopts
+  the baked PDF immediately; failures restore the scan without adopting bytes.
+  Lines and fragments can use arbitrary angles in degrees: grouping follows the
+  angled baseline, the mask is an oriented polygon and the replacement keeps the
+  same angle. Latin replacement text and `/Rotate=0` pages are supported, with
+  honest messages for unsupported input. Works in single-page and continuous
+  views, including segmented OCR runs and native Fabric 7 double-clicks.
+
+### Fixed
+
+- Preserve `renderingMode` through Fabric round-trips and keep Tr3 fragments
+  invisible, individually selectable and editable only through the dedicated OCR
+  session. Normalize sampled `rgb()` colours before binary painting and preserve
+  the Web-to-PDF rotation sign. Proxy `/api/v1` through Next outside nginx for
+  parity with deployed development/self-hosted setups.
+- Carry OCR metadata through both dedicated and generic delete operations and
+  detect Tr3 from the engine snapshot, so stale indexes fail closed instead of
+  redacting scan pixels. Unsupported generic Tr3 updates no longer poison the
+  pending save queue or block unrelated valid operations. Generic find/replace
+  excludes invisible OCR runs, leaving the dedicated line session as their only
+  editing path. Reject pasted line breaks in the single-line editor.
+- Load the actual Liberation Sans font before preview measurement, restore only
+  live session objects after a canvas rebuild, and make reparse part of the
+  commit before adopting bytes or scene graph. A failed reparse restores the
+  original line without a partial save. Successful commits now record coherent
+  undo history and never leave a sealed session blocking the next edit.
+
 ## [1.28.81] - 2026-12-15
 
 ### Fixed

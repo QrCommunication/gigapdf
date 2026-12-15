@@ -51,6 +51,7 @@ import { extractPlainText } from "../../src/parse/structured-text";
 import { parseDocument } from "../../src/parse/parser";
 import { detectLegacyOcrOverlay } from "../../src/parse/legacy-ocr";
 import { applyOperations } from "../../src/render/apply-operations";
+import { engineLogger } from "../../src/utils/logger";
 import { ocrWordToPdfBox, type OcrWordBox } from "../../src/parse/ocr-blocks";
 import type { PdfPlacementContext } from "../../src/parse/ocr-searchable";
 // Pure, type-only helper shared with the editor UI (no runtime dependency).
@@ -180,6 +181,62 @@ describe("OCR line edit — real-WASM engine proof", () => {
     expect(commit).toEqual({ ok: false, reason: "rotated-page" });
   }, 120_000);
 
+  it("bakes a -7 degree line with an oriented mask and no pixel changes outside its bounds", async () => {
+    const scanBytes = await buildScan(hoisted.words);
+    const searchable = await makeSearchablePdf(scanBytes, { dpi: 144 });
+    const beforeRuns = await extractTextElements(searchable.bytes, 1);
+    const seed = beforeRuns.find((r) => r.content === "Delta")!;
+    const line = collectOcrLineRuns(beforeRuns, seed).map((run) => ({
+      ...run,
+      transform: { ...run.transform, rotation: -7 },
+    }));
+    const commit = buildOcrLineCommit(line, "Rotated edit", { pageNumber: 1 });
+    expect(commit.ok).toBe(true);
+    if (!commit.ok) return;
+    expect(commit.rotation).toBe(-7);
+    const maskOperation = commit.operations.at(-2)!.element as ShapeElement;
+    expect(maskOperation.shapeType).toBe("path");
+    expect(maskOperation.geometry.pathData).toMatch(/^M /);
+
+    const result = await applyOperations(
+      searchable.bytes,
+      commit.operations as unknown as ElementOperation[],
+    );
+    const afterRuns = await extractTextElements(result.bytes, 1);
+    const visible = afterRuns.filter((run) => run.style.renderingMode !== 3);
+    expect(visible).toHaveLength(1);
+    expect(visible[0]!.content).toBe("Rotated edit");
+    expect(visible[0]!.transform.rotation).toBeCloseTo(-7, 1);
+
+    const before = await renderRgba(searchable.bytes);
+    const after = await renderRgba(result.bytes);
+    const m = commit.maskBounds;
+    const left = Math.floor(m.x * 2);
+    const top = Math.floor(m.y * 2);
+    const right = Math.ceil((m.x + m.width) * 2);
+    const bottom = Math.ceil((m.y + m.height) * 2);
+    let changedOutside = 0;
+    let changedInside = 0;
+    for (let py = 0; py < before.height; py++) {
+      for (let px = 0; px < before.width; px++) {
+        const index = (py * before.width + px) * 4;
+        let different = false;
+        for (let channel = 0; channel < 4; channel++) {
+          if (before.rgba[index + channel] !== after.rgba[index + channel]) {
+            different = true;
+            break;
+          }
+        }
+        if (!different) continue;
+        const inside = px >= left && px < right && py >= top && py < bottom;
+        if (inside) changedInside++;
+        else changedOutside++;
+      }
+    }
+    expect(changedInside).toBeGreaterThan(0);
+    expect(changedOutside).toBe(0);
+  }, 180_000);
+
   it("edits ONE invisible line: pixels frozen outside the mask, mask+glyphs inside, others intact", async () => {
     const scanBytes = await buildScan(hoisted.words);
     const searchable = await makeSearchablePdf(scanBytes, { dpi: 144 });
@@ -280,5 +337,84 @@ describe("OCR line edit — real-WASM engine proof", () => {
         Math.abs(el.bounds.height - m.height) < 1
     );
     expect(mask, "white mask rectangle at the line bbox").toBeDefined();
+  }, 180_000);
+});
+
+describe("generic Tr3 update — queue-poison regression (skip, never redact)", () => {
+  it("a non-expressible Tr3 update is skipped with a warning; the valid batch op still applies; scan pixels untouched", async () => {
+    const scanBytes = await buildScan(hoisted.words);
+    const searchable = await makeSearchablePdf(scanBytes, { dpi: 144 });
+    const runs = await extractTextElements(searchable.bytes, 1);
+    const delta = runs.find((r) => r.content === "Delta")!;
+    const zeta = runs.find((r) => r.content === "Zeta")!;
+
+    // Generic update `replaceText` cannot express (colour change) on a Tr3 run.
+    // Throwing here would poison the editor's op queue: the op is kept and
+    // replayed on every save, blocking even unrelated edits.
+    const invalidUpdate = {
+      action: "update",
+      pageNumber: 1,
+      element: {
+        ...delta,
+        content: "Hacked",
+        style: { ...delta.style, color: "#ff0000" },
+      },
+      oldBounds: delta.bounds,
+    };
+    // Valid op in the SAME batch: lossless in-place delete of another Tr3 run.
+    const validDelete = {
+      action: "delete",
+      pageNumber: 1,
+      element: {
+        type: "text",
+        elementId: zeta.elementId,
+        bounds: zeta.bounds,
+        index: zeta.index,
+        style: { renderingMode: 3 },
+      },
+    };
+
+    const warnSpy = vi.spyOn(engineLogger, "warn").mockImplementation(() => {});
+    try {
+      const result = await applyOperations(
+        searchable.bytes,
+        [invalidUpdate, validDelete] as unknown as ElementOperation[]
+      );
+
+      // The batch RESOLVES (no throw → no queue poison) and never redacts.
+      expect(result.redactionTargetsCount).toBe(0);
+      expect(result.redactionsApplied).toBe(0);
+      // The valid op applied; the skipped update produced no add/replace.
+      expect(result.inPlaceRemoved).toBe(1);
+      expect(result.inPlaceReplaced).toBe(0);
+      expect(result.addsApplied).toBe(0);
+
+      // The invisible target run is untouched: not edited, not made visible.
+      const after = await extractTextElements(result.bytes, 1);
+      const stillDelta = after.find((r) => r.content === "Delta");
+      expect(stillDelta).toBeDefined();
+      expect(stillDelta!.style.renderingMode).toBe(3);
+      expect(after.find((r) => r.content === "Hacked")).toBeUndefined();
+      // The valid delete took effect.
+      expect(after.find((r) => r.content === "Zeta")).toBeUndefined();
+
+      // Exactly one explicit engine warning for the skipped update.
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0]![0]).toContain("invisible OCR");
+
+      // Pixel proof: skipping the update + deleting an INVISIBLE run changes
+      // nothing visually — the scan is byte-for-byte identical at raster level.
+      const before = await renderRgba(searchable.bytes);
+      const afterImg = await renderRgba(result.bytes);
+      expect(afterImg.width).toBe(before.width);
+      expect(afterImg.height).toBe(before.height);
+      let changed = 0;
+      for (let i = 0; i < before.rgba.length; i++) {
+        if (before.rgba[i] !== afterImg.rgba[i]) changed++;
+      }
+      expect(changed).toBe(0);
+    } finally {
+      warnSpy.mockRestore();
+    }
   }, 180_000);
 });

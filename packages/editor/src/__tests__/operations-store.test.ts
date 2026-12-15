@@ -141,6 +141,21 @@ describe("useOperationsStore", () => {
     expect((op?.element as { index?: number }).index).toBe(7);
   });
 
+  it("queueDelete preserves invisible OCR metadata from the source element", () => {
+    const store = useOperationsStore.getState();
+    const source = {
+      ...makeTextElement("ocr-run"),
+      style: { renderingMode: 3 },
+    } as Element;
+    store.queueDelete(2, "ocr-run" as UUID, BOUNDS, 7, source);
+
+    const [op] = useOperationsStore.getState().peek();
+    expect(op?.element).toMatchObject({
+      type: "text",
+      style: { renderingMode: 3 },
+    });
+  });
+
   it("queueDelete omits index entirely when not provided", () => {
     const store = useOperationsStore.getState();
     store.queueDelete(3, "added-id" as UUID, BOUNDS);

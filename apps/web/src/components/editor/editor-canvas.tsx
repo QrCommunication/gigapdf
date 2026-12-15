@@ -53,6 +53,19 @@ import {
   commitParagraphSession,
   refreshParagraphSessionAfterCommit,
 } from "./lib/fabric-element-io";
+import {
+  beginOcrLineEditSession,
+  getOcrLineEditSessionData,
+  restoreOcrLineEditSession,
+  sealOcrLineEditSession,
+  type OcrLineEditSessionData,
+  type OcrLineEditSessionRejection,
+} from "./lib/ocr-line-session";
+import { collectOcrLineRuns } from "./lib/ocr-line";
+// Real browser FontFace for the session preview — same bundled Liberation
+// Sans face the engine embeds at bake time (identical metrics, no serif
+// fallback drift between the on-screen width and the baked replacement).
+import { ensureOcrLineFontLoaded } from "./lib/ocr-line-font";
 // Word-like partial formatting: shared char-style mappers (model <-> Fabric)
 // reused so setSelectionStyles / selection-style aggregation map fields the
 // same way the renderer and serialiser do.
@@ -485,6 +498,13 @@ export interface EditorCanvasProps {
    * selection instead of the whole element.
    */
   onTextSelectionStyleChanged?: (style: Partial<TextStyle> | null) => void;
+  /** Commit one visible replacement for a line of invisible OCR runs. */
+  onOcrLineEditCommit?: (
+    newText: string,
+    session: OcrLineEditSessionData,
+  ) => Promise<void>;
+  /** Report an OCR line that cannot be edited without risking the scan pixels. */
+  onOcrLineEditRejected?: (reason: OcrLineEditSessionRejection) => void;
   /** Callback pour changement de zoom */
   onZoomChanged?: (zoom: number) => void;
   /** Callback appelé lorsque le canvas est prêt avec les méthodes exposées */
@@ -978,6 +998,8 @@ export function EditorCanvas({
   onInkDrawn,
   onSelectionChanged,
   onTextSelectionStyleChanged,
+  onOcrLineEditCommit,
+  onOcrLineEditRejected,
   onZoomChanged,
   onCanvasReady,
   onHyperlinkClick,
@@ -1061,6 +1083,10 @@ export function EditorCanvas({
   const onElementRemovedRef = useRef(onElementRemoved);
   const onSelectionChangedRef = useRef(onSelectionChanged);
   const onTextSelectionStyleChangedRef = useRef(onTextSelectionStyleChanged);
+  const onOcrLineEditCommitRef = useRef(onOcrLineEditCommit);
+  const onOcrLineEditRejectedRef = useRef(onOcrLineEditRejected);
+  onOcrLineEditCommitRef.current = onOcrLineEditCommit;
+  onOcrLineEditRejectedRef.current = onOcrLineEditRejected;
   const onZoomChangedRef = useRef(onZoomChanged);
   const onHyperlinkClickRef = useRef(onHyperlinkClick);
   const onRedactionMarksChangedRef = useRef(onRedactionMarksChanged);
@@ -1146,6 +1172,8 @@ export function EditorCanvas({
   // handler mouse:down est enregistré UNE seule fois à l'init de Fabric
   // (closure stale sans ref, même pattern que toolRef/strokeColorRef).
   const pageElements = page?.elements;
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const documentDefaultFontFamily = useMemo(
     () => getDocumentDefaultFontFamily(pageElements),
     [pageElements],
@@ -1582,6 +1610,15 @@ export function EditorCanvas({
   // the style change is forwarded for the PDF bake even when `content` is
   // unchanged. A Set keyed by elementId (idempotent — one forward per element).
   const selectionStyleDirtyRef = useRef<Set<string>>(new Set());
+  const openOcrLineEditSessionRef = useRef<
+    ((obj: FabricObjectWithData) => Promise<FabricObject | null>) | null
+  >(null);
+  // Set when an OCR line commit succeeds: the post-commit history entry must
+  // be captured AFTER the bake reload (loadPage with the new raster + fresh
+  // scene), never on the sealed-session canvas — that snapshot would carry
+  // the OLD background without the line (session/mask are excludeFromExport)
+  // and redo would repaint a stale raster over the baked one.
+  const pendingOcrBakeHistoryRef = useRef(false);
 
   // Sauvegarder l'état dans l'historique
   // Utilise historyIndexRef pour éviter une closure stale (sinon saveHistory est
@@ -1835,6 +1872,182 @@ export function EditorCanvas({
     [removeHideMask, sampleBackgroundUnder],
   );
 
+  const openOcrLineEditSession = useCallback(
+    async (obj: FabricObjectWithData): Promise<FabricObject | null> => {
+      // EVERY refusal path must release the member's Fabric inline editing:
+      // the invisible Tr3 IText was already entered by the double-click, and
+      // leaving it editing keeps its hidden textarea focused — it silently
+      // captures every keystroke. Exiting fires text:editing:exited, which
+      // the isOcrInvisible guard short-circuits (no network, no restore).
+      const releaseMemberEditing = (): void => {
+        const editable = obj as FabricObjectWithData & {
+          isEditing?: boolean;
+          exitEditing?: () => void;
+        };
+        if (editable.isEditing) editable.exitEditing?.();
+        const liveCanvas = fabricRef.current;
+        if (liveCanvas && liveCanvas.getActiveObject() === obj) {
+          liveCanvas.discardActiveObject();
+          liveCanvas.requestRenderAll();
+        }
+      };
+      const canvas = fabricRef.current;
+      const fabricModule = fabricModuleRef.current;
+      const currentPage = pageRef.current;
+      if (
+        !canvas ||
+        !fabricModule ||
+        !currentPage ||
+        !onOcrLineEditCommitRef.current ||
+        toolRef.current !== "select" ||
+        fillSignActiveRef.current
+      ) {
+        releaseMemberEditing();
+        return null;
+      }
+      // A SEALED session is a committed leftover awaiting the post-bake
+      // re-render — it must never block (or impersonate) a fresh edit.
+      const findLiveSession = () =>
+        canvas
+          .getObjects()
+          .find(
+            (candidate) =>
+              (candidate as FabricObjectWithData).data
+                ?.isOcrLineEditSession === true &&
+              (candidate as FabricObjectWithData).data?.ocrLineSealed !== true,
+          );
+      const existing = findLiveSession();
+      if (existing) {
+        releaseMemberEditing();
+        return existing;
+      }
+
+      // Register the REAL bundled Liberation Sans FontFace before the IText
+      // measures/paints — a serif fallback would drift from the baked metrics.
+      const fontReady = await ensureOcrLineFontLoaded();
+      if (!fontReady) {
+        onOcrLineEditRejectedRef.current?.("font-unavailable");
+        releaseMemberEditing();
+        return null;
+      }
+      // Re-check after the await: the canvas may have been re-inited, the
+      // tool/page changed, the member removed, or another session opened.
+      if (
+        fabricRef.current !== canvas ||
+        toolRef.current !== "select" ||
+        fillSignActiveRef.current ||
+        pageRef.current !== currentPage ||
+        !canvas.getObjects().includes(obj as FabricObject)
+      ) {
+        releaseMemberEditing();
+        return null;
+      }
+      const openedMeanwhile = findLiveSession();
+      if (openedMeanwhile) {
+        releaseMemberEditing();
+        return openedMeanwhile;
+      }
+
+      const memberId = obj.data?.elementId;
+      const seed = currentPage.elements.find(
+        (element) => element.elementId === memberId && element.type === "text",
+      );
+      if (!seed || seed.type !== "text") {
+        releaseMemberEditing();
+        return null;
+      }
+      const lineRuns = collectOcrLineRuns(currentPage.elements, seed);
+      const currentText =
+        (obj as FabricObjectWithData & { text?: string }).text || "";
+      if (memberId) originalContentRef.current.set(memberId, currentText);
+      const editable = obj as FabricObjectWithData & {
+        isEditing?: boolean;
+        exitEditing?: () => void;
+      };
+      if (editable.isEditing) editable.exitEditing?.();
+
+      const cachedSample = obj.data?._bgSample;
+      const maskColor =
+        (typeof cachedSample === "string" ? cachedSample : null) ??
+        sampleBackgroundUnder(obj as FabricObject) ??
+        "#ffffff";
+      beginProgrammaticApply();
+      try {
+        const result = beginOcrLineEditSession(
+          canvas,
+          fabricModule,
+          obj as FabricObject,
+          lineRuns,
+          {
+            pageNumber: currentPage.pageNumber,
+            pageRotation: currentPage.dimensions.rotation,
+            maskColor,
+            ...(typeof obj.data?.rotation0 === "number"
+              ? { rotation: obj.data.rotation0 }
+              : {}),
+            ...(typeof obj.data?.originalFill === "string"
+              ? { textColor: obj.data.originalFill }
+              : {}),
+          },
+        );
+        if (!result.ok) {
+          onOcrLineEditRejectedRef.current?.(result.reason);
+          releaseMemberEditing();
+          return null;
+        }
+        return result.session;
+      } catch (err) {
+        clientLogger.warn("[EditorCanvas] OCR line session open failed:", err);
+        releaseMemberEditing();
+        return null;
+      } finally {
+        endProgrammaticApply();
+      }
+    },
+    [beginProgrammaticApply, endProgrammaticApply, sampleBackgroundUnder],
+  );
+  openOcrLineEditSessionRef.current = openOcrLineEditSession;
+
+  useEffect(() => {
+    const handleOcrLineKeyDown = (event: KeyboardEvent) => {
+      const active = fabricRef.current?.getActiveObject() as
+        | FabricObjectWithData
+        | undefined;
+      if (active?.data?.isOcrLineEditSession !== true) return;
+      // IME composition (isComposing / keyCode 229) belongs to the input
+      // method — never preventDefault or stop it, on ANY key (Enter and
+      // Escape included), before the composition has resolved.
+      if (event.isComposing || event.keyCode === 229) return;
+      if (active.data?.ocrLineCommitting === true) {
+        event.preventDefault();
+        return;
+      }
+      const session = getOcrLineEditSessionData(active as FabricObject);
+      if (!session) return;
+
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        (active as FabricObjectWithData & {
+          set: (patch: Record<string, unknown>) => void;
+        }).set({ text: session.originalText });
+        (active as FabricObjectWithData & { exitEditing?: () => void })
+          .exitEditing?.();
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        (active as FabricObjectWithData & { exitEditing?: () => void })
+          .exitEditing?.();
+      }
+    };
+    window.addEventListener("keydown", handleOcrLineKeyDown, true);
+    return () => {
+      window.removeEventListener("keydown", handleOcrLineKeyDown, true);
+    };
+  }, []);
+
   // Handler appele quand un texte entre en mode edition.
   // 1:1 fidelity mode: text overlay is invisible by default (PDF native text
   // shows through). On edit-enter we must:
@@ -1848,6 +2061,22 @@ export function EditorCanvas({
     const obj = e.target as FabricObjectWithData;
     const typeName = (obj as FabricObject & { type?: string }).type ?? "";
     if (typeName !== "i-text" && typeName !== "textbox" && typeName !== "text") {
+      return;
+    }
+    if (obj.data?.isOcrInvisible === true) {
+      const canvas = fabricRef.current;
+      const memberId = obj.data.elementId;
+      if (memberId) {
+        originalContentRef.current.set(
+          memberId,
+          (obj as FabricObjectWithData & { text?: string }).text || "",
+        );
+      }
+      queueMicrotask(() => {
+        if (canvas && fabricRef.current === canvas) {
+          openOcrLineEditSessionRef.current?.(obj);
+        }
+      });
       return;
     }
     // PARAGRAPH EDIT-INTENT: a double-click on a MEMBER of a coalesced
@@ -2064,6 +2293,65 @@ export function EditorCanvas({
     if (editingTextRef.current === obj) editingTextRef.current = null;
     onTextSelectionStyleChangedRef.current?.(null);
 
+    if (obj.data?.isOcrLineEditSession === true) {
+      const session = getOcrLineEditSessionData(obj as FabricObject);
+      const sessionCanvas = fabricRef.current;
+      if (!session || !sessionCanvas) return;
+      const currentText =
+        (obj as FabricObjectWithData & { text?: string }).text || "";
+      const restore = () => {
+        if (fabricRef.current !== sessionCanvas) return;
+        beginProgrammaticApply();
+        try {
+          restoreOcrLineEditSession(
+            sessionCanvas,
+            obj as unknown as FabricObject,
+          );
+        } finally {
+          endProgrammaticApply();
+        }
+      };
+      if (currentText === session.originalText) {
+        restore();
+        return;
+      }
+      const commit = onOcrLineEditCommitRef.current;
+      if (!commit || obj.data.ocrLineCommitting === true) {
+        restore();
+        return;
+      }
+      obj.data.ocrLineCommitting = true;
+      obj.set({ editable: false, selectable: false, evented: false });
+      sessionCanvas.discardActiveObject();
+      void (async () => {
+        try {
+          const measured = obj as FabricObjectWithData & {
+            width?: number;
+            scaleX?: number;
+          };
+          const replacementWidth =
+            (measured.width ?? 0) * Math.abs(measured.scaleX ?? 1) * 1.05 + 1;
+          await commit(currentText, { ...session, replacementWidth });
+          sealOcrLineEditSession(obj as unknown as FabricObject);
+          // The post-commit history entry is captured AFTER the bake reload
+          // (pendingOcrBakeHistoryRef, consumed by the loadPage callers): a
+          // snapshot taken HERE would serialize the old raster without the
+          // line — session/mask are excludeFromExport — and Ctrl+Y would
+          // restore that stale state over the baked background.
+          pendingOcrBakeHistoryRef.current = true;
+        } catch {
+          restore();
+        } finally {
+          delete obj.data?.ocrLineCommitting;
+        }
+      })();
+      return;
+    }
+
+    // An invisible OCR run must never fall through to the generic text update
+    // path (redact + add), which would destroy pixels from the scanned page.
+    if (obj.data?.isOcrInvisible === true) return;
+
     // PARAGRAPH EDIT SESSION exit (edit-intent model):
     //   - UNMODIFIED → put the original per-run objects back exactly as they
     //     were (zero write, zero re-render of the group);
@@ -2193,6 +2481,13 @@ export function EditorCanvas({
     (e: { target?: FabricObject }) => {
       if (!e.target) return;
       const obj = e.target as FabricObjectWithData;
+      if (
+        obj.data?.isOcrLineEditSession === true ||
+        obj.data?.isOcrLineEditMask === true ||
+        obj.data?.isOcrInvisible === true
+      ) {
+        return;
+      }
       const elementId = obj.data?.elementId;
       // Use Fabric `type` (stable across minification) — see fabricObjectToElement above.
       const typeName = (obj as FabricObject & { type?: string }).type ?? "";
@@ -2331,6 +2626,13 @@ export function EditorCanvas({
     (e: { target?: FabricObject }) => {
       if (isUpdatingHistoryRef.current) return;
       if (!e.target) return;
+      const targetData = (e.target as FabricObjectWithData).data;
+      if (
+        targetData?.isOcrLineEditSession === true ||
+        targetData?.isOcrLineEditMask === true
+      ) {
+        return;
+      }
       // A redaction marker was deleted (e.g. selected + Delete) — refresh the
       // toolbar count; markers never reach the scene-graph removal path.
       if ((e.target as FabricObjectWithData).data?.redactionMark) {
@@ -2405,6 +2707,7 @@ export function EditorCanvas({
   // Initialiser Fabric.js
   useEffect(() => {
     if (!containerRef.current) return;
+    let removeNativeOcrDoubleClick: (() => void) | undefined;
 
     // Import dynamique de Fabric.js pour éviter les erreurs SSR
     import("fabric").then((fabricModule) => {
@@ -3247,6 +3550,14 @@ export function EditorCanvas({
         if (!e.target) return;
         const obj = e.target as FabricObjectWithData;
         const data = obj.data;
+        if (
+          data?.isOcrInvisible === true &&
+          toolRef.current === "select" &&
+          !fillSignActiveRef.current
+        ) {
+          openOcrLineEditSessionRef.current?.(obj);
+          return;
+        }
         if (data?.linkUrl || data?.linkPage) {
           onHyperlinkClickRef.current?.(data.linkUrl as string | null, data.linkPage as number | null);
           return;
@@ -3285,6 +3596,31 @@ export function EditorCanvas({
         }
       });
 
+      const upperCanvas = canvas.upperCanvasEl;
+      if (upperCanvas) {
+        const handleNativeOcrDoubleClick = (event: MouseEvent) => {
+          if (
+            toolRef.current !== "select" ||
+            fillSignActiveRef.current
+          ) {
+            return;
+          }
+          const foundTarget = canvas.findTarget(event).target ??
+            canvas.getActiveObject();
+          const target = foundTarget as FabricObjectWithData | null;
+          if (target?.data?.isOcrInvisible !== true) return;
+          event.preventDefault();
+          openOcrLineEditSessionRef.current?.(target);
+        };
+        upperCanvas.addEventListener("dblclick", handleNativeOcrDoubleClick);
+        removeNativeOcrDoubleClick = () => {
+          upperCanvas.removeEventListener(
+            "dblclick",
+            handleNativeOcrDoubleClick,
+          );
+        };
+      }
+
       // Charger la page initiale via loadPage (inclut fond PDF).
       // On doit le faire ici car le useEffect [page, loadPage] vérifie
       // fabricRef.current synchroniquement AVANT que l'import("fabric") se
@@ -3292,8 +3628,12 @@ export function EditorCanvas({
       if (page) {
         previousPageRef.current = page.pageId;
         loadPage(page, fabricModule).then(() => {
+          // A remount during an in-flight OCR commit lands here: this entry
+          // already captures the fresh scene — consume the deferred flag.
+          pendingOcrBakeHistoryRef.current = false;
           saveHistory(canvas);
         }).catch(() => {
+          pendingOcrBakeHistoryRef.current = false;
           saveHistory(canvas);
         });
       } else {
@@ -3303,6 +3643,7 @@ export function EditorCanvas({
     });
 
     return () => {
+      removeNativeOcrDoubleClick?.();
       // dispose() est ASYNC en fabric v7 (la restauration du DOM par Fabric
       // n'aura pas lieu avant le démontage React) — on ne l'attend pas.
       try { fabricRef.current?.dispose(); } catch { /* dispose best-effort */ }
@@ -3581,10 +3922,22 @@ export function EditorCanvas({
     previousPageRef.current = page.pageId;
     previousPdfFileRef.current = pdfFile;
 
-    import("fabric").then((fabricModule) => {
-      loadPage(page, fabricModule);
+    import("fabric").then(async (fabricModule) => {
+      const canvas = fabricRef.current;
+      await loadPage(page, fabricModule);
+      // Post-OCR-commit bake reload: NOW the canvas holds the baked raster +
+      // the fresh scene graph — capture the history entry the commit deferred
+      // (Ctrl+Z/Ctrl+Y stay in sync with the binary, no stale session/mask).
+      if (
+        pendingOcrBakeHistoryRef.current &&
+        canvas &&
+        fabricRef.current === canvas
+      ) {
+        pendingOcrBakeHistoryRef.current = false;
+        saveHistory(canvas);
+      }
     });
-  }, [page, pdfFile, loadPage]);
+  }, [page, pdfFile, loadPage, saveHistory]);
 
   // Rebuild ONLY the editable overlay (keep the index-0 text-free PDF background
   // — no re-fetch, no flash) with the CURRENT embedded-font resolver. Used by the

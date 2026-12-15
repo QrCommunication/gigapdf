@@ -269,7 +269,8 @@ export async function addText(
     fontObj,
     color,
     element.style.opacity,
-    element.transform.rotation,
+    // Native addText uses the opposite sign to the web-space transform model.
+    -element.transform.rotation,
     {
       underline: element.style.underline,
       strikethrough: element.style.strikethrough,

@@ -2096,6 +2096,17 @@
       "dialogCancel": "Cancel",
       "saveFailed": "Save failed: restore was cancelled. Save the document and try again."
     },
+    "ocrLineEdit": {
+      "saveFailed": "This OCR line could not be saved. The original scan was restored; please try again.",
+      "rejection": {
+        "nonLatin": "Local line editing currently supports Latin text only. No part of the scan was changed.",
+        "multiline": "The replacement text spans multiple lines. Only one OCR line can be replaced at a time; the original scan was restored.",
+        "rotated": "Pages with a rotated /Rotate flag cannot be edited locally yet. No part of the scan was changed.",
+        "empty": "The replacement line cannot be empty. The original scan was restored.",
+        "fontUnavailable": "The editing font could not be loaded. Check your connection and try again; no part of the scan was changed.",
+        "unsupported": "This OCR line cannot be edited safely. No part of the scan was changed."
+      }
+    },
     "shortcuts": {
       "hint": "Press ? to view keyboard shortcuts"
     },

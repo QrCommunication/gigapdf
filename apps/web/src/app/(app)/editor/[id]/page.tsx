@@ -108,6 +108,14 @@ import { VersionLabel } from "@/components/version-label";
 import { FindReplaceDialog } from "@/components/editor/find-replace-dialog";
 import type { EditorCanvasHandle, TextFormatAction } from "@/components/editor/editor-canvas";
 import {
+  commitOcrLineEdit,
+  remapOcrLineRuns,
+} from "@/components/editor/lib/ocr-line-commit";
+import type {
+  OcrLineEditSessionData,
+  OcrLineEditSessionRejection,
+} from "@/components/editor/lib/ocr-line-session";
+import {
   FormsPanel,
   type FormsPanelMode,
   type LoadedFormField,
@@ -336,6 +344,34 @@ function hasLegacyOcrRestoreAttempted(documentId: string): boolean {
     return localStorage.getItem(legacyOcrRestoreMarkerKey(documentId)) === "true";
   } catch {
     return false;
+  }
+}
+
+async function parsePdfPages(file: File): Promise<PageObject[] | null> {
+  try {
+    const token = await getAuthToken();
+    const form = new FormData();
+    form.append("file", file, file.name);
+    form.append("blockGroups", "true");
+    const response = await fetch("/api/pdf/parse", {
+      method: "POST",
+      credentials: "include",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      body: form,
+    });
+    if (!response.ok) {
+      clientLogger.warn("[editor] re-parse failed:", response.status);
+      return null;
+    }
+    const json = (await response.json()) as {
+      success: boolean;
+      data?: { pages?: unknown[] };
+    };
+    const pages = json.data?.pages;
+    return Array.isArray(pages) ? (pages as PageObject[]) : null;
+  } catch (error) {
+    clientLogger.error("[editor] re-parse threw:", error);
+    return null;
   }
 }
 
@@ -1017,9 +1053,10 @@ export default function EditorPage() {
     updateCurrentPdfFile(flattenedPdfFile);
   }, [flattenedPdfFile, updateCurrentPdfFile]);
 
-  const getPreparedBlob = useCallback(async (): Promise<Blob | null> => {
+  const getPreparedBlob = useCallback(async (strict = false): Promise<Blob | null> => {
     const pdfFile = currentPdfFileRef.current;
     if (!pdfFile) {
+      if (strict) throw new Error("The current PDF is not available yet");
       // pdfFile is null only before the initial load resolves. The save flow
       // falls back to fetching S3, which is safe in this state because the
       // canonical binary IS S3 until the local copy is hydrated.
@@ -1103,6 +1140,7 @@ export default function EditorPage() {
       return blob;
     } catch (err) {
       clientLogger.error("[editor] apply-elements failed during save:", err);
+      if (strict) throw err;
       // Don't drain the queue — ops stay in the store for the next save tick.
       // Returning the last known good binary means the upload still goes
       // through, and the user's pending ops are preserved for retry.
@@ -1945,7 +1983,7 @@ export default function EditorPage() {
       const removed = currentPage?.elements.find((e) => e.elementId === elementId);
       if (removed) {
         const removedIndex = (removed as { index?: number }).index;
-        queueDelete(pageNumber, elementId as UUID, removed.bounds, removedIndex);
+        queueDelete(pageNumber, elementId as UUID, removed.bounds, removedIndex, removed);
       }
 
       // Mirror the removal in the local scene graph so the Properties
@@ -2611,35 +2649,8 @@ export default function EditorPage() {
   // the new geometry, fixing the 'text piled up' symptom.
   const reparseFromFile = useCallback(
     async (file: File): Promise<void> => {
-      try {
-        const { getAuthToken } = await import("@/lib/api");
-        const token = await getAuthToken();
-        const form = new FormData();
-        form.append("file", file, file.name);
-        // Request the native engine's structural block grouping so
-        // `page.blockGroups` survives every re-parse (rotate, apply-elements,
-        // watermark, …) — same grouping the initial /api/pdf/parse-from-s3
-        // load attaches. Without it, the first page op of a session silently
-        // dropped the paragraph grouping (heuristic fallback) until reload.
-        form.append("blockGroups", "true");
-        const res = await fetch("/api/pdf/parse", {
-          method: "POST",
-          credentials: "include",
-          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          body: form,
-        });
-        if (!res.ok) {
-          clientLogger.warn("[editor] re-parse failed:", res.status);
-          return;
-        }
-        const json = (await res.json()) as { success: boolean; data?: { pages?: unknown[] } };
-        const pages = json?.data?.pages;
-        if (Array.isArray(pages)) {
-          replacePages(pages as PageObject[]);
-        }
-      } catch (err) {
-        clientLogger.error("[editor] re-parse threw:", err);
-      }
+      const parsed = await parsePdfPages(file);
+      if (parsed) replacePages(parsed);
     },
     [replacePages]
   );
@@ -2670,6 +2681,121 @@ export default function EditorPage() {
       return newFile;
     },
     [setDirty, saveWithPriority, updateCurrentPdfFile, reparseFromFile]
+  );
+
+  const handleOcrLineEditRejected = useCallback(
+    (reason: OcrLineEditSessionRejection) => {
+      const key =
+        reason === "non-latin-text"
+          ? "nonLatin"
+          : reason === "multiline-text"
+            ? "multiline"
+            : reason === "rotated-page"
+              ? "rotated"
+              : reason === "empty-text"
+                ? "empty"
+                : reason === "font-unavailable"
+                  ? "fontUnavailable"
+                  : "unsupported";
+      toast({
+        variant: "destructive",
+        title: t(`ocrLineEdit.rejection.${key}`),
+      });
+    },
+    [t, toast],
+  );
+
+  const handleOcrLineEditCommit = useCallback(
+    async (newText: string, session: OcrLineEditSessionData) => {
+      let rejected = false;
+      try {
+        const result = await commitOcrLineEdit({
+          lineRuns: session.lineRuns,
+          newText,
+          pageNumber: session.pageNumber,
+          pageRotation: session.pageRotation,
+          rotation: session.rotation,
+          maskColor: session.maskColor,
+          textColor: session.textColor,
+          ...(session.replacementWidth !== undefined
+            ? { textWidth: session.replacementWidth }
+            : {}),
+          prepare: async () => {
+            const prepared = await getPreparedBlob(true);
+            if (!prepared) throw new Error("The current PDF is not available yet");
+            return prepared;
+          },
+          resolveLineRuns: async (prepared, currentRuns) => {
+            const parsed = await parsePdfPages(
+              new File(
+                [prepared],
+                currentPdfFileRef.current?.name ?? "document.pdf",
+                { type: "application/pdf" },
+              ),
+            );
+            const freshPage =
+              parsed?.find((page) => page.pageNumber === session.pageNumber) ??
+              parsed?.[session.pageNumber - 1];
+            if (!freshPage) {
+              throw new Error("The prepared PDF could not be parsed");
+            }
+            return remapOcrLineRuns(freshPage.elements, currentRuns);
+          },
+          apply: (file, operations) =>
+            applyElements.mutateAsync({
+              file,
+              operations: operations.map((operation) => ({
+                ...operation,
+                element: operation.element as Record<string, unknown>,
+              })),
+            }),
+          adopt: async (blob) => {
+            // Re-parse BEFORE adopting anything: if the fresh binary cannot
+            // be parsed, the commit rejects and the canvas restores the
+            // source line — currentPdfFile, the save and the scene graph
+            // stay untouched (no sealed session left over a stale scene
+            // graph, no deleted Tr3 runs resurrected by a later reload).
+            const name = currentPdfFileRef.current?.name ?? "document.pdf";
+            const parsed = await parsePdfPages(
+              new File([blob], name, { type: "application/pdf" }),
+            );
+            if (!parsed) {
+              throw new Error("The edited PDF could not be re-parsed");
+            }
+            // We own the re-parse for this flow — skip the fire-and-forget
+            // one in adoptModifiedPdf (it would double-parse and race the
+            // scene-graph swap below).
+            if (!adoptModifiedPdf(blob, { reparse: false })) {
+              throw new Error("The edited PDF could not be adopted");
+            }
+            replacePages(parsed);
+          },
+        });
+        if (!result.ok) {
+          rejected = true;
+          handleOcrLineEditRejected(result.reason);
+          throw new Error(result.reason);
+        }
+      } catch (error) {
+        if (!rejected) {
+          clientLogger.error("[editor] OCR line edit failed:", error);
+          toast({
+            variant: "destructive",
+            title: t("ocrLineEdit.saveFailed"),
+          });
+        }
+        throw error;
+      }
+    },
+    [
+      adoptModifiedPdf,
+      applyElements,
+      getPreparedBlob,
+      handleOcrLineEditRejected,
+      replacePages,
+      t,
+      toast,
+    ],
   );
 
   // ── Native paragraph/list-format bake (the flat-index ↔ BlockAddr bridge) ──
@@ -6022,6 +6148,8 @@ export default function EditorPage() {
                 onElementRemoved={handleElementRemoved}
                 onSelectionChanged={handleSelectionChanged}
                 onTextSelectionStyleChanged={handleTextSelectionStyleChanged}
+                onOcrLineEditCommit={handleOcrLineEditCommit}
+                onOcrLineEditRejected={handleOcrLineEditRejected}
                 onCanvasReady={setCanvasHandle}
                 headerFooterActive={hfEditMode}
                 fillSignActive={fillSignActive}
@@ -6109,6 +6237,8 @@ export default function EditorPage() {
                   onElementRemoved={handleElementRemoved}
                   onSelectionChanged={handleSelectionChanged}
                   onTextSelectionStyleChanged={handleTextSelectionStyleChanged}
+                  onOcrLineEditCommit={handleOcrLineEditCommit}
+                  onOcrLineEditRejected={handleOcrLineEditRejected}
                   onZoomChanged={handleManualZoomChange}
                   onCanvasReady={setCanvasHandle}
                   onHyperlinkClick={handleHyperlinkClick}

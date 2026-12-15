@@ -373,6 +373,12 @@ export function fabricObjectToElement(
         // to the legacy one for plain paragraphs.
         ...(listStyle ? { list: listStyle } : {}),
         ...(indentLeft > 0 ? { indentLeft } : {}),
+        // PDF text rendering mode (Tr) stamped by the renderer — preserves OCR
+        // identity for the dedicated session. The engine fails closed rather than
+        // redacting Tr3 through a generic fallback. Omitted for legacy objects.
+        ...(typeof data?.renderingMode === "number"
+          ? { renderingMode: data.renderingMode }
+          : {}),
       },
       ocrConfidence: null,
       linkUrl: (data?.linkUrl as string) || null,

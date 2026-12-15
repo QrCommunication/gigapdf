@@ -54,7 +54,10 @@ import type {
 import { useViewStore } from "@giga-pdf/editor";
 import { clientLogger } from "@/lib/client-logger";
 import { PageSlot } from "./page-slot";
-import type { EditorCanvasHandle } from "./editor-canvas";
+import type {
+  EditorCanvasHandle,
+  EditorCanvasProps,
+} from "./editor-canvas";
 import { PageRenderPool } from "./lib/page-render-pool";
 import {
   computePageLayout,
@@ -215,6 +218,8 @@ export interface ContinuousPageViewProps {
    * formatting) — drives the formatting toolbar's active state.
    */
   onTextSelectionStyleChanged?: (style: Partial<TextStyle> | null) => void;
+  onOcrLineEditCommit?: EditorCanvasProps["onOcrLineEditCommit"];
+  onOcrLineEditRejected?: EditorCanvasProps["onOcrLineEditRejected"];
   /**
    * The ACTIVE page's imperative handle. Routing this to page.tsx's
    * `setCanvasHandle` makes the toolbar (delete/undo/redo/duplicate/format/
@@ -280,6 +285,8 @@ function ContinuousPageViewImpl(
     onElementRemoved,
     onSelectionChanged,
     onTextSelectionStyleChanged,
+    onOcrLineEditCommit,
+    onOcrLineEditRejected,
     onCanvasReady,
     renderActiveOverlay,
     headerFooterActive = false,
@@ -917,6 +924,12 @@ function ContinuousPageViewImpl(
                     : {})}
                   {...(isActive && onTextSelectionStyleChanged
                     ? { onTextSelectionStyleChanged }
+                    : {})}
+                  {...(isActive && onOcrLineEditCommit
+                    ? { onOcrLineEditCommit }
+                    : {})}
+                  {...(isActive && onOcrLineEditRejected
+                    ? { onOcrLineEditRejected }
                     : {})}
                   {...(isActive && onCanvasReady ? { onCanvasReady } : {})}
                   {...(isActive && renderActiveOverlay

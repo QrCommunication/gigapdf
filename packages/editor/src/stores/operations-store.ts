@@ -21,11 +21,12 @@ export interface ElementOperation {
   pageNumber: number;
   /**
    * For add/update: the full Element (carries `index` for parsed text runs).
-   * For delete: `{ elementId, bounds, index? }` — `index` is the engine
-   * text-run index, threaded through so apply-operations can fire the TRUE
-   * in-place `removeElement` instead of redact+add. Absent / `< 0` (a sentinel
-   * the engine uses for FORM-XObject text) means the delete falls back to
-   * redact + add — handled entirely by the engine, never special-cased here.
+   * For delete: `{ elementId, bounds, index? }`, plus text type/style metadata
+   * when the source element is supplied. `index` is the engine text-run index,
+   * threaded through so apply-operations can fire the TRUE in-place
+   * `removeElement` instead of redact+add. Absent / `< 0` (a sentinel the engine
+   * uses for FORM-XObject text) means the delete falls back to redact + add,
+   * except for invisible OCR where destructive fallback is refused.
    * For reorder: the full Element (carries the unified `index`); the new
    * stacking is baked into the PDF via the engine's `reorderElement`.
    */
@@ -52,13 +53,16 @@ export interface OperationsStore {
   /**
    * Queue a delete op. Bounds tell the renderer what region to clear.
    * `index` (engine text-run index, when known) enables the in-place
-   * `removeElement` path; omit it for added/non-text elements.
+   * `removeElement` path; omit it for added/non-text elements. Passing the
+   * source element preserves text/OCR metadata required by destructive-fallback
+   * guards when an index becomes stale.
    */
   queueDelete: (
     pageNumber: number,
     elementId: UUID,
     bounds: Bounds,
     index?: number,
+    source?: Element,
   ) => void;
   /**
    * Queue a z-order (reorder) op. Persists the new stacking into the PDF binary
@@ -125,7 +129,7 @@ export const useOperationsStore: UseBoundStore<StoreApi<OperationsStore>> =
           }
         }),
 
-      queueDelete: (pageNumber, elementId, bounds, index) =>
+      queueDelete: (pageNumber, elementId, bounds, index, source) =>
         set((state) => {
           state.operations.push({
             action: "delete",
@@ -134,6 +138,9 @@ export const useOperationsStore: UseBoundStore<StoreApi<OperationsStore>> =
               elementId,
               bounds,
               ...(index !== undefined ? { index } : {}),
+              ...(source?.type === "text"
+                ? { type: source.type, style: source.style }
+                : {}),
             },
             oldBounds: bounds,
           });

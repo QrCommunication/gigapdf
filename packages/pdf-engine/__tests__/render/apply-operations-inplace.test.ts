@@ -23,11 +23,12 @@
  * uses (parse → edit → apply).
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { getEngine } from '../../src/wasm';
 import { applyOperations } from '../../src/render/apply-operations';
 import type { ElementOperation } from '../../src/render/apply-operations';
 import { extractTextElementsByPage } from '../../src/parse/text-extractor';
+import { engineLogger } from '../../src/utils/logger';
 import type { TextElement } from '@giga-pdf/types';
 
 // ---------------------------------------------------------------------------
@@ -269,5 +270,59 @@ describe('applyOperations — batch in-place deletes (index-shift safe)', () => 
     expect(after.length).toBe(3);
     expect(after.find((e) => e.content === text1)).toBeUndefined();
     expect(after.find((e) => e.content === text3)).toBeUndefined();
+  });
+});
+
+
+describe('applyOperations — invisible OCR guard (delete fail-closed, update skip)', () => {
+  it('skips a non-expressible Tr3 UPDATE with a warning instead of poisoning the batch', async () => {
+    const input = await makeMultiLinePdf(['Alpha', 'Bravo', 'Charlie']);
+    const bravo = await findText(input, 'Bravo');
+    const invisible = {
+      ...bravo,
+      index: undefined,
+      style: { ...bravo.style, renderingMode: 3 },
+    } as TextElement;
+    const warnSpy = vi.spyOn(engineLogger, 'warn').mockImplementation(() => {});
+    try {
+      const result = await applyOperations(input, [
+        {
+          action: 'update',
+          pageNumber: 1,
+          element: invisible as unknown as Record<string, unknown>,
+          oldBounds: bravo.bounds,
+        },
+      ]);
+      // No throw (the op queue is not poisoned), no redaction, no re-add.
+      expect(result.redactionTargetsCount).toBe(0);
+      expect(result.addsApplied).toBe(0);
+      expect(result.inPlaceReplaced).toBe(0);
+      // The targeted run is left untouched.
+      const after = await page1Texts(result.bytes);
+      expect(after.find((e) => e.content === 'Bravo')).toBeDefined();
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0]![0]).toContain('invisible OCR');
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('still rejects a destructive fallback for an invalid Tr3 DELETE', async () => {
+    const input = await makeMultiLinePdf(['Alpha', 'Bravo', 'Charlie']);
+    const bravo = await findText(input, 'Bravo');
+    const invisible = {
+      ...bravo,
+      index: undefined,
+      style: { ...bravo.style, renderingMode: 3 },
+    } as TextElement;
+    await expect(
+      applyOperations(input, [
+        {
+          action: 'delete',
+          pageNumber: 1,
+          element: invisible as unknown as Record<string, unknown>,
+        },
+      ]),
+    ).rejects.toThrow('Refusing destructive fallback for invisible OCR text');
   });
 });

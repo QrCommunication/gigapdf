@@ -11,6 +11,7 @@ import {
   replaceOccurrence,
   replaceAllInDocument,
   isTextElement,
+  isInvisibleTextRun,
   clonePastedElement,
   clonePastedElements,
   extractPaintableStyle,
@@ -232,6 +233,88 @@ describe("replaceAllInDocument", () => {
     const out = replaceAllInDocument(pages, "cat", "dog", { wholeWord: true });
     expect(out[0]?.content).toBe("dog category");
     expect(out[0]?.count).toBe(1);
+  });
+});
+
+// ---- invisible OCR runs (Tr3) ----------------------------------------------
+// Generic find & replace must never propose nor execute a replacement on an
+// invisible OCR run: rewriting its content would diverge the searchable text
+// from the untouched scan pixels. Only the dedicated OCR line edit session
+// may replace such runs.
+
+describe("isInvisibleTextRun", () => {
+  it("flags rendering mode 3 and only mode 3", () => {
+    expect(isInvisibleTextRun(text("a", "x", { renderingMode: 3 }))).toBe(true);
+    expect(isInvisibleTextRun(text("a", "x"))).toBe(false);
+    expect(isInvisibleTextRun(text("a", "x", { renderingMode: 0 }))).toBe(false);
+    expect(isInvisibleTextRun(text("a", "x", { renderingMode: 1 }))).toBe(false);
+    expect(isInvisibleTextRun(text("a", "x", { renderingMode: 2 }))).toBe(false);
+  });
+});
+
+describe("findOccurrences — invisible OCR runs (Tr3)", () => {
+  it("never proposes matches inside an invisible Tr3 run", () => {
+    const pages = [
+      page(1, [text("ocr", "invoice total", { renderingMode: 3 }, 4)]),
+    ];
+    expect(findOccurrences(pages, "invoice")).toEqual([]);
+    expect(findOccurrences(pages, "invoice", { caseSensitive: true })).toEqual(
+      [],
+    );
+    expect(findOccurrences(pages, "total", { wholeWord: true })).toEqual([]);
+  });
+
+  it("keeps visible matches when an invisible run shares the needle", () => {
+    const pages = [
+      page(1, [
+        text("ocr", "total total", { renderingMode: 3 }, 4),
+        text("vis", "total due"),
+      ]),
+      page(2, [text("ocr2", "total", { renderingMode: 3 }, 1)]),
+    ];
+    const hits = findOccurrences(pages, "total");
+    expect(hits.map((h) => h.elementId)).toEqual(["vis"]);
+    expect(hits.map((h) => h.start)).toEqual([0]);
+  });
+
+  it("still searches visible runs with explicit non-invisible modes", () => {
+    const pages = [
+      page(1, [
+        text("fill", "alpha", { renderingMode: 0 }),
+        text("stroke", "alpha", { renderingMode: 1 }),
+        text("both", "alpha", { renderingMode: 2 }),
+        text("legacy", "alpha"),
+      ]),
+    ];
+    const hits = findOccurrences(pages, "alpha");
+    expect(hits.map((h) => h.elementId)).toEqual([
+      "fill",
+      "stroke",
+      "both",
+      "legacy",
+    ]);
+  });
+});
+
+describe("replaceAllInDocument — invisible OCR runs (Tr3)", () => {
+  it("never rewrites an invisible Tr3 run", () => {
+    const pages = [
+      page(1, [text("ocr", "foo foo", { renderingMode: 3 }, 9)]),
+    ];
+    expect(replaceAllInDocument(pages, "foo", "bar")).toEqual([]);
+  });
+
+  it("replaces only visible runs in a mixed document", () => {
+    const pages = [
+      page(1, [
+        text("ocr", "foo", { renderingMode: 3 }, 9),
+        text("vis", "foo foo"),
+      ]),
+      page(2, [text("ocr2", "foo end", { renderingMode: 3 }, 2)]),
+    ];
+    const out = replaceAllInDocument(pages, "foo", "X");
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ elementId: "vis", content: "X X", count: 2 });
   });
 });
 

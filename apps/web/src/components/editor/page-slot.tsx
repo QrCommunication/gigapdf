@@ -36,7 +36,11 @@ import type {
 } from "@giga-pdf/types";
 import { PageChrome } from "./page-chrome";
 import { PageCanvasHost } from "./page-canvas-host";
-import { EditorCanvas, type EditorCanvasHandle } from "./editor-canvas";
+import {
+  EditorCanvas,
+  type EditorCanvasHandle,
+  type EditorCanvasProps,
+} from "./editor-canvas";
 import { PageMarginOverlay } from "./page-margin-overlay";
 import { PageRulers } from "./page-rulers";
 import { effectivePagePoints } from "./lib/page-layout";
@@ -150,6 +154,8 @@ export interface PageSlotProps {
    * (Word-like partial formatting) → drives the formatting toolbar state.
    */
   onTextSelectionStyleChanged?: (style: Partial<TextStyle> | null) => void;
+  onOcrLineEditCommit?: EditorCanvasProps["onOcrLineEditCommit"];
+  onOcrLineEditRejected?: EditorCanvasProps["onOcrLineEditRejected"];
   /**
    * Forwarded to the active page's EditorCanvas: the imperative handle. Routing
    * this to page.tsx's `setCanvasHandle` makes the toolbar (delete/undo/redo/
@@ -212,6 +218,8 @@ function PageSlotImpl({
   onElementRemoved,
   onSelectionChanged,
   onTextSelectionStyleChanged,
+  onOcrLineEditCommit,
+  onOcrLineEditRejected,
   onCanvasReady,
   onReady,
   onDispose,
@@ -277,6 +285,8 @@ function PageSlotImpl({
             {...(onTextSelectionStyleChanged
               ? { onTextSelectionStyleChanged }
               : {})}
+            {...(onOcrLineEditCommit ? { onOcrLineEditCommit } : {})}
+            {...(onOcrLineEditRejected ? { onOcrLineEditRejected } : {})}
             {...(onCanvasReady ? { onCanvasReady } : {})}
           />
         ) : isVisible ? (

@@ -825,19 +825,53 @@ export async function applyOperations(
     }
 
     // ── Text in-place (replaceText / moveElement / removeElement) ───────────
+    const index = rawIndex as number;
+    const run =
+      elementType === 'text' && hasValidIndex
+        ? runsFor(pageNumber).find((r) => r.index === index)
+        : undefined;
+    // Fail-closed for invisible OCR (Tr3): trust the op's own metadata OR the
+    // engine snapshot run at the same index — a delete payload may omit `style`.
+    const invisibleOcrText =
+      elementType === 'text' &&
+      ((element as unknown as TextElement).style?.renderingMode === 3 ||
+        run?.renderingMode === 3);
+    const fallbackText = () => {
+      if (invisibleOcrText) {
+        if (action === 'update') {
+          // A generic Tr3 update `replaceText` can't express is DROPPED with an
+          // explicit warning, not thrown: a throw poisons the editor's op queue
+          // (the op is kept and replayed on every save, blocking unrelated
+          // edits). Skipping never redacts the scan and never makes visible or
+          // modifies the invisible run. The dedicated OCR line edit path
+          // (delete + mask + visible add) does not go through this branch.
+          engineLogger.warn(
+            'applyOperations: skipping non-expressible update of invisible OCR text (Tr3); run left untouched — use the dedicated OCR line edit path',
+            {
+              opIndex,
+              pageNumber,
+              elementId: element['elementId'],
+              index: rawIndex,
+            },
+          );
+          return;
+        }
+        // Deletes stay fail-closed: a stale/mismatched OCR delete must never
+        // fall back to a redaction that would destroy scan pixels.
+        throw new Error('Refusing destructive fallback for invisible OCR text');
+      }
+      fallbackOps.push(op);
+    };
     // Only text elements carrying a valid engine run index are eligible.
     if (elementType !== 'text' || !hasValidIndex) {
-      fallbackOps.push(op);
+      fallbackText();
       continue;
     }
 
-    const index = rawIndex as number;
-    const run = runsFor(pageNumber).find((r) => r.index === index);
-
     if (action === 'delete') {
       if (!run) {
-        // Index no longer resolves (stale edit) — redact the bounds instead.
-        fallbackOps.push(op);
+        // Index no longer resolves (stale edit) — never redact an OCR scan.
+        fallbackText();
         continue;
       }
       // `removeElement` takes the UNIFIED index, not the text-relative run index.
@@ -845,7 +879,7 @@ export async function applyOperations(
       // counterpart (snapshot mismatch), fall back rather than remove the wrong one.
       const unifiedIndex = textUnifiedFor(pageNumber)[index];
       if (unifiedIndex === undefined) {
-        fallbackOps.push(op);
+        fallbackText();
         continue;
       }
       inPlaceOps.push({ pageNumber, index: unifiedIndex, kind: 'remove', originalIndex: opIndex });
@@ -856,8 +890,9 @@ export async function applyOperations(
     const textElement = element as unknown as TextElement;
     if (!run || !styleMatchesRun(textElement, run)) {
       // No matching run, or a font/size/colour change `replaceText` can't
-      // express → fall back so the new style is honoured.
-      fallbackOps.push(op);
+      // express → fall back for visible text; for invisible OCR the update is
+      // skipped with a warning (queue-poison safe), deletes stay fail-closed.
+      fallbackText();
       continue;
     }
 

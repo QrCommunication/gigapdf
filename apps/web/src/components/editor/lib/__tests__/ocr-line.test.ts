@@ -157,6 +157,14 @@ describe("collectOcrLineRuns", () => {
     expect(collectOcrLineRuns(page, mkRun({ content: "" }))).toEqual([]);
   });
 
+  it("groups runs along the seed's angled baseline, not only horizontal bands", () => {
+    const seed = mkRun({ elementId: "s", x: 100, y: 200, rotation: -10, index: 0 });
+    const sameLine = mkRun({ elementId: "same", x: 160, y: 189.4, rotation: -10, index: 1 });
+    const otherLine = mkRun({ elementId: "other", x: 100, y: 300, rotation: -10, index: 2 });
+    const collected = collectOcrLineRuns([seed, sameLine, otherLine], seed);
+    expect(collected.map((run) => run.elementId)).toEqual(["s", "same"]);
+  });
+
   it("bands by centreY ±0.6·medianH (boundary inclusive)", () => {
     // medianH = 10 → tolerance 6. Seed centreY = 205.
     const seed = mkRun({ elementId: "s", x: 0, y: 200, height: 10, index: 0 });
@@ -268,6 +276,17 @@ describe("buildOcrLineCommit", () => {
     expect(text.bounds).toEqual(res.textBounds);
   });
 
+  it("expands the mask and text box to the measured replacement width", () => {
+    const res = buildOcrLineCommit(line, "A much longer replacement", {
+      pageNumber: 1,
+      textWidth: 250,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.textBounds.width).toBe(250);
+    expect(res.maskBounds.width).toBeCloseTo(252.4, 6);
+  });
+
   it("honours maskColor / textColor overrides", () => {
     const res = buildOcrLineCommit(line, "Edited line", {
       pageNumber: 1,
@@ -288,6 +307,20 @@ describe("buildOcrLineCommit", () => {
 
   // ── Honest guards (never a silent tofu / partial bake) ──────────────────────
 
+  it("normalises sampled rgb() colours for the binary engine", () => {
+    const res = buildOcrLineCommit(line, "Edited line", {
+      pageNumber: 1,
+      maskColor: "rgb(232, 208, 200)",
+      textColor: "rgb(17, 34, 51)",
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const mask = res.operations.at(-2)!.element as ShapeElement;
+    const text = res.operations.at(-1)!.element as TextElement;
+    expect(mask.style.fillColor).toBe("#e8d0c8");
+    expect(text.style.color).toBe("#112233");
+  });
+
   it("refuses an empty line", () => {
     const res = buildOcrLineCommit([], "x", { pageNumber: 1 });
     expect(res).toEqual({ ok: false, reason: "empty-line" });
@@ -305,9 +338,33 @@ describe("buildOcrLineCommit", () => {
     }
   });
 
-  it("refuses a rotated run", () => {
-    const res = buildOcrLineCommit([mkRun({ rotation: 90, index: 0 })], "x", { pageNumber: 1 });
-    expect(res).toEqual({ ok: false, reason: "rotated-run" });
+  it.each([-90, -7, -1, 12, 45, 90])("accepts a run rotated by %i degrees", (rotation) => {
+    const res = buildOcrLineCommit([mkRun({ rotation, index: 0 })], "Edited", { pageNumber: 1 });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.rotation).toBe(rotation);
+    const mask = res.operations.at(-2)!.element as ShapeElement;
+    const text = res.operations.at(-1)!.element as TextElement;
+    expect(text.transform.rotation).toBe(rotation);
+    if (rotation === 0) expect(mask.shapeType).toBe("rectangle");
+    else {
+      expect(mask.shapeType).toBe("path");
+      expect(mask.geometry.pathData).toMatch(/^M /);
+    }
+  });
+
+  it("accepts the real DIETRICH title line at -1 degree", () => {
+    const title = [
+      mkRun({ elementId: "fiche", content: "FICHE ", x: 151.632, y: 40.413, width: 52.067, height: 16.004, rotation: -1, index: 0 }),
+      mkRun({ elementId: "de", content: "DE ", x: 210.063, y: 39.759, width: 22.056, height: 16.004, rotation: -1, index: 1 }),
+      mkRun({ elementId: "contact", content: "CONTACT ", x: 238.474, y: 37.781, width: 79.667, height: 16.004, rotation: -1, index: 2 }),
+      mkRun({ elementId: "domo", content: "DOMOFINANCE ", x: 324.897, y: 34.514, width: 135.262, height: 16.004, rotation: -1, index: 3 }),
+    ];
+    const res = buildOcrLineCommit(title, "FICHE DE CONTACT TEST", { pageNumber: 1 });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.rotation).toBe(-1);
+    expect(res.deletedIndexes).toEqual([3, 2, 1, 0]);
   });
 
   it("refuses runs without a valid engine index (no safe in-place delete)", () => {
@@ -332,6 +389,40 @@ describe("buildOcrLineCommit", () => {
     for (const text of ["中文行", "سطر عربي", "Строка", "Γραμμή", "line 🎉"]) {
       const res = buildOcrLineCommit(line, text, { pageNumber: 1 });
       expect(res).toEqual({ ok: false, reason: "non-latin-text" });
+    }
+  });
+
+  it("refuses multi-line replacement text with the dedicated multiline-text reason", () => {
+    // A multi-line paste would overflow the single-line mask; the commit must
+    // refuse it honestly with a reason the UI can map to a PRECISE message
+    // (distinct from non-Latin content).
+    for (const text of [
+      "two\nlines",
+      "two\rlines",
+      "two\r\nlines",
+      "trailing\n",
+      "leading\r",
+      "sep\u2028arator",
+      "sep\u2029arator",
+    ]) {
+      const res = buildOcrLineCommit(line, text, { pageNumber: 1 });
+      expect(res).toEqual({ ok: false, reason: "multiline-text" });
+    }
+  });
+
+  it("deletes carry the Tr3 renderingMode metadata (fail-closed guard key)", () => {
+    // apply-operations refuses a destructive fallback for invisible OCR text
+    // keyed on `style.renderingMode === 3`. A delete whose index goes stale
+    // must still be recognised as OCR — so the metadata must travel WITH the
+    // delete op, not only on the parsed run it was built from.
+    const res = buildOcrLineCommit(line, "Edited line", { pageNumber: 1 });
+    if (!res.ok) throw new Error("expected ok");
+    const deletes = res.operations.filter((o) => o.action === "delete");
+    expect(deletes.length).toBe(2);
+    for (const op of deletes) {
+      const el = op.element as Record<string, unknown>;
+      const style = el["style"] as { renderingMode?: number } | undefined;
+      expect(style?.renderingMode).toBe(3);
     }
   });
 });

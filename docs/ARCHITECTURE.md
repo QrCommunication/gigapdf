@@ -57,6 +57,28 @@ documents/versions).
 - The real text is drawn on top as **live, editable text** in its embedded
   font and true colour — there is no flattened text image and no colour mask,
   so editing works directly over any background (gradients included).
+- Searchable scans are the deliberate exception: their OCR runs use PDF text
+  rendering mode 3 and remain invisible hit-targets over the untouched scan.
+  Double-clicking one opens a **single-line visible edit session** with a local,
+  background-coloured mask. Cancelling restores the original objects without a
+  write; committing removes only that line's invisible runs, masks its scanned
+  glyphs and adds one visible replacement. It never routes invisible OCR text
+  through the generic redact-and-add update path. Inclined lines are supported
+  at arbitrary angles in degrees: grouping follows the angled baseline, the mask
+  is an oriented polygon and the replacement text keeps the same angle. The
+  current local editor accepts Latin replacement text and pages whose `/Rotate`
+  is 0; unsupported input is refused without changing the scan. Line breaks are
+  rejected even when pasted. Delete operations carry the invisible-run metadata
+  and are also checked against the engine snapshot, so stale indexes cannot
+  trigger destructive redaction. Unsupported generic updates to invisible runs
+  are ignored without blocking other queued edits; the dedicated line session
+  is the only supported way to replace OCR content. The browser loads the same
+  Liberation Sans program as the PDF engine before measuring the preview, so its
+  width and appearance match the baked replacement. Reparse is part of the
+  commit: fresh bytes and scene graph are adopted only after parsing succeeds;
+  otherwise the original line is restored without a partial save. Canvas
+  rebuilds never reinsert stale session objects, and successful commits record
+  a post-edit undo snapshot.
 - Embedded fonts are served to the browser with a synthesised, valid `cmap`
   and all required tables, so the original glyphs render 1:1 even when the
   embedded subset's character map is missing or corrupt.

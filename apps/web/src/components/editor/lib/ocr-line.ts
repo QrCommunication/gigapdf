@@ -22,14 +22,16 @@
  *
  * No binary API change, no engine import, no DOM — only types. The deletes carry
  * the engine run `index` so `applyOperations` fires the lossless in-place
- * `removeElement` (never a redaction, which would destroy scan pixels). The mask
+ * `removeElement`, plus the Tr3 `style.renderingMode` metadata its fail-closed
+ * guard keys on (never a redaction, which would destroy scan pixels). The mask
  * is added BEFORE the text so the paint order is [scan] → [mask] → [text].
  *
- * Scope of this tranche: rotation 0 ONLY (an explicit gate refuses rotated pages
- * and rotated runs) and Latin replacement text ONLY (non-Latin content is refused
- * honestly rather than baked as `.notdef` tofu). The visible run uses the bundled
- * Liberation Sans Regular face; its size fits the line's em-box to the union bbox
- * height via the real hhea metrics (ascent 1854, descent 434, unitsPerEm 2048).
+ * Scope of this tranche: arbitrary run rotation in degrees (including mixed
+ * small OCR deskew angles) and single-line Latin replacement text. A rotated page `/Rotate`
+ * is still refused because its binary coordinate transform is separate. The
+ * visible run uses the bundled Liberation Sans Regular face; its size fits the
+ * line's em-box to the oriented union height via the real hhea metrics (ascent
+ * 1854, descent 434, unitsPerEm 2048).
  */
 
 import type { Bounds, Element, ShapeElement, TextElement } from "@giga-pdf/types";
@@ -78,10 +80,11 @@ function centreY(bounds: Bounds): number {
 /**
  * Collect the invisible OCR runs sharing the seed run's visual line.
  *
- * Candidates are the page's non-empty Tr3 runs; the line band is the seed's
- * centreY ±0.6·medianH (medianH over the candidates' heights — robust to a stray
- * tall run, mirroring the OCR word→line grouping). The returned runs are sorted
- * left→right by X. Returns `[]` when the seed is not itself an invisible run.
+ * Candidates are the page's non-empty Tr3 runs; the line band is measured on
+ * the normal of the seed's angle (centreY for horizontal text), with tolerance
+ * ±0.6·medianH (medianH over the candidates' heights — robust to a stray tall
+ * run, mirroring the OCR word→line grouping). The returned runs are sorted along
+ * the line axis. Returns `[]` when the seed is not itself an invisible run.
  */
 export function collectOcrLineRuns(
   elements: readonly Element[],
@@ -91,10 +94,27 @@ export function collectOcrLineRuns(
   const candidates = elements.filter(isOcrInvisibleRun);
   const medianH = median(candidates.map((r) => r.bounds.height));
   const tolerance = medianH * 0.6;
-  const seedCentre = centreY(seed.bounds);
+  const angle = (seed.transform.rotation * Math.PI) / 180;
+  const axisX = Math.cos(angle);
+  const axisY = Math.sin(angle);
+  const normalX = -axisY;
+  const normalY = axisX;
+  const seedCentreX = seed.bounds.x + seed.bounds.width / 2;
+  const seedCentreY = centreY(seed.bounds);
+  const seedNormal = seedCentreX * normalX + seedCentreY * normalY;
   return candidates
-    .filter((r) => Math.abs(centreY(r.bounds) - seedCentre) <= tolerance)
-    .sort((a, b) => a.bounds.x - b.bounds.x);
+    .filter((r) => {
+      const centreX = r.bounds.x + r.bounds.width / 2;
+      const normal = centreX * normalX + centreY(r.bounds) * normalY;
+      return Math.abs(normal - seedNormal) <= tolerance;
+    })
+    .sort((a, b) => {
+      const aAxis =
+        (a.bounds.x + a.bounds.width / 2) * axisX + centreY(a.bounds) * axisY;
+      const bAxis =
+        (b.bounds.x + b.bounds.width / 2) * axisX + centreY(b.bounds) * axisY;
+      return aAxis - bAxis;
+    });
 }
 
 /** Why {@link buildOcrLineCommit} refused to build a commit (honest, never silent). */
@@ -102,9 +122,9 @@ export type OcrLineCommitRejection =
   | "empty-line"
   | "not-invisible"
   | "rotated-page"
-  | "rotated-run"
   | "missing-index"
   | "empty-text"
+  | "multiline-text"
   | "non-latin-text";
 
 export interface OcrLineCommitOptions {
@@ -116,6 +136,10 @@ export interface OcrLineCommitOptions {
   maskColor?: string;
   /** Replacement ink colour (hex). Defaults to the seed run's colour, else black. */
   textColor?: string;
+  /** Measured visible replacement width in points; expands the mask when longer. */
+  textWidth?: number;
+  /** Angle of the run actually clicked; defaults to the leftmost run. */
+  rotation?: number;
 }
 
 export type OcrLineCommitResult =
@@ -131,6 +155,8 @@ export type OcrLineCommitResult =
       fontSize: number;
       /** Engine run indexes deleted, descending (the in-place remove order). */
       deletedIndexes: number[];
+      /** Line angle in degrees, preserved by the visible replacement. */
+      rotation: number;
     }
   | { ok: false; reason: OcrLineCommitRejection };
 
@@ -150,6 +176,17 @@ function isLatinText(text: string): boolean {
     if (!latin) return false;
   }
   return true;
+}
+
+function engineColor(color: string): string {
+  const match = color.trim().match(
+    /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i,
+  );
+  if (!match) return color;
+  const channels = match.slice(1, 4).map((channel) =>
+    Math.max(0, Math.min(255, Number(channel))),
+  );
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
 /** Whether a run carries a valid engine index for a lossless in-place delete. */
@@ -172,20 +209,107 @@ function unionBounds(runs: readonly TextElement[]): Bounds {
   return { x, y, width: right - x, height: bottom - y };
 }
 
+interface OrientedLineGeometry {
+  maskBounds: Bounds;
+  textBounds: Bounds;
+  fontSize: number;
+  pathData: string;
+}
+
+function orientedLineGeometry(
+  runs: readonly TextElement[],
+  rotation: number,
+  textWidth = 0,
+): OrientedLineGeometry {
+  const angle = (rotation * Math.PI) / 180;
+  const axis = { x: Math.cos(angle), y: Math.sin(angle) };
+  const normal = { x: -axis.y, y: axis.x };
+  const pointAt = (u: number, n: number) => ({
+    x: axis.x * u + normal.x * n,
+    y: axis.y * u + normal.y * n,
+  });
+
+  let minU = Infinity;
+  let maxU = -Infinity;
+  let minN = Infinity;
+  let maxN = -Infinity;
+  for (const run of runs) {
+    const runAngle = (run.transform.rotation * Math.PI) / 180;
+    const runAxis = { x: Math.cos(runAngle), y: Math.sin(runAngle) };
+    const runNormal = { x: -runAxis.y, y: runAxis.x };
+    const centre = {
+      x: run.bounds.x + run.bounds.width / 2,
+      y: centreY(run.bounds),
+    };
+    for (const along of [-1, 1]) {
+      for (const across of [-1, 1]) {
+        const corner = {
+          x:
+            centre.x +
+            along * runAxis.x * run.bounds.width / 2 +
+            across * runNormal.x * run.bounds.height / 2,
+          y:
+            centre.y +
+            along * runAxis.y * run.bounds.width / 2 +
+            across * runNormal.y * run.bounds.height / 2,
+        };
+        const u = corner.x * axis.x + corner.y * axis.y;
+        const n = corner.x * normal.x + corner.y * normal.y;
+        minU = Math.min(minU, u);
+        maxU = Math.max(maxU, u);
+        minN = Math.min(minN, n);
+        maxN = Math.max(maxN, n);
+      }
+    }
+  }
+
+  if (textWidth > maxU - minU) maxU = minU + textWidth;
+
+  const lineHeight = maxN - minN;
+  const pad = Math.min(lineHeight * PAD_HEIGHT_RATIO, PAD_MAX_PT);
+  const maskCorners = [
+    pointAt(minU - pad, minN - pad),
+    pointAt(maxU + pad, minN - pad),
+    pointAt(maxU + pad, maxN + pad),
+    pointAt(minU - pad, maxN + pad),
+  ];
+  const left = Math.min(...maskCorners.map((point) => point.x));
+  const top = Math.min(...maskCorners.map((point) => point.y));
+  const right = Math.max(...maskCorners.map((point) => point.x));
+  const bottom = Math.max(...maskCorners.map((point) => point.y));
+  const maskBounds = { x: left, y: top, width: right - left, height: bottom - top };
+  const rounded = (value: number) => Number(value.toFixed(6));
+  const pathData = maskCorners
+    .map(
+      (point, index) =>
+        `${index === 0 ? "M" : "L"} ${rounded(point.x - left)} ${rounded(point.y - top)}`,
+    )
+    .join(" ") + " Z";
+
+  const fontSize = lineHeight / EM_RATIO;
+  const baseline = pointAt(minU, minN + fontSize * ASCENT_RATIO);
+  const textBounds = {
+    x: baseline.x,
+    y: baseline.y - fontSize,
+    width: maxU - minU,
+    height: fontSize,
+  };
+  return { maskBounds, textBounds, fontSize, pathData };
+}
+
 const IDENTITY_TRANSFORM = { rotation: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 };
 
 /**
  * Build the ordered operations that commit an edit of ONE invisible OCR line.
  *
- * Geometry (web space, Y-down, points): the mask is the union of the line's run
- * bounds padded by min(10%·height, 1.5pt). The visible run's font size fits the
- * full ascent+descent em-box to the union HEIGHT (`height / EM_RATIO`); its box
- * height equals the font size and its top is lifted so the em-box ascent lands on
- * the union top — `addText` anchors the baseline one fontSize below the box top,
- * so descenders then sit at the union bottom, INSIDE the mask.
+ * Geometry (web space, Y-down, points): at 0° the mask is the padded union bbox.
+ * At any other angle, run corners are projected onto the line's axis/normal, the
+ * mask is an oriented polygon, and the replacement baseline follows the same
+ * angle. The visible run's font size fits the full ascent+descent em-box to the
+ * union HEIGHT (`height / EM_RATIO`), keeping descenders INSIDE the mask.
  *
  * Refuses (honestly, `{ ok:false, reason }`) an empty/non-invisible line, a rotated
- * page or run, a run without a valid engine index, empty replacement text, or
+ * page, a run without a valid engine index, empty/multi-line replacement text, or
  * non-Latin replacement text. Never produces a partial or tofu commit.
  */
 export function buildOcrLineCommit(
@@ -198,31 +322,47 @@ export function buildOcrLineCommit(
   if (lineRuns.length === 0) return { ok: false, reason: "empty-line" };
   if (!lineRuns.every(isOcrInvisibleRun)) return { ok: false, reason: "not-invisible" };
   if (pageRotation !== 0) return { ok: false, reason: "rotated-page" };
-  if (lineRuns.some((r) => r.transform.rotation !== 0)) {
-    return { ok: false, reason: "rotated-run" };
-  }
   if (!lineRuns.every(hasValidIndex)) return { ok: false, reason: "missing-index" };
   if (newText.trim().length === 0) return { ok: false, reason: "empty-text" };
+  // A multi-line paste would overflow the single-line mask — refuse it with
+  // a DEDICATED reason (LF, CR, U+2028/U+2029) so the UI can explain the
+  // single-line constraint precisely instead of blaming the script.
+  if (/[\n\r\u2028\u2029]/.test(newText)) return { ok: false, reason: "multiline-text" };
   if (!isLatinText(newText)) return { ok: false, reason: "non-latin-text" };
 
-  const union = unionBounds(lineRuns);
-  const pad = Math.min(union.height * PAD_HEIGHT_RATIO, PAD_MAX_PT);
-  const maskBounds: Bounds = {
-    x: union.x - pad,
-    y: union.y - pad,
-    width: union.width + pad * 2,
-    height: union.height + pad * 2,
-  };
-
-  const fontSize = union.height / EM_RATIO;
-  // Lift the box top so the em-box ascent (fontSize·ASCENT_RATIO above the
-  // baseline, baseline one fontSize below the box top) lands on the union top.
-  const textBounds: Bounds = {
-    x: union.x,
-    y: union.y - fontSize * (1 - ASCENT_RATIO),
-    width: union.width,
-    height: fontSize,
-  };
+  const rotation = options.rotation ?? lineRuns[0]!.transform.rotation;
+  let maskBounds: Bounds;
+  let textBounds: Bounds;
+  let fontSize: number;
+  let pathData: string | null = null;
+  if (rotation === 0) {
+    const union = unionBounds(lineRuns);
+    const replacementWidth = Math.max(union.width, options.textWidth ?? 0);
+    const pad = Math.min(union.height * PAD_HEIGHT_RATIO, PAD_MAX_PT);
+    maskBounds = {
+      x: union.x - pad,
+      y: union.y - pad,
+      width: replacementWidth + pad * 2,
+      height: union.height + pad * 2,
+    };
+    fontSize = union.height / EM_RATIO;
+    textBounds = {
+      x: union.x,
+      y: union.y - fontSize * (1 - ASCENT_RATIO),
+      width: replacementWidth,
+      height: fontSize,
+    };
+  } else {
+    const oriented = orientedLineGeometry(
+      lineRuns,
+      rotation,
+      options.textWidth ?? 0,
+    );
+    maskBounds = oriented.maskBounds;
+    textBounds = oriented.textBounds;
+    fontSize = oriented.fontSize;
+    pathData = oriented.pathData;
+  }
 
   const textColor = options.textColor ?? lineRuns[0]!.style.color ?? DEFAULT_TEXT_COLOR;
   const seedId = lineRuns[0]!.elementId;
@@ -240,21 +380,25 @@ export function buildOcrLineCommit(
       elementId: run.elementId,
       bounds: run.bounds,
       index: run.index,
+      // Tr3 metadata travels WITH the delete: apply-operations' fail-closed
+      // guard keys on it, so even a stale index can never fall back to a
+      // destructive redaction of the scan pixels.
+      style: { renderingMode: OCR_INVISIBLE_RENDERING_MODE },
     },
   }));
 
   const maskElement: ShapeElement = {
     elementId: `ocr-mask-${seedId}`,
     type: "shape",
-    shapeType: "rectangle",
+    shapeType: pathData ? "path" : "rectangle",
     bounds: maskBounds,
     transform: IDENTITY_TRANSFORM,
     layerId: null,
     locked: false,
     visible: true,
-    geometry: { points: [], pathData: null, cornerRadius: 0 },
+    geometry: { points: [], pathData, cornerRadius: 0 },
     style: {
-      fillColor: maskColor,
+      fillColor: engineColor(maskColor),
       fillOpacity: 1,
       strokeColor: null,
       strokeWidth: 0,
@@ -267,7 +411,7 @@ export function buildOcrLineCommit(
     elementId: `ocr-text-${seedId}`,
     type: "text",
     bounds: textBounds,
-    transform: IDENTITY_TRANSFORM,
+    transform: { ...IDENTITY_TRANSFORM, rotation },
     layerId: null,
     locked: false,
     visible: true,
@@ -277,7 +421,7 @@ export function buildOcrLineCommit(
       fontSize,
       fontWeight: "normal",
       fontStyle: "normal",
-      color: textColor,
+      color: engineColor(textColor),
       opacity: 1,
       textAlign: "left",
       lineHeight: 1.2,
@@ -306,5 +450,6 @@ export function buildOcrLineCommit(
     textBounds,
     fontSize,
     deletedIndexes,
+    rotation,
   };
 }

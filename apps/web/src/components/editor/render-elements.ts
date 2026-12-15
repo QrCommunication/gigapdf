@@ -1475,6 +1475,8 @@ export async function renderElementsOverlay(
         // one fragment's text would corrupt the run). Added directly here; the
         // post-switch single-object add is skipped (fabricObj left null).
         if (textElement.segments && textElement.segments.length > 0) {
+          const _segRenderingMode = textElement.style.renderingMode ?? 0;
+          const _segIsOcrInvisible = _segRenderingMode === 3;
           for (let si = 0; si < textElement.segments.length; si += 1) {
             const seg = textElement.segments[si]!;
             // WASM charSpacing: convert from PDF user-space points to Fabric's
@@ -1496,7 +1498,7 @@ export async function renderElementsOverlay(
               fontWeight: _font.fontWeight,
               fontStyle: _font.fontStyle,
               fill: textColour,
-              opacity: textElement.style.opacity ?? 1,
+              opacity: _segIsOcrInvisible ? 0 : (textElement.style.opacity ?? 1),
               textAlign: "left" as const,
               // RTL direction on segments: same rationale as the non-segmented
               // path — the WASM engine surfaces it from the script of the run.
@@ -1507,7 +1509,7 @@ export async function renderElementsOverlay(
               charSpacing: _segCharSpacing,
               underline: textElement.style.underline || false,
               linethrough: textElement.style.strikethrough || false,
-              editable: false,
+              editable: _segIsOcrInvisible,
               textBackgroundColor: "",
               hasControls: true,
               hasBorders: true,
@@ -1549,6 +1551,8 @@ export async function renderElementsOverlay(
               // is persisted once via its index/binary, never per fragment).
               isRunSegment: true,
               segmentIndex: si,
+              isOcrInvisible: _segIsOcrInvisible,
+              renderingMode: _segRenderingMode,
             };
             canvas.add(segObj as unknown as FabricObject);
           }
@@ -1770,6 +1774,10 @@ export async function renderElementsOverlay(
           listMarkerLen: _markerLen,
           listStyle: textElement.style.list ?? null,
           indentLeft: textElement.style.indentLeft ?? 0,
+          // OCR invisible hit-target (Tr 3): explicit boolean for the UI
+          // predicate, plus the raw mode for a lossless save round-trip.
+          isOcrInvisible: _isInvisible,
+          renderingMode: _renderingMode,
         };
         // Word-like partial formatting: project the model's character-level
         // runs onto Fabric's native per-character `styles` map. Absent/empty
@@ -3844,6 +3852,7 @@ function attachParagraphBlockSelection(
 
       // PROMOTION: a plain click on a member run selects the WHOLE block.
       const data = target.data;
+      if (data?.isOcrInvisible === true) return;
       const groupId = data?.paragraphGroupId;
       if (typeof groupId !== "string" || data?.isParagraphSession === true) {
         return;

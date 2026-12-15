@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import type { Element, PageBlockGroup } from "@giga-pdf/types";
+import type { Element, PageBlockGroup, TextElement } from "@giga-pdf/types";
 import {
   renderElementsOverlay,
   applyFallbackWidthFit,
@@ -1939,6 +1939,36 @@ describe("renderElementsOverlay — justified-run segments", () => {
     expect(plain).toHaveLength(0);
   });
 
+  it("marks segmented Tr3 runs as invisible OCR hit-targets too", async () => {
+    const canvas = makeCanvas();
+    await renderElementsOverlay(
+      canvas,
+      [
+        textElement({
+          elementId: "ocr-segmented",
+          index: 8,
+          content: "FICHE DE CONTACT",
+          style: { fontSize: 12, renderingMode: 3, opacity: 1 },
+          segments: [
+            { text: "FICHE", bounds: { x: 30, y: 100, width: 40, height: 12 } },
+            { text: "DE CONTACT", bounds: { x: 74, y: 100, width: 80, height: 12 } },
+          ],
+        }),
+      ],
+      fabricMock,
+    );
+    const segments = (canvas as unknown as { _objects: FakeObj[] })._objects.filter(
+      (obj) => obj.data?.isRunSegment === true,
+    );
+    expect(segments).toHaveLength(2);
+    for (const segment of segments) {
+      expect(segment.data?.isOcrInvisible).toBe(true);
+      expect(segment.data?.renderingMode).toBe(3);
+      expect(segment.opts.opacity).toBe(0);
+      expect(segment.opts.editable).toBe(true);
+    }
+  });
+
   it("renders a plain run (no segments) as a single box, unchanged", async () => {
     const canvas = makeCanvas();
     await renderElementsOverlay(canvas, [textElement()], fabricMock);
@@ -3109,6 +3139,14 @@ describe("renderElementsOverlay — single click selects the paragraph BLOCK (c1
     expect(canvas.getActiveObject()).toBe(members[0]);
   });
 
+  it("keeps an invisible OCR run as an individual target for its dedicated double-click", async () => {
+    const { canvas, members } = await renderedParagraph();
+    members[0]!.data!.isOcrInvisible = true;
+    simulateClick(canvas, members[0]!);
+    expect(canvas.getActiveObject()).toBe(members[0]);
+    expect(canvas.getActiveObject()).not.toBeInstanceOf(ActiveSelection);
+  });
+
   it("keeps the current behaviour for objects WITHOUT a group id", async () => {
     const canvas = makeCanvas();
     await renderElementsOverlay(canvas, [textElement()], fabricMock);
@@ -3281,5 +3319,79 @@ describe("renderElementsOverlay — paragraph hover affordance (c2)", () => {
     )!;
     fire("mouse:over", { target: lone });
     expect(outlineOf(canvas)).toBeUndefined();
+  });
+});
+
+// --- OCR invisible runs (PDF Tr 3): the overlay must carry explicit metadata
+// so the UI can recognise the invisible hit-target, and the serialisation seam
+// must hand the renderingMode back for a lossless round-trip.
+describe("renderElementsOverlay — OCR invisible run metadata (Tr 3)", () => {
+  async function renderTextWithMode(renderingMode?: number): Promise<IText> {
+    const canvas = makeCanvas();
+    const style: Record<string, unknown> = {
+      fontSize: 12,
+      color: "#112233",
+      fontFamily: "Helvetica",
+      originalFont: "Helvetica",
+      ...(renderingMode !== undefined ? { renderingMode } : {}),
+    };
+    await renderElementsOverlay(canvas, [textElement({ style })], fabricMock);
+    return (canvas as unknown as { _objects: FakeObj[] })._objects.find(
+      (o) => o instanceof IText,
+    ) as IText;
+  }
+
+  it("stamps data.isOcrInvisible=true and data.renderingMode=3 on a Tr 3 run", async () => {
+    const it_ = await renderTextWithMode(3);
+    const data = it_.data as Record<string, unknown>;
+    expect(data.isOcrInvisible).toBe(true);
+    expect(data.renderingMode).toBe(3);
+    // Existing behaviour stays: invisible fill but a selectable hit-target.
+    expect(it_.opts.opacity).toBe(0);
+  });
+
+  it("stamps data.isOcrInvisible=false (boolean) on an explicit Tr 0 run", async () => {
+    const it_ = await renderTextWithMode(0);
+    const data = it_.data as Record<string, unknown>;
+    expect(data.isOcrInvisible).toBe(false);
+    expect(data.renderingMode).toBe(0);
+  });
+
+  it("defaults a legacy run (no renderingMode) to isOcrInvisible=false / mode 0", async () => {
+    const it_ = await renderTextWithMode(undefined);
+    const data = it_.data as Record<string, unknown>;
+    expect(data.isOcrInvisible).toBe(false);
+    expect(data.renderingMode).toBe(0);
+  });
+
+  it.each([1, 2, 4, 5, 6, 7])(
+    "stamps data.isOcrInvisible=false for renderingMode %i",
+    async (mode) => {
+      const it_ = await renderTextWithMode(mode);
+      const data = it_.data as Record<string, unknown>;
+      expect(data.isOcrInvisible).toBe(false);
+      expect(data.renderingMode).toBe(mode);
+    },
+  );
+
+  it("round-trips renderingMode 3 through fabricObjectToElement", async () => {
+    const it_ = await renderTextWithMode(3);
+    // Re-hydrate a Fabric-like object from the recorded constructor options,
+    // exactly as the live canvas would expose them to the io seam.
+    const el = fabricObjectToElement({
+      type: "i-text",
+      text: it_.text,
+      ...it_.opts,
+      data: it_.data,
+      scaleX: 1,
+      scaleY: 1,
+      angle: 0,
+      selectable: true,
+      visible: true,
+    } as never);
+    expect(el).not.toBeNull();
+    expect(el!.type).toBe("text");
+    expect((el as TextElement).content).toBe("Bonjour");
+    expect((el as TextElement).style.renderingMode).toBe(3);
   });
 });

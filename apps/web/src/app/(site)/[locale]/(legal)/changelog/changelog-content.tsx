@@ -15,6 +15,33 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.82",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Searchable scans now support editing one recognized line at any angle in degrees. Double-click an invisible OCR run to preview the replacement over a locally sampled oriented mask; Escape restores the original without a network write.",
+      },
+      {
+        type: "fix",
+        description:
+          "OCR line commits re-resolve run indexes after pending edits, preserve the clicked run's angle and colour, keep other scan pixels unchanged, and prevent invisible PDF text state from leaking into visible replacements.",
+      },
+      {
+        type: "fix",
+        description:
+          "The editing preview now loads the same Liberation Sans metrics as the baked PDF. Reparse succeeds before adoption, failed reloads restore the line without duplicates, pasted line breaks are rejected, and save queues cannot be blocked by an unsupported invisible-run update.",
+      },
+      {
+        type: "fix",
+        description:
+          "Generic Find and Replace no longer rewrites invisible OCR text. Searchable-scan wording can only be changed through the dedicated visible line editor, keeping recognized text aligned with the scanned pixels.",
+      },
+    ],
+  },
+  {
     version: "1.28.81",
     date: "2026-12-15",
     type: "patch",
