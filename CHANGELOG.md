@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.75] - 2026-12-15
+
+### Fixed
+
+- **Scoped PDF text styles no longer leak.** Engine 0.126.10 saves and restores
+  the complete raster text state with `q`/`Q`: font and size, leading, character
+  and word spacing, horizontal scale and rise. Fonts, spacing and scaling set
+  inside a scoped graphics block no longer alter subsequent text. Text matrices
+  remain correctly outside the saved state. Existing documents render better
+  automatically; no editor workflow change is needed.
+
 ## [1.28.74] - 2026-12-15
 
 ### Fixed

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.75",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Scoped PDF text styles no longer leak after q/Q: font and size, leading, character and word spacing, horizontal scale and rise are all restored, while text matrices remain untouched (engine 0.126.10).",
+      },
+    ],
+  },
+  {
     version: "1.28.74",
     date: "2026-12-15",
     type: "patch",
