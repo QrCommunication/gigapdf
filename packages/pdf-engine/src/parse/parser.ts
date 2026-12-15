@@ -1,26 +1,27 @@
-import { randomUUID } from 'node:crypto';
-import type { DocumentObject, DocumentMetadata, BookmarkObject, PageObject } from '@giga-pdf/types';
-import { PDFParseError, PDFPageOutOfRangeError } from '../errors';
-import { engineLogger } from '../utils/logger';
+import { randomUUID } from "node:crypto";
+import type { DocumentObject, DocumentMetadata, BookmarkObject, PageObject } from "@giga-pdf/types";
+import { PDFParseError, PDFPageOutOfRangeError } from "../errors";
+import { engineLogger } from "../utils/logger";
 import {
   extractMetadata,
   extractLayers,
   extractEmbeddedFiles,
   extractNamedDestinations,
   extractDocumentLanguage,
-} from './metadata-extractor';
-import { extractTextElementsByPage } from './text-extractor';
-import type { TextElement } from '@giga-pdf/types';
-import { extractImageElementsByPage } from './image-extractor';
-import type { ImageElement } from '@giga-pdf/types';
-import { extractDrawingElementsByPage } from './drawing-extractor';
-import type { ShapeElement } from '@giga-pdf/types';
-import { extractAnnotationElementsByPage } from './annotation-extractor';
-import type { AnnotationElement } from '@giga-pdf/types';
-import { extractFormFieldsByPage } from './form-extractor';
-import type { FormFieldElement } from '@giga-pdf/types';
-import { extractBookmarks } from './bookmark-extractor';
-import { getEngine } from '../wasm';
+} from "./metadata-extractor";
+import { extractTextElementsByPage } from "./text-extractor";
+import type { TextElement } from "@giga-pdf/types";
+import { extractImageElementsByPage } from "./image-extractor";
+import type { ImageElement } from "@giga-pdf/types";
+import { extractDrawingElementsByPage } from "./drawing-extractor";
+import type { ShapeElement } from "@giga-pdf/types";
+import { extractAnnotationElementsByPage } from "./annotation-extractor";
+import type { AnnotationElement } from "@giga-pdf/types";
+import { extractFormFieldsByPage } from "./form-extractor";
+import type { FormFieldElement } from "@giga-pdf/types";
+import { extractBookmarks } from "./bookmark-extractor";
+import { detectLegacyOcrOverlay } from "./legacy-ocr";
+import { getEngine } from "../wasm";
 
 /** A page's coordinate frame, read from the native engine (no pdfjs). */
 export interface PageGeometry {
@@ -36,7 +37,7 @@ export interface PageGeometry {
  * `page.rotate` reads the parser used to do per page.
  */
 export async function extractPageGeometry(
-  pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pdfBytes: Buffer | ArrayBuffer | Uint8Array
 ): Promise<{ pageCount: number; geometryByPage: Map<number, PageGeometry> }> {
   const giga = await getEngine();
   const bytes = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
@@ -125,7 +126,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error(`Extractor timed out after ${ms}ms: ${label}`)),
-      ms,
+      ms
     );
     promise.then(
       (value) => {
@@ -135,7 +136,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
       (error: unknown) => {
         clearTimeout(timer);
         reject(error);
-      },
+      }
     );
   });
 }
@@ -144,10 +145,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
  * Run an extractor with a timeout and return an empty array on failure so that
  * a single broken extractor never blocks the whole parse pipeline.
  */
-async function safeExtract<T>(
-  label: string,
-  fn: () => Promise<T[]>,
-): Promise<T[]> {
+async function safeExtract<T>(label: string, fn: () => Promise<T[]>): Promise<T[]> {
   try {
     return await withTimeout(fn(), EXTRACTOR_TIMEOUT_MS, label);
   } catch (error) {
@@ -180,7 +178,7 @@ async function buildPageObject(
   imagesByPage: Map<number, ImageElement[]> = new Map(),
   annotationsByPage: Map<number, AnnotationElement[]> = new Map(),
   drawingsByPage: Map<number, ShapeElement[]> = new Map(),
-  textsByPage: Map<number, TextElement[]> = new Map(),
+  textsByPage: Map<number, TextElement[]> = new Map()
 ): Promise<PageObject> {
   const { width: pageWidth, height: pageHeight, rotation, mediaBox } = geometry;
 
@@ -211,6 +209,8 @@ async function buildPageObject(
     ...formFieldElements,
   ];
 
+  const legacyOcrOverlay = detectLegacyOcrOverlay({ pageWidth, pageHeight, elements });
+
   return {
     pageId: randomUUID(),
     pageNumber,
@@ -219,6 +219,9 @@ async function buildPageObject(
     cropBox: null,
     elements,
     preview: { thumbnailUrl: null, fullUrl: null },
+    // Only attach when detected — keeps the response shape byte-identical for
+    // every page that does not match the legacy overlay signature.
+    ...(legacyOcrOverlay ? { legacyOcrOverlay: true } : {}),
   };
 }
 
@@ -244,7 +247,7 @@ async function buildPageObjectSafe(
   imagesByPage: Map<number, ImageElement[]> = new Map(),
   annotationsByPage: Map<number, AnnotationElement[]> = new Map(),
   drawingsByPage: Map<number, ShapeElement[]> = new Map(),
-  textsByPage: Map<number, TextElement[]> = new Map(),
+  textsByPage: Map<number, TextElement[]> = new Map()
 ): Promise<PageObject> {
   const { width: pageWidth, height: pageHeight, rotation, mediaBox } = geometry;
 
@@ -298,6 +301,8 @@ async function buildPageObjectSafe(
         }
       : { thumbnailUrl: null, fullUrl: null };
 
+  const legacyOcrOverlay = detectLegacyOcrOverlay({ pageWidth, pageHeight, elements });
+
   return {
     pageId: randomUUID(),
     pageNumber,
@@ -306,6 +311,9 @@ async function buildPageObjectSafe(
     cropBox: null,
     elements,
     preview,
+    // Only attach when detected — keeps the response shape byte-identical for
+    // every page that does not match the legacy overlay signature.
+    ...(legacyOcrOverlay ? { legacyOcrOverlay: true } : {}),
   };
 }
 
@@ -335,59 +343,77 @@ async function buildPageObjectSafe(
  */
 export async function parseDocument(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
-  options: ParseOptions = {},
+  options: ParseOptions = {}
 ): Promise<DocumentObject> {
   const documentId = options.documentId ?? randomUUID();
   const startMs = Date.now();
 
-  engineLogger.info('[parser] parseDocument — start', { documentId });
+  engineLogger.info("[parser] parseDocument — start", { documentId });
 
   // Take a private host copy so every native-engine extractor below reads from
   // a stable buffer the caller cannot mutate or detach underneath them.
   const libBytes = new Uint8Array(
-    pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes),
+    pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes)
   );
 
   const { pageCount, geometryByPage } = await extractPageGeometry(libBytes);
 
-  engineLogger.debug('[parser] PDF loaded', {
+  engineLogger.debug("[parser] PDF loaded", {
     documentId,
     numPages: pageCount,
   });
 
   // Step 2 — Document-level extractions (parallel, each with graceful fallback).
-  const [metadata, bookmarks, layers, embeddedFiles, namedDestinations, documentLanguage] = await Promise.all([
-    safeExtract('metadata', async () => {
-      const m = await extractMetadata(libBytes);
-      // safeExtract expects T[], so we wrap the single object
-      return [m];
-    }).then((arr) => arr[0] ?? {
-      title: null, author: null, subject: null, keywords: [], creator: null,
-      producer: null, creationDate: null, modificationDate: null,
-      pageCount, pdfVersion: '1.7', isEncrypted: false,
-      permissions: {
-        print: true, modify: true, copy: true, annotate: true,
-        fillForms: true, extract: true, assemble: true, printHighQuality: true,
-      },
-    }),
+  const [metadata, bookmarks, layers, embeddedFiles, namedDestinations, documentLanguage] =
+    await Promise.all([
+      safeExtract("metadata", async () => {
+        const m = await extractMetadata(libBytes);
+        // safeExtract expects T[], so we wrap the single object
+        return [m];
+      }).then(
+        (arr) =>
+          arr[0] ?? {
+            title: null,
+            author: null,
+            subject: null,
+            keywords: [],
+            creator: null,
+            producer: null,
+            creationDate: null,
+            modificationDate: null,
+            pageCount,
+            pdfVersion: "1.7",
+            isEncrypted: false,
+            permissions: {
+              print: true,
+              modify: true,
+              copy: true,
+              annotate: true,
+              fillForms: true,
+              extract: true,
+              assemble: true,
+              printHighQuality: true,
+            },
+          }
+      ),
 
-    options.extractBookmarks !== false
-      ? safeExtract('bookmarks', () => extractBookmarks(libBytes))
-      : Promise.resolve([]),
+      options.extractBookmarks !== false
+        ? safeExtract("bookmarks", () => extractBookmarks(libBytes))
+        : Promise.resolve([]),
 
-    safeExtract('layers', () => extractLayers(libBytes)),
-    safeExtract('embeddedFiles', () => extractEmbeddedFiles(libBytes)),
+      safeExtract("layers", () => extractLayers(libBytes)),
+      safeExtract("embeddedFiles", () => extractEmbeddedFiles(libBytes)),
 
-    safeExtract('namedDestinations', async () => {
-      const destinations = await extractNamedDestinations(libBytes);
-      // safeExtract expects T[], wrap the record as a single-element array
-      return [destinations];
-    }).then((arr) => arr[0] ?? {}),
+      safeExtract("namedDestinations", async () => {
+        const destinations = await extractNamedDestinations(libBytes);
+        // safeExtract expects T[], wrap the record as a single-element array
+        return [destinations];
+      }).then((arr) => arr[0] ?? {}),
 
-    // Best-effort: returns undefined on failure / undecidable, so the field is
-    // simply omitted from the DocumentObject rather than misleadingly defaulted.
-    extractDocumentLanguage(libBytes).catch(() => undefined),
-  ]);
+      // Best-effort: returns undefined on failure / undecidable, so the field is
+      // simply omitted from the DocumentObject rather than misleadingly defaulted.
+      extractDocumentLanguage(libBytes).catch(() => undefined),
+    ]);
 
   // Step 3 — Determine which pages to process.
   const maxPages = options.maxPages ?? pageCount;
@@ -407,7 +433,7 @@ export async function parseDocument(
   }
 
   if (pageCount > maxPages && !options.pages) {
-    engineLogger.warn('[parser] document exceeds maxPages — truncating', {
+    engineLogger.warn("[parser] document exceeds maxPages — truncating", {
       documentId,
       totalPages: pageCount,
       maxPages,
@@ -415,7 +441,7 @@ export async function parseDocument(
     });
   }
 
-  engineLogger.debug('[parser] extracting pages', {
+  engineLogger.debug("[parser] extracting pages", {
     documentId,
     pages: pageNumbers.length,
   });
@@ -454,13 +480,13 @@ export async function parseDocument(
         imagesByPage,
         annotationsByPage,
         drawingsByPage,
-        textsByPage,
-      ),
-    ),
+        textsByPage
+      )
+    )
   );
 
   const elapsedMs = Date.now() - startMs;
-  engineLogger.info('[parser] parseDocument — complete', {
+  engineLogger.info("[parser] parseDocument — complete", {
     documentId,
     pages: pageObjects.length,
     elapsedMs,
@@ -483,11 +509,9 @@ export async function parseDocument(
 export async function parsePage(
   buffer: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number,
-  options: ParsePageOptions = {},
+  options: ParsePageOptions = {}
 ): Promise<PageObject> {
-  const libBytes = new Uint8Array(
-    buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer),
-  );
+  const libBytes = new Uint8Array(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer));
 
   const { pageCount, geometryByPage } = await extractPageGeometry(libBytes);
 
@@ -524,18 +548,18 @@ export async function parsePage(
     imagesByPage,
     annotationsByPage,
     drawingsByPage,
-    textsByPage,
+    textsByPage
   );
 }
 
 export async function parseMetadata(
-  buffer: Buffer | ArrayBuffer | Uint8Array,
+  buffer: Buffer | ArrayBuffer | Uint8Array
 ): Promise<DocumentMetadata> {
   return extractMetadata(buffer);
 }
 
 export async function parseBookmarks(
-  buffer: Buffer | ArrayBuffer | Uint8Array,
+  buffer: Buffer | ArrayBuffer | Uint8Array
 ): Promise<BookmarkObject[]> {
   return extractBookmarks(buffer);
 }

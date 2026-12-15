@@ -69,12 +69,13 @@ import {
   SheetClose,
 } from "@giga-pdf/ui";
 import { useMediaQuery, MOBILE_MEDIA_QUERY, COMPACT_MEDIA_QUERY } from "@/hooks/use-media-query";
+import { useModalDialog } from "@/hooks/use-modal-dialog";
 
 import { useDocument } from "@/hooks/use-document";
 import { useDocumentSave } from "@/hooks/use-document-save";
 import { useCollaboration } from "@/hooks/use-collaboration";
 import { usePageThumbnails } from "@/hooks/use-page-thumbnails";
-import { useAutoOcr } from "@/hooks/use-auto-ocr";
+import { useAutoOcr, AUTO_OCR_MAX_PAGES } from "@/hooks/use-auto-ocr";
 import {
   useEmbeddedFonts,
   buildDocumentFontOptions,
@@ -305,6 +306,38 @@ const SDK_EXPORT_ITEMS: ReadonlyArray<{
   { format: "epub", icon: BookOpen, labelKey: "office.exportEpub" },
   { format: "pdf", icon: Download, labelKey: "office.exportPdf" },
 ];
+
+// Marqueur « restore-original déjà tenté » par document STOCKÉ. Si v1 est
+// lui-même legacy, restore+reload reproduit le flag : sans ce marqueur, chaque
+// clic créerait une nouvelle version sans amélioration (boucle). Posé juste
+// avant l'appel API, retiré si l'API échoue (retry possible), lu après reload
+// pour afficher la bannière d'échec non cliquable à la place du bouton restore.
+const legacyOcrRestoreMarkerKey = (documentId: string) =>
+  `gigapdf:legacyOcrRestoreAttempted:${documentId}`;
+
+function markLegacyOcrRestoreAttempted(documentId: string): void {
+  try {
+    localStorage.setItem(legacyOcrRestoreMarkerKey(documentId), "true");
+  } catch {
+    // localStorage indisponible (navigation privée, quota) — no-op silencieux.
+  }
+}
+
+function clearLegacyOcrRestoreAttempted(documentId: string): void {
+  try {
+    localStorage.removeItem(legacyOcrRestoreMarkerKey(documentId));
+  } catch {
+    // no-op silencieux.
+  }
+}
+
+function hasLegacyOcrRestoreAttempted(documentId: string): boolean {
+  try {
+    return localStorage.getItem(legacyOcrRestoreMarkerKey(documentId)) === "true";
+  } catch {
+    return false;
+  }
+}
 
 export default function EditorPage() {
   const params = useParams();
@@ -2372,28 +2405,43 @@ export default function EditorPage() {
   // Restore the document to its original (v1) PDF binary by asking the
   // backend to copy v1 forward as a new current version. This is the
   // canonical way to wipe duplicates accumulated by pre-3e13c33 saves
-  // (Fabric IText overlays baked into the PDF on top of native glyphs).
+  // (Fabric IText overlays baked into the PDF on top of native glyphs) and
+  // to drop a legacy OCR overlay so auto-OCR re-runs on the fresh load.
   // The intermediate versions stay in version history — restore is non-
-  // destructive. After the call we navigate the user to the same editor
-  // route, which triggers a fresh /load that picks up the new current
-  // version and re-parses the scene graph from scratch.
+  // destructive. After the call we reload the editor, which triggers a
+  // fresh /load that picks up the new current version, re-parses the scene
+  // graph from scratch and re-arms auto-OCR.
   const [restoring, setRestoring] = useState(false);
-  const handleRestoreOriginal = useCallback(async () => {
+  const [showRestoreConfirmDialog, setShowRestoreConfirmDialog] = useState(false);
+  const restoreDialogRef = useModalDialog(showRestoreConfirmDialog, () =>
+    setShowRestoreConfirmDialog(false)
+  );
+
+  // Chemin confirmé (le dialog EST la confirmation, pas de second confirm) :
+  // sauvegarde d'abord les modifications locales pour qu'elles partent dans
+  // l'historique des versions, puis restaure v1. Un échec de sauvegarde
+  // aborte la restauration — pas d'archivage, pas de restore.
+  const performRestoreOriginal = useCallback(async () => {
     if (!storedDocumentId) {
       clientLogger.warn("[editor] Restore-original requires a storedDocumentId");
       return;
     }
-    if (
-      !confirm(
-        "Restaurer la version originale (v1) du document ? " +
-          "Vos modifications actuelles seront archivées dans l'historique " +
-          "des versions et le document repartira de l'état d'origine."
-      )
-    ) {
-      return;
-    }
     setRestoring(true);
     try {
+      if (isDirty) {
+        const saved = await save();
+        if (!saved) {
+          toast({
+            variant: "destructive",
+            title: t("legacyOcr.saveFailed"),
+          });
+          setRestoring(false);
+          return;
+        }
+      }
+      // Marqueur anti-boucle posé seulement quand la restauration est
+      // réellement demandée (un échec de save ne doit pas le laisser).
+      markLegacyOcrRestoreAttempted(storedDocumentId);
       const result = await api.restoreOriginalDocument(storedDocumentId);
       clientLogger.info("[editor] Document restored to v1:", result);
       // Hard reload so /load is called fresh against the new current
@@ -2401,6 +2449,8 @@ export default function EditorPage() {
       // PDF and elements stale.
       window.location.reload();
     } catch (err) {
+      // L'API a échoué : pas de restore effectif → retry autorisé.
+      clearLegacyOcrRestoreAttempted(storedDocumentId);
       clientLogger.error("[editor] Restore-original failed:", err);
       toast({
         variant: "destructive",
@@ -2408,7 +2458,15 @@ export default function EditorPage() {
       });
       setRestoring(false);
     }
-  }, [storedDocumentId, toast, t]);
+  }, [storedDocumentId, isDirty, save, toast, t]);
+
+  const handleRestoreOriginal = useCallback(() => {
+    if (!storedDocumentId) {
+      clientLogger.warn("[editor] Restore-original requires a storedDocumentId");
+      return;
+    }
+    setShowRestoreConfirmDialog(true);
+  }, [storedDocumentId]);
 
   const handleFlattenPdf = async () => {
     if (!currentPdfFile) return;
@@ -3792,18 +3850,11 @@ export default function EditorPage() {
         }> = [];
         let done = 0;
 
-        for (
-          let windowStart = 1;
-          windowStart <= total;
-          windowStart += OCR_INDEX_WINDOW_SIZE
-        ) {
+        for (let windowStart = 1; windowStart <= total; windowStart += OCR_INDEX_WINDOW_SIZE) {
           if (abort.signal.aborted) {
             throw new DOMException("OCR index run aborted", "AbortError");
           }
-          const windowEnd = Math.min(
-            windowStart + OCR_INDEX_WINDOW_SIZE - 1,
-            total
-          );
+          const windowEnd = Math.min(windowStart + OCR_INDEX_WINDOW_SIZE - 1, total);
           const form = new FormData();
           form.append("file", pdfFile, pdfFile.name);
           for (let page = windowStart; page <= windowEnd; page++) {
@@ -5245,6 +5296,25 @@ export default function EditorPage() {
     clipboard,
   ]);
 
+  // Calque OCR hérité détecté par le parseur (PageObject.legacyOcrOverlay,
+  // posé uniquement à true par detectLegacyOcrOverlay côté pdf-engine).
+  const hasLegacyOcrOverlay = pages.some((page) => page.legacyOcrOverlay === true);
+  // L'auto-OCR au reload ne repart que si TOUTES les pages sont image-only et
+  // ≤ AUTO_OCR_MAX_PAGES. Flag conservateur pour les documents mixtes : on ne
+  // promet la relance automatique que si toutes les pages portent le calque
+  // hérité et que le document tient sous la limite auto-OCR.
+  const legacyOcrCanAutoRestart =
+    pages.length <= AUTO_OCR_MAX_PAGES && pages.every((page) => page.legacyOcrOverlay === true);
+  // v1 déjà legacy : le restore vient d'être tenté (marqueur localStorage) et
+  // le reload reproduit le flag → bannière d'échec non cliquable, pas de
+  // second restore possible depuis la bannière (boucle de versions). Le
+  // marqueur ne change qu'entre deux chargements de page → simple dérivation.
+  const legacyOcrV1Failed = useMemo(
+    () =>
+      hasLegacyOcrOverlay && !!storedDocumentId && hasLegacyOcrRestoreAttempted(storedDocumentId),
+    [hasLegacyOcrOverlay, storedDocumentId]
+  );
+
   // Rendu conditionnel pour chargement/erreur
   if (loading) {
     return (
@@ -5314,6 +5384,37 @@ export default function EditorPage() {
           <span>{t("collab.documentUpdated")}</span>
           <Button size="sm" variant="outline" onClick={performRemoteReload}>
             {t("collab.reload")}
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Bannière OCR hérité : le document porte un calque de texte de l'ancien
+          moteur OCR. Non bloquante (même pattern que remoteBinaryUpdatePending,
+          décalée sous elle si les deux sont visibles) ; la restauration passe
+          par le dialog de confirmation, jamais en automatique. Si v1 est
+          lui-même legacy (marqueur de restore présent après reload), bannière
+          d'échec NON CLIQUABLE à la place : pas de bouton restore, pas de
+          boucle de versions sans amélioration. */}
+      {legacyOcrV1Failed ? (
+        <div
+          role="alert"
+          className={`fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-2 text-sm text-red-900 shadow-md dark:border-red-700 dark:bg-red-950 dark:text-red-100 ${
+            remoteBinaryUpdatePending ? "top-16" : "top-3"
+          }`}
+        >
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{t("legacyOcr.failureBanner")}</span>
+        </div>
+      ) : hasLegacyOcrOverlay ? (
+        <div
+          role="status"
+          className={`fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 shadow-md dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100 ${
+            remoteBinaryUpdatePending ? "top-16" : "top-3"
+          }`}
+        >
+          <span>{t("legacyOcr.banner")}</span>
+          <Button size="sm" variant="outline" onClick={handleRestoreOriginal} disabled={restoring}>
+            {t("legacyOcr.bannerAction")}
           </Button>
         </div>
       ) : null}
@@ -6283,6 +6384,64 @@ export default function EditorPage() {
         documentName={name}
       />
 
+      {/* Confirmation restore-original (menu Actions + bannière OCR hérité) :
+          décrit l'archivage des modifications et la durée potentielle de la
+          restauration + relance OCR. Accessible (focus trap + Escape via
+          useModalDialog) ; remplace l'ancien window.confirm. */}
+      {showRestoreConfirmDialog ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="restore-original-dialog-title"
+          aria-describedby="restore-original-dialog-description"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowRestoreConfirmDialog(false);
+          }}
+        >
+          <div
+            ref={restoreDialogRef}
+            className="border-border bg-background relative flex w-full max-w-md flex-col rounded-xl border shadow-2xl"
+          >
+            <div className="px-6 pt-5 pb-2">
+              <h2
+                id="restore-original-dialog-title"
+                className="text-foreground text-lg font-semibold"
+              >
+                {t("legacyOcr.dialogTitle")}
+              </h2>
+            </div>
+            <div className="space-y-3 px-6 pt-2 pb-6">
+              <p id="restore-original-dialog-description" className="text-muted-foreground text-sm">
+                {/* Promesse de relance auto seulement si l'auto-OCR repartira
+                    vraiment (toutes pages legacy + ≤ AUTO_OCR_MAX_PAGES) ;
+                    sinon texte honnête : OCR manuel nécessaire après restore. */}
+                {t(
+                  legacyOcrCanAutoRestart
+                    ? "legacyOcr.dialogDescription"
+                    : "legacyOcr.dialogDescriptionManual"
+                )}
+              </p>
+              <p className="text-muted-foreground text-sm">{t("legacyOcr.dialogDuration")}</p>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setShowRestoreConfirmDialog(false)}>
+                  {t("legacyOcr.dialogCancel")}
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowRestoreConfirmDialog(false);
+                    void performRestoreOriginal();
+                  }}
+                  disabled={restoring}
+                >
+                  {t("legacyOcr.dialogConfirm")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* P7 — Rechercher & remplacer (texte du scene graph, toutes pages) */}
       <FindReplaceDialog
         open={findReplaceOpen}
@@ -6362,7 +6521,7 @@ export default function EditorPage() {
         </div>
         <div className="flex items-center gap-2">
           {autoOcrRunning && (
-            <span className="flex items-center gap-1 text-muted-foreground" role="status">
+            <span className="text-muted-foreground flex items-center gap-1" role="status">
               <Loader2 className="h-3 w-3 animate-spin" />
               {t("ocr.running")}
             </span>

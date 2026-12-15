@@ -2083,6 +2083,18 @@
       "errorTitle": "OCR indexing failed",
       "errorDescription": "Could not OCR or index this document. Please try again."
     },
+    "legacyOcr": {
+      "banner": "This document contains a text layer produced by the legacy OCR engine.",
+      "bannerAction": "Restore + re-run OCR",
+      "dialogTitle": "Restore the original and re-run OCR?",
+      "dialogDescription": "Your current changes will be archived in the version history (nothing is deleted) and the document will restart from the original PDF. On reload, OCR will run again automatically on scanned pages.",
+      "dialogDescriptionManual": "Your current changes will be archived in the version history (nothing is deleted) and the document will restart from the original PDF. OCR will not run again automatically on this document: after restoring, use the manual OCR tools to reprocess the scanned pages.",
+      "dialogDuration": "Restoring and then re-running recognition may take several minutes on large documents.",
+      "failureBanner": "The original version (v1) of this document already contains the legacy OCR layer: restoring cannot improve it. Provide a different original PDF or use the manual OCR tools.",
+      "dialogConfirm": "Restore + re-run OCR",
+      "dialogCancel": "Cancel",
+      "saveFailed": "Save failed: restore was cancelled. Save the document and try again."
+    },
     "shortcuts": {
       "hint": "Press ? to view keyboard shortcuts"
     },

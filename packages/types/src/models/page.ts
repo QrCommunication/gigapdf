@@ -100,15 +100,7 @@ export interface PageBlockList {
  */
 export interface PageBlockGroup {
   kind:
-    | "paragraph"
-    | "heading"
-    | "list"
-    | "table"
-    | "image"
-    | "shape"
-    | "textbox"
-    | "sheet"
-    | "slide";
+    "paragraph" | "heading" | "list" | "table" | "image" | "shape" | "textbox" | "sheet" | "slide";
   sourceIndices: number[];
   /** Structural payload when `kind === "table"`. */
   table?: PageBlockTable;
@@ -177,6 +169,16 @@ export interface PageObject {
    * back to its heuristic grouping, so the shape stays backward compatible.
    */
   blockGroups?: PageBlockGroup[];
+  /**
+   * True when the page matches the legacy editable-OCR overlay signature: a
+   * full-page scan image (every image covers ≥ 90% of the page area) with ≥ 3
+   * invisible text runs (render mode 3, all non-empty runs invisible) sitting
+   * on ≥ 3 opaque stroke-less mask rectangles (height ≤ 3× the median font
+   * size) that contain ≥ 80% of the runs (2 pt tolerance). Detected by
+   * `detectLegacyOcrOverlay` in the pdf-engine parse pipeline. Omitted when
+   * false — the field only ever appears as `true`.
+   */
+  legacyOcrOverlay?: boolean;
 }
 
 export interface PageSummary {

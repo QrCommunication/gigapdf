@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.78] - 2026-12-15
+
+### Added
+
+- **Safe recovery for legacy editable OCR.** The parser now detects pages made
+  by the old masked/invisible OCR pipeline using conservative image, text-mode
+  and geometry signals. Affected documents show a non-blocking banner with an
+  accessible confirmation dialog instead of silently restoring anything.
+  Confirming archives unsaved changes, restores original v1 and reloads. Eligible
+  image-only documents up to 50 pages restart OCR automatically; mixed or large
+  documents are directed to manual OCR. If original v1 is itself legacy, a
+  non-actionable alert prevents repeated no-op restores. Searchable OCR and
+  ordinary visible text do not trigger the warning.
+
 ## [1.28.77] - 2026-12-15
 
 ### Fixed

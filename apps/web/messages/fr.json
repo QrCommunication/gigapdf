@@ -2083,6 +2083,18 @@
       "errorTitle": "Échec de l'indexation OCR",
       "errorDescription": "Impossible d'effectuer l'OCR ou l'indexation de ce document. Veuillez réessayer."
     },
+    "legacyOcr": {
+      "banner": "Ce document contient un calque de texte généré par l'ancien moteur OCR.",
+      "bannerAction": "Restaurer + relancer OCR",
+      "dialogTitle": "Restaurer l'original et relancer l'OCR ?",
+      "dialogDescription": "Vos modifications actuelles seront archivées dans l'historique des versions (rien n'est supprimé) et le document repartira du PDF d'origine. Au rechargement, l'OCR sera relancé automatiquement sur les pages scannées.",
+      "dialogDescriptionManual": "Vos modifications actuelles seront archivées dans l'historique des versions (rien n'est supprimé) et le document repartira du PDF d'origine. L'OCR ne sera pas relancé automatiquement sur ce document : après restauration, utilisez les outils OCR manuels pour retraiter les pages scannées.",
+      "dialogDuration": "La restauration puis la nouvelle reconnaissance peuvent prendre plusieurs minutes sur les documents volumineux.",
+      "failureBanner": "La version d'origine (v1) de ce document contient déjà l'ancien calque OCR : la restauration ne peut pas l'améliorer. Fournissez un autre PDF original ou utilisez les outils OCR manuels.",
+      "dialogConfirm": "Restaurer + relancer OCR",
+      "dialogCancel": "Annuler",
+      "saveFailed": "Sauvegarde impossible : la restauration est annulée. Sauvegardez le document puis réessayez."
+    },
     "shortcuts": {
       "hint": "Appuyez sur ? pour voir les raccourcis clavier"
     },

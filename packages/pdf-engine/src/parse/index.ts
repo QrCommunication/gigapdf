@@ -63,3 +63,7 @@ export type { MakeEditableOcrPdfOptions, MakeEditableOcrPdfResult } from "./ocr-
 
 export { extractOcrBlocks, ocrWordToPdfBox, pdfBoxToImageRect } from "./ocr-blocks";
 export type { OcrBlock, ExtractOcrBlocksOptions, ExtractOcrBlocksResult } from "./ocr-blocks";
+
+// Legacy editable-OCR overlay detection (full-page scan + invisible text on masks).
+export { detectLegacyOcrOverlay } from "./legacy-ocr";
+export type { LegacyOcrPageInput } from "./legacy-ocr";

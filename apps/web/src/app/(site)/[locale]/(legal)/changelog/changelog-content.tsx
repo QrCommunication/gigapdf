@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.78",
+    date: "2026-12-15",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Legacy masked/invisible OCR documents now offer safe recovery: unsaved changes are archived before restoring original v1. Eligible scans restart OCR automatically, mixed/large documents get manual-OCR guidance, and an already-legacy v1 shows a non-actionable alert instead of repeated no-op restores.",
+      },
+    ],
+  },
+  {
     version: "1.28.77",
     date: "2026-12-15",
     type: "patch",
