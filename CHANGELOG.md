@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.110] - 2026-12-16
+
+### Fixed
+
+- **Empty searchable OCR results no longer look successful.** Both binary OCR
+  modes now keep the dialog open and show an accessible error when the engine
+  returns zero added words. The unchanged PDF is neither applied nor downloaded;
+  successful searchable and editable results retain their existing behavior.
+
 ## [1.28.109] - 2026-12-16
 
 ### Fixed

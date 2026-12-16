@@ -1,11 +1,12 @@
 /**
  * ocr-dialog.test.tsx
  *
- * Garde-fou « faux succès » du chemin manuel editable : une réponse 200 avec
- * X-Ocr-Words-Added: 0 (échec embed / scripts non couverts) renvoie un blob
- * INCHANGÉ. Le dialog ne doit ni l'appliquer (onApplied), ni le télécharger,
- * ni se fermer — il affiche une erreur honnête. Les succès editable
- * (wordsAdded > 0) et searchable (wordsAdded > 0) restent inchangés.
+ * Garde-fou « faux succès » des chemins manuels editable et searchable : une
+ * réponse 200 avec X-Ocr-Words-Added: 0 (échec embed, scripts non couverts ou
+ * pages déjà textuelles) renvoie un blob INCHANGÉ. Le dialog ne doit ni
+ * l'appliquer (onApplied), ni le télécharger, ni se fermer — il affiche une
+ * erreur honnête adaptée au mode. Les succès editable et searchable
+ * (wordsAdded > 0) restent inchangés.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
@@ -146,6 +147,47 @@ describe("OcrDialog — editable avec wordsAdded = 0 (blob inchangé)", () => {
     });
     expect(props.onClose).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(/aucun texte éditable/i)).not.toBeInTheDocument();
+  });
+  it("efface l'erreur quand l'utilisateur change de mode de sortie", async () => {
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+    await waitFor(() => {
+      expect(screen.getByText(/aucun texte éditable/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByDisplayValue("searchable"));
+
+    await waitFor(() => {
+      expect(screen.queryByText(/aucun texte/i)).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe("OcrDialog — searchable avec wordsAdded = 0 (blob inchangé)", () => {
+  it("n'applique PAS le blob, ne ferme PAS le dialog et affiche une erreur cherchable", async () => {
+    mockMakeSearchable.mockResolvedValue({
+      blob: unchangedBlob,
+      pagesProcessed: 0,
+      wordsAdded: 0,
+    });
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("searchable", "searchableButton");
+
+    await waitFor(() => {
+      expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.getByText(/aucun texte cherchable/i)).toBeInTheDocument();
+    });
+
+    expect(props.onApplied).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+    expect(mockDownloadBlob).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
 

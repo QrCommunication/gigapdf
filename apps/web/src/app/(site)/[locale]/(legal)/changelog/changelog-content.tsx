@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.110",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "The OCR dialog now rejects zero-word searchable results as well as editable ones. An unchanged PDF is never applied or downloaded as a success: the dialog stays open with an accessible, mode-specific error, while successful OCR flows remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.109",
     date: "2026-12-16",
     type: "patch",
