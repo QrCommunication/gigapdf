@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.100",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 gradients with non-unit or unordered stops, nonzero inner radii or outside radial foci now use exact per-pixel sampling. Native pad shadings require ordered zero-to-one stops, uniform alpha and a strictly contained zero-inner-radius focus.",
+      },
+    ],
+  },
+  {
     version: "1.28.99",
     date: "2026-12-16",
     type: "patch",

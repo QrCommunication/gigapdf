@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.100] - 2026-12-16
+
+### Fixed
+
+- **Native COLRv1 shadings are restricted to exact cases.** Library 0.126.30
+  routes non-unit or unordered stops, nonzero inner radii and outside radial foci
+  to per-pixel sampling. Native pad output now requires ordered zero-to-one stops,
+  uniform alpha and a strictly contained zero-inner-radius focus. No workflow or UI change is required.
+
 ## [1.28.99] - 2026-12-16
 
 ### Fixed

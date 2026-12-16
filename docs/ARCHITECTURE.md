@@ -91,7 +91,8 @@ documents/versions).
   same raw-parameter raster sampler; native pad output is unchanged. Sweep
   gradients also honour Repeat and Reflect outside partial arcs, while pad and
   full-turn output remain unchanged. All sweeps and varying-alpha gradients use
-  per-pixel stop interpolation; uniform-alpha pad linear/radial shadings stay native.
+  per-pixel stop interpolation; uniform-alpha pad linear/radial shadings stay native
+  only with ordered stops in a zero-to-one domain and a strictly contained zero-inner-radius radial focus.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,
