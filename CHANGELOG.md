@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.94] - 2026-12-16
+
+### Fixed
+
+- **Partial ExtGState updates preserve existing compositing.** Library 0.126.24
+  keeps the current blend mode and soft mask when `/BM` or `/SMask` is absent;
+  explicit `/SMask /None` still clears the mask. No workflow or UI change is
+  required.
+
 ## [1.28.93] - 2026-12-16
 
 ### Fixed

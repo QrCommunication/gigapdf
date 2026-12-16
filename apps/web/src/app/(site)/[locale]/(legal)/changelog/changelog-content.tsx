@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.94",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "ExtGState resources now update compositing cumulatively. Omitting /BM or /SMask preserves the current blend mode or soft mask, while explicit /SMask /None clears the mask.",
+      },
+    ],
+  },
+  {
     version: "1.28.93",
     date: "2026-12-16",
     type: "patch",
