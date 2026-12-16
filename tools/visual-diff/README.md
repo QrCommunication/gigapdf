@@ -66,7 +66,7 @@ followed by a per-PDF **diagnosis** list. Raw data is written to
 
 | File | Role |
 |------|------|
-| `lib-adapters.mjs` | Loaders (lib / pdfjs / canvas / pngjs), doc opening, coordinate helpers, warning suppression |
+| `lib-adapters.mjs` | Loaders (lib / pdfjs / canvas / pngjs), doc opening, coordinate helpers, warning suppression; imports resolve from the harness's own checkout so worktrees test their own WASM |
 | `geometry-diff.mjs` | Per-page position matching → `geometryDiffPdf(path, {tol, maxPages})` |
 | `pixel-diff.mjs` | Render-and-compare → `pixelDiffPdf(path, {scale, maxPages, outDir})` |
 | `run.mjs` | Orchestrator: curated sample, tables, diagnostics, JSON dump |

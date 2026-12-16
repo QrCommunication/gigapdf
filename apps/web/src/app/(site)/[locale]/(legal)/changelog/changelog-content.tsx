@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.107",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Baseline JPEG scans with DRI/RST restart intervals now decode correctly, restoring photos that previously disappeared from rendered PDFs. The visual-diff harness also resolves the engine from its own checkout so worktree measurements use the WASM under test.",
+      },
+    ],
+  },
+  {
     version: "1.28.106",
     date: "2026-12-16",
     type: "patch",

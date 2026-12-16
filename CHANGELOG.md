@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.107] - 2026-12-16
+
+### Fixed
+
+- **Baseline JPEG restart markers no longer remove photos.** Library 0.126.37
+  honours `DRI`/`RST` intervals, validates the marker sequence and resets DC
+  predictors, restoring images that previously failed to decode. No workflow or
+  UI change is required.
+- **Visual-diff worktrees use their own engine.** The harness resolves imports
+  relative to its checkout instead of a hard-coded main-repository path, so its
+  measurements exercise the WASM under test.
+
 ## [1.28.106] - 2026-12-16
 
 ### Fixed

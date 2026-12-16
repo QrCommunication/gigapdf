@@ -12,8 +12,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
-const APP_ROOT = "/home/rony/Projets/gigapdf";
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(path.join(APP_ROOT, "package.json"));
 
 const LIB_ENTRY = path.join(APP_ROOT, "node_modules/@qrcommunication/gigapdf-lib/dist/index.js");
