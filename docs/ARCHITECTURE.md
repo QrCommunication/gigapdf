@@ -90,7 +90,8 @@ documents/versions).
   alpha. Linear and radial ColorLines honour Repeat and Reflect through the
   same raw-parameter raster sampler; native pad output is unchanged. Sweep
   gradients also honour Repeat and Reflect outside partial arcs, while pad and
-  full-turn output remain unchanged.
+  full-turn output remain unchanged. All sweeps and varying-alpha gradients use
+  per-pixel stop interpolation; uniform-alpha pad linear/radial shadings stay native.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

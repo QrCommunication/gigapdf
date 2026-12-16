@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.99] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 gradients preserve per-stop alpha and exact sweep colours.** Library
+  0.126.29 uses per-pixel sampling for every sweep and every varying-alpha
+  linear/radial gradient, replacing sector fans and mean alpha. Uniform-alpha
+  pad shadings stay native. No workflow or UI change is required.
+
 ## [1.28.98] - 2026-12-16
 
 ### Fixed

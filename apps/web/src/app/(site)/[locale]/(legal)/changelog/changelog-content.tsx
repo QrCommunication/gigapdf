@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.99",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 sweeps and varying-alpha gradients now use exact per-pixel stop interpolation instead of sector fans or mean alpha. Uniform-alpha pad linear and radial shadings remain native vectors.",
+      },
+    ],
+  },
+  {
     version: "1.28.98",
     date: "2026-12-16",
     type: "patch",
