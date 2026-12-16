@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.102] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 variable paints retain out-of-range mapping deltas.** Library
+  0.126.32 follows OpenType by using the last `DeltaSetIndexMap` entry when an
+  index reaches or exceeds `mapCount`, instead of dropping the delta. Valid
+  mappings and default instances are unchanged. No workflow or UI change is required.
+
 ## [1.28.101] - 2026-12-16
 
 ### Fixed

@@ -96,6 +96,8 @@ documents/versions).
   Static and variable COLRv1 root `ClipList`/`ClipBox` bounds wrap native vectors
   or define the raster surface. Empty boxes draw nothing and binary record lookup
   avoids linear scans; referenced `PaintColrGlyph` graphs keep their render path.
+  COLRv1 variation indices at or beyond the `DeltaSetIndexMap` count reuse its
+  last logical entry so variable paints retain the deltas required by OpenType.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

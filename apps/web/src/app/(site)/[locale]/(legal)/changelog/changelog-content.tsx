@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.102",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 variable paints now use the last DeltaSetIndexMap entry when a variation index reaches or exceeds the mapping count, preserving the delta required by OpenType instead of resetting it to zero.",
+      },
+    ],
+  },
+  {
     version: "1.28.101",
     date: "2026-12-16",
     type: "patch",
