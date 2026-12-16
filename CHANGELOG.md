@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.108] - 2026-12-16
+
+### Fixed
+
+- **Dotted PDF paths render individual round dots.** Library 0.126.38 paints
+  zero-length "on" dash elements with round caps, preserves positive dash phases
+  and tolerates floating-point roundoff at later segment boundaries. Dotted
+  curves no longer disappear or become solid lines; other caps and ordinary
+  dashes are unchanged. No workflow or UI change is required.
+
 ## [1.28.107] - 2026-12-16
 
 ### Fixed

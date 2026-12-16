@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.108",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Zero-length PDF dash elements with round caps now paint individual dots, including dotted flattened curves. Positive dash phases and ordinary dashed strokes retain their reference behavior instead of dropping points or producing solid lines.",
+      },
+    ],
+  },
+  {
     version: "1.28.107",
     date: "2026-12-16",
     type: "patch",

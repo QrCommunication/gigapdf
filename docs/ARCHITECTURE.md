@@ -46,7 +46,9 @@ documents/versions).
   persists results and computes embeddings locally for semantic search.
   Baseline JPEG scans honour `DRI`/`RST` restart intervals with byte alignment,
   cyclic marker validation and DC-predictor resets, so valid photos are not
-  dropped from page renders.
+  dropped from page renders. Zero-length "on" dash elements with round caps
+  paint individual dots, including dotted flattened curves, rather than being
+  dropped or approximated as solid lines.
 
 ### Frontend (Next.js)
 - Web App: Main editor UI and user dashboard.
