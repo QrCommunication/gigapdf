@@ -85,10 +85,14 @@ documents/versions).
   Empty or fully unrecognized `/BM` arrays explicitly select Normal. COLRv1
   `PaintComposite` follows the OpenType values 13–23 for separable modes and
   24–27 for Hue, Saturation, Color and Luminosity ExtGStates. Every
-  non-source-over `PaintComposite`, including PDF blend modes, uses isolated,
-  bounded straight-alpha raster groups with per-pixel gradient colours and
-  alpha. Linear, radial and sweep ColorLines honour Repeat and Reflect through
-  the same raw-parameter raster sampler over their actual stop intervals. Every
+  `PaintComposite`, including `SRC_OVER`, and every `PaintColrLayers` with at
+  least two children uses isolated, bounded straight-alpha raster groups with
+  per-pixel colours and alpha. Porter-Duff, PDF blend modes and simple layer
+  alpha blending all perform their colour calculations in linear light before
+  converting back to sRGB. A single solid fill can remain native; glyph-to-page
+  compositing stays governed by the host PDF viewer. Linear, radial and sweep
+  ColorLines honour Repeat and Reflect through the same raw-parameter raster
+  sampler over their actual stop intervals. Every
   non-empty gradient uses OpenType linear-light interpolation of
   premultiplied-alpha stops rather than an encoded-sRGB native PDF shading.
   Stops are stably sorted after variations, duplicate offsets select the last

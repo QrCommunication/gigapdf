@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.106",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Every COLRv1 PaintComposite, including SRC_OVER, and every multi-layer PaintColrLayers now uses bounded linear-light compositing. Porter-Duff, PDF blend modes and simple layer alpha blending no longer fall back to native encoded-sRGB compositing; a single solid fill remains native.",
+      },
+    ],
+  },
+  {
     version: "1.28.105",
     date: "2026-12-16",
     type: "patch",

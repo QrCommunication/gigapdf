@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.106] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 compositing follows OpenType linear light.** Library 0.126.36
+  processes every `PaintComposite`, including `SRC_OVER`, and every multi-layer
+  `PaintColrLayers` through the bounded linear-light raster. Porter-Duff, PDF
+  blend modes and simple layer alpha blending no longer use native encoded-sRGB
+  compositing; a single solid fill remains native. No workflow or UI change is
+  required.
+
 ## [1.28.105] - 2026-12-16
 
 ### Fixed
