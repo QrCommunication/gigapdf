@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.103",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "COLRv1 DeltaSetIndexMap allocation is now bounded by complete entries physically present in the font table, preventing truncated or hostile map counts from forcing disproportionate memory reservation. Parsing results remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.102",
     date: "2026-12-16",
     type: "patch",

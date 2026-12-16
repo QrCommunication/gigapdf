@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.103] - 2026-12-16
+
+### Security
+
+- **COLRv1 variation maps cannot drive disproportionate allocation.** Library
+  0.126.33 bounds `DeltaSetIndexMap` preallocation and iteration by complete
+  entries physically present in the input. Truncated maps keep their parsing
+  behavior and complete maps are unchanged. No workflow or UI change is required.
+
 ## [1.28.102] - 2026-12-16
 
 ### Fixed

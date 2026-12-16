@@ -98,6 +98,8 @@ documents/versions).
   avoids linear scans; referenced `PaintColrGlyph` graphs keep their render path.
   COLRv1 variation indices at or beyond the `DeltaSetIndexMap` count reuse its
   last logical entry so variable paints retain the deltas required by OpenType.
+  Variation-map allocation and iteration are capped by complete entries actually
+  present, preventing truncated declared counts from forcing large reservations.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,
