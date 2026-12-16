@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.96] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 composite groups retain their isolation.** Library 0.126.26 renders
+  every non-source-over `PaintComposite`, including PDF blend modes, through
+  bounded raster groups with per-pixel gradient alpha. Source-over and
+  non-composite graphs remain native vectors. No workflow or UI change is
+  required.
+
 ## [1.28.95] - 2026-12-16
 
 ### Fixed

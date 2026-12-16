@@ -84,7 +84,10 @@ documents/versions).
   absent blend/soft-mask keys; only explicit `/SMask /None` clears the mask.
   Empty or fully unrecognized `/BM` arrays explicitly select Normal. COLRv1
   `PaintComposite` follows the OpenType values 13–23 for separable modes and
-  24–27 for Hue, Saturation, Color and Luminosity ExtGStates.
+  24–27 for Hue, Saturation, Color and Luminosity ExtGStates. Every
+  non-source-over `PaintComposite`, including PDF blend modes, uses isolated,
+  bounded straight-alpha raster groups with per-pixel gradient colours and
+  alpha.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

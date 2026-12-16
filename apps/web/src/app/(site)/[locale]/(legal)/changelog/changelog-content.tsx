@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.96",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Every non-source-over COLRv1 PaintComposite now retains its isolated group semantics, including PDF blend modes. Bounded raster rendering preserves per-pixel gradient colours and alpha, while source-over and non-composite graphs remain native vectors.",
+      },
+    ],
+  },
+  {
     version: "1.28.95",
     date: "2026-12-16",
     type: "patch",
