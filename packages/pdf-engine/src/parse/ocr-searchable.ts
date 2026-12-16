@@ -85,6 +85,16 @@ export interface MakeSearchablePdfResult {
   wordsAdded: number;
 }
 
+/** Avoid a whole-document text scan when the caller explicitly targets one page. */
+export function textExtractionOptionsForOcr(
+  range?: { from: number; to: number },
+): { pages: number[] } | undefined {
+  if (!range) return undefined;
+  const from = Math.min(range.from, range.to);
+  const to = Math.max(range.from, range.to);
+  return from === to ? { pages: [from] } : undefined;
+}
+
 /** One OCR word bounding box, in image pixels (top-left origin, y down). */
 export interface OcrWordBox {
   /** Left edge in image pixels (top-left origin). */
@@ -288,7 +298,7 @@ export async function makeSearchablePdf(
 
   // 1. Page selection — only pages without extractable text, unless forced,
   //    then narrowed to the optional page range ("current page only" scope).
-  const pageTexts = await extractPlainText(pdfBytes);
+  const pageTexts = await extractPlainText(pdfBytes, textExtractionOptionsForOcr(options.pageRange));
   const targetPages = filterPagesByRange(
     (force ? pageTexts : pageTexts.filter((p) => p.text.trim().length === 0)).map(
       (p) => p.pageNumber

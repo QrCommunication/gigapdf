@@ -47,6 +47,7 @@ import { extractPlainText } from "./structured-text";
 import {
   filterPagesByRange,
   ocrWordToVisiblePlacement,
+  textExtractionOptionsForOcr,
   type MakeSearchablePdfOptions,
   type OcrWordBox,
   type PdfPlacementContext,
@@ -344,7 +345,7 @@ export async function makeEditableOcrPdf(
 
   // 1. Page selection — only pages without extractable text, unless forced,
   //    then narrowed to the optional page range ("current page only" scope).
-  const pageTexts = await extractPlainText(pdfBytes);
+  const pageTexts = await extractPlainText(pdfBytes, textExtractionOptionsForOcr(options.pageRange));
   const targetPages = filterPagesByRange(
     (force ? pageTexts : pageTexts.filter((p) => p.text.trim().length === 0)).map(
       (p) => p.pageNumber

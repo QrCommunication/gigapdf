@@ -187,7 +187,11 @@ For eligible image-only documents up to 50 pages, automatic OCR on load adds an
 invisible searchable layer and leaves the scanned pixels unchanged. Recognition
 runs sequentially with one bounded request per page and real `completed/total`
 progress; each result feeds the next page and only the final, complete PDF is
-adopted. A page failure names its page and never applies partial output. The OCR
+adopted. A page failure names its page and never applies partial output. Manual
+whole-document searchable/editable OCR uses the same bounded per-page chaining with
+real dialog progress and one final adoption; explicit single-page text extraction
+avoids rescanning every document page on each request. Closing and reopening retains
+that progress and prevents concurrent chains. The OCR
 dialog's **Rendre éditable** mode remains an explicit, destructive replacement
 of recognized lines and can process the whole document or only the current page.
 It reconstructs each line background from surrounding pixels, preserving form

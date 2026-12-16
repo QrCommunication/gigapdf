@@ -2414,6 +2414,7 @@ export function EditorToolbar({
         currentFile={currentFile ?? null}
         baseFilename={currentFile?.name}
         currentPageNumber={currentPageNumber}
+        pageCount={pageCount}
         documentLanguage={documentLanguage}
         onApplied={onOcrApplied}
       />

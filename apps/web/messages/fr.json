@@ -2000,6 +2000,7 @@
       "scopeCurrentPage": "Page courante uniquement (page {page})",
       "scopeTextHint": "Le choix de la portée s'applique aux modes cherchable et éditable",
       "pagesIgnoredHint": "La sélection de pages est automatique (pages sans texte)",
+      "pageProgress": "OCR du document : {completed}/{total} pages terminées",
       "searchableProcessing": "OCR et insertion du calque de texte en cours…",
       "searchableButton": "Rendre cherchable",
       "searchableFailed": "Échec de la génération du PDF cherchable.",

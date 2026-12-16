@@ -2000,6 +2000,7 @@
       "scopeCurrentPage": "Current page only (page {page})",
       "scopeTextHint": "The scope applies to the searchable and editable modes",
       "pagesIgnoredHint": "Page selection is automatic (pages without text)",
+      "pageProgress": "Document OCR: {completed}/{total} pages completed",
       "searchableProcessing": "Running OCR and inserting the text layer…",
       "searchableButton": "Make searchable",
       "searchableFailed": "Failed to generate the searchable PDF.",

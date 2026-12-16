@@ -44,6 +44,8 @@ documents/versions).
   rasterises pages with WASM, then proxies recognition and bakes the text layer.
   Documents are never sent to a third-party service. The FastAPI backend
   persists results and computes embeddings locally for semantic search.
+  Whole-document automatic and manual OCR chain bounded per-page requests with one
+  final adoption; single-page text extraction avoids quadratic whole-document scans.
   Baseline JPEG scans honour `DRI`/`RST` restart intervals with byte alignment,
   cyclic marker validation and DC-predictor resets, so valid photos are not
   dropped from page renders. Zero-length "on" dash elements with round caps

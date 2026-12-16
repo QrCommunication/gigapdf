@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { getEngine } from '../../src/wasm';
 import {
   ocrWordToPdfPlacement,
+  textExtractionOptionsForOcr,
   makeSearchablePdf,
   filterPagesByRange,
   type PdfPlacementContext,
@@ -123,6 +124,17 @@ describe('filterPagesByRange', () => {
   it('only narrows: a range never adds pages absent from the candidate list', () => {
     // Page 2 already has text (not a candidate); the range must not resurrect it.
     expect(filterPagesByRange([1, 3], { from: 1, to: 3 })).toEqual([1, 3]);
+  });
+});
+
+describe("textExtractionOptionsForOcr", () => {
+  it("limits an explicit single-page request to that page's text extraction", () => {
+    expect(textExtractionOptionsForOcr({ from: 7, to: 7 })).toEqual({ pages: [7] });
+  });
+
+  it("keeps whole-document and multi-page extraction behavior unchanged", () => {
+    expect(textExtractionOptionsForOcr()).toBeUndefined();
+    expect(textExtractionOptionsForOcr({ from: 2, to: 4 })).toBeUndefined();
   });
 });
 

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.112",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Manual whole-document OCR now runs one bounded request per page with real progress, instead of timing out in a single proxy-bound request. Searchable and editable results feed the next page and only the final PDF is applied. Single-page text extraction avoids quadratic work, and reopening the dialog cannot start a competing run.",
+      },
+    ],
+  },
+  {
     version: "1.28.111",
     date: "2026-12-16",
     type: "patch",

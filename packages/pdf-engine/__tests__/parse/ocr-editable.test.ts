@@ -383,10 +383,11 @@ describe("makeEditableOcrPdf — visible patch + text wiring (mocked)", () => {
       const actual = await importOriginal<typeof import("../../src/ocr-engine")>();
       return { ...actual, getOcrWords: vi.fn(async () => words) };
     });
+    const extractPlainText = vi.fn(async () => [{ pageNumber: 1, text: "" }]);
     vi.doMock("../../src/parse/structured-text", () => ({
-      extractPlainText: vi.fn(async () => [{ pageNumber: 1, text: "" }]),
+      extractPlainText,
     }));
-    return engine;
+    return Object.assign(engine, { extractPlainText });
   }
 
   const ctx: PdfPlacementContext = {
@@ -684,6 +685,19 @@ describe("makeEditableOcrPdf — visible patch + text wiring (mocked)", () => {
     expect(result.masksAdded).toBe(0);
     expect(doc.addText).not.toHaveBeenCalled();
     expect(doc.saveCompressed).not.toHaveBeenCalled();
+  });
+
+  it("extracts text only from an explicitly targeted single page", async () => {
+    const calls: string[] = [];
+    const words = [{ text: "Hello", x: 100, y: 100, w: 100, h: 24, confidence: 0.9, model: "latin" }];
+    const doc = makeMockDoc({ calls, words });
+    const pipeline = mockPipeline(doc, words);
+
+    const { makeEditableOcrPdf } = await import("../../src/parse/ocr-editable");
+    const input = new Uint8Array([0]);
+    await makeEditableOcrPdf(input, { pageRange: { from: 7, to: 7 } });
+
+    expect(pipeline.extractPlainText).toHaveBeenCalledWith(input, { pages: [7] });
   });
 
   it("returns the original bytes untouched when no visible font can be embedded", async () => {

@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.112] - 2026-12-16
+
+### Fixed
+
+- **Manual whole-document OCR no longer uses one proxy-bound request.** Searchable
+  and editable modes process pages sequentially with real completed/total progress,
+  chain each result into the next page and adopt only the final complete PDF.
+  Explicit single-page extraction avoids repeated whole-document text scans, while
+  closing and reopening the dialog retains progress and prevents concurrent runs.
+
 ## [1.28.111] - 2026-12-16
 
 ### Fixed

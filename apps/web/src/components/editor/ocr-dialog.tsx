@@ -26,6 +26,8 @@ export interface OcrDialogProps {
    * when omitted (e.g. a non-editor caller).
    */
   currentPageNumber?: number;
+  /** Total pages, used to run whole-document OCR as bounded per-page requests. */
+  pageCount?: number;
   /**
    * Detected document language. When its dominant script maps to one of the OCR
    * writing systems, the script selector is pre-filled with it (the user can
@@ -101,6 +103,7 @@ export function OcrDialog({
   currentFile,
   baseFilename = "document",
   currentPageNumber = 1,
+  pageCount = 1,
   documentLanguage,
   onApplied,
 }: OcrDialogProps) {
@@ -129,6 +132,7 @@ export function OcrDialog({
   // textuelles) : le blob renvoyé est inchangé — erreur affichée dans le dialog,
   // sans appliquer ni fermer.
   const [binaryNoText, setBinaryNoText] = useState(false);
+  const [binaryProgress, setBinaryProgress] = useState<{ completed: number; total: number } | null>(null);
 
   // Probe availability once per opening.
   useEffect(() => {
@@ -178,7 +182,7 @@ export function OcrDialog({
     return out.size > 0 ? Array.from(out).sort((a, b) => a - b) : undefined;
   };
 
-  const busy = ocr.isPending || makeSearchable.isPending || makeEditable.isPending;
+  const busy = ocr.isPending || makeSearchable.isPending || makeEditable.isPending || binaryProgress !== null;
   /** Both binary modes (searchable/editable) bake an OCR PDF the editor adopts. */
   const isBinaryMode = outputMode === "searchable" || outputMode === "editable";
   /** 1-based page the "current page only" scope targets (always ≥ 1). */
@@ -194,19 +198,35 @@ export function OcrDialog({
       const scripts = SCRIPTS_FOR_CHOICE[script];
       // Handwriting recognition is Latin-only — never send it for other scripts.
       const useHandwriting = handwriting && script === "latin";
-      // "Current page only" scope → a single-page range; "document" → undefined
-      // (whole document, historical default). The page is clamped to ≥ 1.
-      const pageRange = scope === "currentPage" ? { from: targetPage, to: targetPage } : undefined;
-      const result =
-        outputMode === "editable"
-          ? await makeEditable.mutateAsync({
-              file: currentFile,
-              options: { dpi, scripts, handwriting: useHandwriting, pageRange },
-            })
-          : await makeSearchable.mutateAsync({
-              file: currentFile,
-              options: { dpi, scripts, handwriting: useHandwriting, pageRange },
-            });
+      const runBinary = (file: Blob, pageRange?: { from: number; to: number }) => {
+        const options = { dpi, scripts, handwriting: useHandwriting, pageRange };
+        return outputMode === "editable"
+          ? makeEditable.mutateAsync({ file, options })
+          : makeSearchable.mutateAsync({ file, options });
+      };
+      let result: { blob: Blob; wordsAdded: number };
+      const totalPages = Number.isFinite(pageCount) ? Math.max(1, Math.floor(pageCount)) : 1;
+      if (scope === "document" && totalPages > 1) {
+        // One bounded request per page avoids proxy timeouts on large scans. Each
+        // result feeds the next page and only the final complete PDF is adopted.
+        let working: Blob = currentFile;
+        let wordsAdded = 0;
+        setBinaryProgress({ completed: 0, total: totalPages });
+        try {
+          for (let page = 1; page <= totalPages; page++) {
+            const pageResult = await runBinary(working, { from: page, to: page });
+            working = pageResult.blob;
+            wordsAdded += pageResult.wordsAdded;
+            setBinaryProgress({ completed: page, total: totalPages });
+          }
+        } finally {
+          setBinaryProgress(null);
+        }
+        result = { blob: working, wordsAdded };
+      } else {
+        const pageRange = scope === "currentPage" ? { from: targetPage, to: targetPage } : undefined;
+        result = await runBinary(currentFile, pageRange);
+      }
       // Réponse 200 mais X-Ocr-Words-Added: 0 : le blob est inchangé. Ne jamais
       // l'appliquer/le télécharger comme un succès — le dialog reste ouvert avec
       // une erreur honnête (même garde que useAutoOcr), quel que soit le mode binaire.
@@ -469,6 +489,11 @@ export function OcrDialog({
               )}
               {makeEditable.isPending && (
                 <p className="text-muted-foreground text-xs">{t("editableProcessing")}</p>
+              )}
+              {binaryProgress && (
+                <p className="text-muted-foreground text-xs" role="status">
+                  {t("pageProgress", binaryProgress)}
+                </p>
               )}
               <button
                 type="submit"

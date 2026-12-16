@@ -191,6 +191,51 @@ describe("OcrDialog — searchable avec wordsAdded = 0 (blob inchangé)", () => 
   });
 });
 
+describe("OcrDialog — OCR manuel page par page", () => {
+  it("chaîne les trois pages et n'applique que le PDF final", async () => {
+    const pageOne = new Blob(["%PDF-page-1"], { type: "application/pdf" });
+    const pageTwo = new Blob(["%PDF-page-2"], { type: "application/pdf" });
+    const pageThree = new Blob(["%PDF-page-3"], { type: "application/pdf" });
+    mockMakeSearchable
+      .mockResolvedValueOnce({ blob: pageOne, pagesProcessed: 1, wordsAdded: 2 })
+      .mockResolvedValueOnce({ blob: pageTwo, pagesProcessed: 1, wordsAdded: 0 })
+      .mockResolvedValueOnce({ blob: pageThree, pagesProcessed: 1, wordsAdded: 3 });
+    const props = baseProps({ onApplied: vi.fn(), pageCount: 3 });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("searchable", "searchableButton");
+
+    await waitFor(() => {
+      expect(props.onApplied).toHaveBeenCalledWith(pageThree);
+    });
+    expect(mockMakeSearchable).toHaveBeenCalledTimes(3);
+    expect(mockMakeSearchable.mock.calls.map((call) => call[0].options.pageRange)).toEqual([
+      { from: 1, to: 1 },
+      { from: 2, to: 2 },
+      { from: 3, to: 3 },
+    ]);
+    expect(mockMakeSearchable.mock.calls[0]![0].file).toBe(props.currentFile);
+    expect(mockMakeSearchable.mock.calls[1]![0].file).toBe(pageOne);
+    expect(mockMakeSearchable.mock.calls[2]![0].file).toBe(pageTwo);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+  it("garde une seule requête ciblée en mode page courante, même sur 5000 pages", async () => {
+    mockMakeSearchable.mockResolvedValue({ blob: ocrBlob, pagesProcessed: 1, wordsAdded: 1 });
+    const props = baseProps({ onApplied: vi.fn(), pageCount: 5000, currentPageNumber: 7 });
+    render(<OcrDialog {...props} />);
+
+    fireEvent.click(screen.getByDisplayValue("searchable"));
+    fireEvent.click(screen.getByDisplayValue("currentPage"));
+    fireEvent.click(screen.getByText("editor.ocr.searchableButton"));
+
+    await waitFor(() => {
+      expect(props.onApplied).toHaveBeenCalledWith(ocrBlob);
+    });
+    expect(mockMakeSearchable).toHaveBeenCalledTimes(1);
+    expect(mockMakeSearchable.mock.calls[0]![0].options.pageRange).toEqual({ from: 7, to: 7 });
+  });
+});
+
 describe("OcrDialog — succès préservés (wordsAdded > 0)", () => {
   it("editable wordsAdded > 0 : applique le blob et ferme le dialog", async () => {
     mockMakeEditable.mockResolvedValue({
