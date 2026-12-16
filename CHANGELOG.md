@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.114] - 2026-12-17
+
+### Fixed
+
+- **Invalid 3D chart cameras no longer produce NaN geometry.** Library 0.126.40
+  retains ECMA defaults when rotations, height/depth percentages or perspective
+  are non-finite in OOXML. Valid chart views and the UI remain unchanged.
+
 ## [1.28.113] - 2026-12-16
 
 ### Fixed

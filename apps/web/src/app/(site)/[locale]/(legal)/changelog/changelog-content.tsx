@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.114",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed 3D chart camera values can no longer turn walls, axes and labels into NaN geometry. Invalid rotations, height or depth percentages and perspective now retain their Office defaults, while valid chart views remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.113",
     date: "2026-12-16",
     type: "patch",

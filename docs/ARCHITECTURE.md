@@ -52,7 +52,9 @@ documents/versions).
   paint individual dots, including dotted flattened curves, rather than being
   dropped or approximated as solid lines. Clustered 3D bars honour OOXML
   `c:overlap` and legacy BIFF `pcOverlap` in both directions while retaining
-  their gap depth and stacked geometry. Initial editable OCR reconstructs line
+  their gap depth and stacked geometry. Non-finite OOXML camera fields retain
+  their ECMA defaults instead of producing NaN chart geometry. Initial editable
+  OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.
   Manual line edits use bounded, pixel-aligned Coons raster patches. Initial generation
