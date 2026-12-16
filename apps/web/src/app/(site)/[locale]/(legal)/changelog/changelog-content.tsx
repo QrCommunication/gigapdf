@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.111",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Initial editable OCR now reconstructs line backgrounds from robust median half-profiles and restores long form rules directly. This avoids opaque rectangles and glyph streaks, preserves gradients and original ink colours, keeps overlapping lines consistent, and restores the original document on failure.",
+      },
+    ],
+  },
+  {
     version: "1.28.110",
     date: "2026-12-16",
     type: "patch",

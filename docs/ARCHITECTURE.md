@@ -48,12 +48,15 @@ documents/versions).
   cyclic marker validation and DC-predictor resets, so valid photos are not
   dropped from page renders. Zero-length "on" dash elements with round caps
   paint individual dots, including dotted flattened curves, rather than being
-  dropped or approximated as solid lines. OCR line editing restores the scanned
-  background through a bounded, pixel-aligned raster patch rather than an opaque
-  rectangle, preserving form rules and gradients. Its preview samples the actual
-  ink and uses the same bundled font family, weight, italic style and colour as
-  the final PDF; typeface selection is user-adjustable because scans carry no
-  reliable font metadata.
+  dropped or approximated as solid lines. Initial editable OCR reconstructs line
+  backgrounds from four robust median half-profile colours, restoring long uniform
+  form rules directly so glyph pixels cannot become opaque rectangles or streaks.
+  Manual line edits use bounded, pixel-aligned Coons raster patches. Initial generation
+  rasterises each page once, shares that raster across its line patches and folds each
+  completed patch back into it so overlapping lines cannot restore old glyphs. The
+  manual-edit preview samples the actual ink and uses the same bundled font family,
+  weight, italic style and colour as the final PDF; typeface selection is user-adjustable
+  because scans carry no reliable font metadata.
 
 ### Frontend (Next.js)
 - Web App: Main editor UI and user dashboard.
@@ -120,13 +123,13 @@ documents/versions).
   unbounded and empty-only graphs emit nothing.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
-  Double-clicking one opens a **single-line visible edit session** with a local,
-  background-coloured mask. Cancelling restores the original objects without a
-  write; committing removes only that line's invisible runs, masks its scanned
-  glyphs and adds one visible replacement. It never routes invisible OCR text
+  Double-clicking one opens a **single-line visible edit session** with a local
+  background-coloured preview. Cancelling restores the original objects without a
+  write; committing removes only that line's invisible runs, reconstructs its scanned
+  background and adds one visible replacement. It never routes invisible OCR text
   through the generic redact-and-add update path. Inclined lines are supported
-  at arbitrary angles in degrees: grouping follows the angled baseline, the mask
-  is an oriented polygon and the replacement text keeps the same angle. The
+  at arbitrary angles in degrees: grouping follows the angled baseline, the patch
+  is an oriented quad and the replacement text keeps the same angle. The
   current local editor accepts Latin replacement text and pages whose `/Rotate`
   is 0; unsupported input is refused without changing the scan. Line breaks are
   rejected even when pasted. Delete operations carry the invisible-run metadata

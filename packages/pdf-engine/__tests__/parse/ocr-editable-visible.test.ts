@@ -6,10 +6,10 @@
  * word boxes, then asserts on the exported PDF that the recognized text is:
  *   - REAL VISIBLE text: `textElements` report `renderingMode 0` (fill), a resolved
  *     embedded font (`fontId`), and the rendered page shows dark glyph pixels AND
- *     white mask background inside the word region;
+ *     reconstructed light background inside the word region;
  *   - Unicode-extractable: `extractPlainText` finds the words;
  *   - placed with VISIBLE metrics: the em-box fits the bbox height, descenders stay
- *     inside the mask, and a too-wide run is shrunk to fit the bbox width (no overflow).
+ *     inside the patch, and a too-wide run is shrunk to fit the bbox width.
  *
  * The invisible `addTextLayer` path (renderingMode 3) and the old invisible-style
  * placement (baseline at bbox bottom, size 0.9·h, no horizontal fit) fail these
@@ -35,6 +35,7 @@ vi.mock("../../src/ocr-engine", async (importOriginal) => {
 });
 
 import { getEngine } from "../../src/wasm";
+import { synthesizeAxisAlignedRasterPatch } from "../../src/render/raster-patch";
 import { getOcrWords } from "../../src/ocr-engine";
 import { makeEditableOcrPdf } from "../../src/parse/ocr-editable";
 import { extractPlainText } from "../../src/parse/structured-text";
@@ -53,11 +54,18 @@ const ctx: PdfPlacementContext = {
 const EM = 1854 / 2048 + 434 / 2048;
 
 /** Build an image-only "scan": white page with a dark block per word box. */
-async function buildScan(words: NativeOcrWord[]): Promise<Uint8Array> {
+async function buildScan(words: NativeOcrWord[], formRule = false): Promise<Uint8Array> {
   const giga = await getEngine();
   const seed = giga.open(giga.txtToPdf("seed"));
   seed.addPage(600, 800, 1);
   seed.addRectangle(2, 0, 0, 600, 800, null, 0xffffff, 0, 1);
+  if (formRule) {
+    const box = ocrWordToPdfBox(
+      { left: words[0]!.x, top: words[0]!.y, width: words[0]!.w, height: words[0]!.h } as OcrWordBox,
+      ctx,
+    );
+    seed.addRectangle(2, 0, box.y + box.h / 2 - 1, 600, 2, null, 0x0000ff, 0, 1);
+  }
   for (const w of words) {
     const box = ocrWordToPdfBox(
       { left: w.x, top: w.y, width: w.w, height: w.h } as OcrWordBox,
@@ -77,8 +85,55 @@ async function buildScan(words: NativeOcrWord[]): Promise<Uint8Array> {
   return bytes;
 }
 
+describe("synthesizeAxisAlignedRasterPatch", () => {
+  it("does not drag noisy side profiles into a long horizontal text line", () => {
+    const width = 64;
+    const height = 32;
+    const rgba = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      rgba[i * 4] = 255;
+      rgba[i * 4 + 1] = 255;
+      rgba[i * 4 + 2] = 255;
+      rgba[i * 4 + 3] = 255;
+    }
+    for (let y = 8; y < 24; y++) {
+      for (const x of [2, 61]) {
+        const index = (y * width + x) * 4;
+        rgba[index] = 0;
+        rgba[index + 1] = 0;
+        rgba[index + 2] = 0;
+      }
+    }
+    const patch = synthesizeAxisAlignedRasterPatch(rgba, width, height, 4, 8, 56, 16);
+    for (let i = 0; i < patch.length; i += 4) {
+      expect([...patch.subarray(i, i + 3)]).toEqual([255, 255, 255]);
+    }
+  });
+  it("does not restore sparse ascender or descender pixels as a form rule", () => {
+    const width = 64;
+    const height = 32;
+    const rgba = new Uint8Array(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+      rgba[i * 4] = 255;
+      rgba[i * 4 + 1] = 255;
+      rgba[i * 4 + 2] = 255;
+      rgba[i * 4 + 3] = 255;
+    }
+    for (let x = 20; x < 23; x++) {
+      const index = (12 * width + x) * 4;
+      rgba[index] = 0;
+      rgba[index + 1] = 0;
+      rgba[index + 2] = 0;
+    }
+    const patch = synthesizeAxisAlignedRasterPatch(rgba, width, height, 4, 8, 56, 16);
+    for (let i = 0; i < patch.length; i += 4) {
+      expect([...patch.subarray(i, i + 3)]).toEqual([255, 255, 255]);
+    }
+  });
+});
+
 describe("makeEditableOcrPdf — real-engine visible text", () => {
-  it("exports REAL VISIBLE, Unicode-extractable text with descenders inside the mask", async () => {
+  it("exports REAL VISIBLE, Unicode-extractable text with descenders inside the patch", async () => {
     vi.mocked(getOcrWords).mockResolvedValue(hoisted.words);
     const scanBytes = await buildScan(hoisted.words);
 
@@ -106,7 +161,7 @@ describe("makeEditableOcrPdf — real-engine visible text", () => {
       expect(el!.fontSize).toBeCloseTo(24 / EM, 1);
     }
 
-    // Finding (2): descenders stay INSIDE the mask. "Bonjour" has a 'j' descender;
+    // Finding (2): descenders stay INSIDE the patch. "Bonjour" has a 'j' descender;
     // its run bbox bottom (el.y) must not fall below the word bbox bottom (676 pt).
     const bonjour = byText.get("Bonjour")!;
     const bboxBottomPdf = 800 - (200 + 48) * 0.5; // 676
@@ -140,9 +195,36 @@ describe("makeEditableOcrPdf — real-engine visible text", () => {
     expect(light).toBeGreaterThan(50);
   }, 120_000);
 
+  it("preserves a scanned form rule behind the generated editable OCR text", async () => {
+    vi.mocked(getOcrWords).mockResolvedValue(hoisted.words);
+    const scanBytes = await buildScan(hoisted.words, true);
+    const result = await makeEditableOcrPdf(scanBytes, { dpi: 144 });
+    expect(result.status).toBe("ok");
+
+    const giga = await getEngine();
+    const out = giga.open(result.bytes);
+    const png = out.renderPage(1, 2);
+    out.close();
+    const decoded = giga.decodePng(png)!;
+    let bluePixels = 0;
+    for (let py = 195; py < 260; py++) {
+      for (let px = 200; px < 640; px++) {
+        const index = (py * decoded.width + px) * 4;
+        if (
+          decoded.rgba[index + 2]! > 180 &&
+          decoded.rgba[index]! < 80 &&
+          decoded.rgba[index + 1]! < 80
+        ) {
+          bluePixels++;
+        }
+      }
+    }
+    expect(bluePixels).toBeGreaterThan(20);
+  }, 120_000);
+
   it("shrinks a too-wide run to fit the word bbox width (no horizontal overflow) — finding (2)", async () => {
     // 10 'W' glyphs in a narrow 120 px (60 pt) box: at the vertical-fit size the
-    // run would be ~200 pt wide and overflow the mask. The visible placement must
+    // run would be ~200 pt wide and overflow the patch. The visible placement must
     // shrink the font so the advance fits 60 pt.
     const narrow: NativeOcrWord[] = [
       { text: "WWWWWWWWWW", x: 200, y: 200, w: 120, h: 48, confidence: 0.9, model: "latin" },

@@ -14,11 +14,10 @@
  *                               ignored in this mode — page selection is
  *                               automatic (pages without extractable text,
  *                               or all pages with force=true).
- *                "editable"   → PDF binary where each scanned text zone is
- *                               masked with its local background colour and a
- *                               REAL (visible, editable) OCR text run is laid on
- *                               top — so the recognized text can be edited in
- *                               the editor without the scan showing through.
+ *                "editable"   → PDF binary where each scanned text background is
+ *                               reconstructed from surrounding pixels (form rules
+ *                               and gradients preserved) and a REAL visible OCR
+ *                               text run is laid on top for in-editor correction.
  *                               `pages` is ignored (automatic selection).
  *   pages      — JSON array of 1-based page numbers (optional, default all;
  *                output="text" only)
@@ -47,7 +46,7 @@
  * Returns (output="searchable"|"editable") the PDF binary (application/pdf) with:
  *   X-Ocr-Pages-Processed — number of pages that went through OCR
  *   X-Ocr-Words-Added     — number of OCR words written
- *   X-Ocr-Masks-Added     — number of background masks painted (editable only)
+ *   X-Ocr-Masks-Added     — number of reconstructed background patches (legacy header name)
  *
  * Returns 503 if the OCR engine is unavailable.
  */

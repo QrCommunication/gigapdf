@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.111] - 2026-12-16
+
+### Fixed
+
+- **Editable OCR preserves scanned form rules and gradients.** Initial visible-text
+  generation now reconstructs line backgrounds from robust median half-profiles and
+  restores long form rules directly, avoiding opaque rectangles and profile streaks. Original ink colours are sampled
+  before patching, a shared per-page raster keeps overlaps consistent, and decode or
+  placement failures restore the original document atomically. Existing OCR result
+  headers remain compatible.
+
 ## [1.28.110] - 2026-12-16
 
 ### Fixed

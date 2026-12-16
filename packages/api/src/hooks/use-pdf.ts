@@ -465,10 +465,9 @@ export const useMakeSearchablePdf = () => {
 };
 
 /**
- * Run OCR and produce an EDITABLE PDF: each scanned text zone is masked with its
- * local background colour and a real, visible OCR text run is laid on top, so the
- * recognized text can be edited in the editor. Returns the modified PDF Blob +
- * pages/words/masks stats.
+ * Run OCR and produce an EDITABLE PDF: reconstruct each scanned text background
+ * (preserving rules and gradients), then lay a real visible OCR run on top.
+ * Returns the modified PDF Blob + pages/words/masks stats.
  */
 export const useMakeEditableOcrPdf = () => {
   return useMutation({

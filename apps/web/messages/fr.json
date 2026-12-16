@@ -1975,7 +1975,7 @@
       "modeSearchable": "Rendre le PDF cherchable (texte invisible)",
       "modeSearchableHint": "Ajoute un calque de texte invisible sur les pages scannées : le PDF devient sélectionnable et cherchable",
       "modeEditable": "Éditer le texte (texte visible)",
-      "modeEditableHint": "Masque le texte scanné et pose un vrai texte éditable par-dessus : vous pouvez corriger le texte reconnu dans l'éditeur",
+      "modeEditableHint": "Reconstruit le fond du texte scanné en préservant filets et dégradés, puis pose un vrai texte éditable par-dessus",
       "scriptLabel": "Écriture",
       "scriptTextHint": "Le choix de l'écriture s'applique aux modes cherchable et éditable ; l'extraction de texte reconnaît automatiquement toutes les écritures",
       "lang": {

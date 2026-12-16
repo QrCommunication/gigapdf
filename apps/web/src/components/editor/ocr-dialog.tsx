@@ -43,7 +43,7 @@ export interface OcrDialogProps {
 type Dpi = 144 | 200 | 300;
 /**
  * "text" extracts plain text; "searchable" bakes an invisible text layer
- * (appearance preserved); "editable" masks the scan and lays REAL editable text
+ * (appearance preserved); "editable" reconstructs the scanned background and lays
  * on top so the recognized text can be corrected in the editor.
  */
 type OutputMode = "text" | "searchable" | "editable";
@@ -88,9 +88,8 @@ function scriptToChoice(info: DocumentLanguageInfo | undefined): ScriptChoice | 
  *   - "searchable": the OCR words are written back into the PDF as an
  *     INVISIBLE text layer (opacity 0) so scanned pages become selectable
  *     and searchable. The page appearance is preserved.
- *   - "editable": each scanned text zone is masked with its local background
- *     colour and a REAL, visible OCR text run is laid on top, so the recognized
- *     text can be edited in the editor (no scan showing through).
+ *   - "editable": each scanned text background is reconstructed from surrounding
+ *     pixels (preserving rules and gradients) and a REAL visible run is laid on top.
  * The "searchable"/"editable" results replace the live document via onApplied.
  * A searchable/editable result with zero words added (unchanged blob) is never
  * applied: the dialog stays open and shows a mode-specific error instead.

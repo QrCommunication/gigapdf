@@ -330,6 +330,172 @@ function fillQuad(
   }
 }
 
+/** Median RGB of a straight half-profile, rejecting isolated glyph pixels. */
+function profileMedian(
+  page: Uint8Array,
+  pageW: number,
+  horizontal: boolean,
+  fixed: number,
+  start: number,
+  end: number,
+  offsetX: number,
+  offsetY: number,
+): [number, number, number] {
+  const channels: [number[], number[], number[]] = [[], [], []];
+  for (let i = start; i < end; i++) {
+    const x = horizontal ? offsetX + i : fixed;
+    const y = horizontal ? fixed : offsetY + i;
+    const index = (y * pageW + x) * 4;
+    for (let channel = 0; channel < 3; channel++) channels[channel]!.push(page[index + channel]!);
+  }
+  return channels.map((values) => {
+    values.sort((a, b) => a - b);
+    return values[Math.floor(values.length / 2)] ?? 255;
+  }) as [number, number, number];
+}
+
+/** Bilinear interpolation of four robust half-profile background colours. */
+function fillDirectionalProfiles(
+  page: Uint8Array,
+  pageW: number,
+  pageH: number,
+  patch: Uint8Array,
+  patchW: number,
+  patchH: number,
+  offsetX: number,
+  offsetY: number,
+): void {
+  const horizontal = patchW >= patchH;
+  const length = horizontal ? patchW : patchH;
+  const middle = Math.floor(length / 2);
+  const firstEnd = Math.max(1, middle);
+  const secondStart = Math.min(middle, length - 1);
+  const first = horizontal ? offsetY - PROFILE_OFFSET_PX : offsetX - PROFILE_OFFSET_PX;
+  const second = horizontal
+    ? offsetY + patchH + PROFILE_OFFSET_PX
+    : offsetX + patchW + PROFILE_OFFSET_PX;
+  const fixedA = Math.min(Math.max(first, 0), (horizontal ? pageH : pageW) - 1);
+  const fixedB = Math.min(Math.max(second, 0), (horizontal ? pageH : pageW) - 1);
+  const sample = (fixed: number, start: number, end: number) =>
+    profileMedian(page, pageW, horizontal, fixed, start, end, offsetX, offsetY);
+  const a0 = sample(fixedA, 0, firstEnd);
+  const a1 = sample(fixedA, secondStart, length);
+  const b0 = sample(fixedB, 0, firstEnd);
+  const b1 = sample(fixedB, secondStart, length);
+
+  for (let y = 0; y < patchH; y++) {
+    for (let x = 0; x < patchW; x++) {
+      const u = (x + 0.5) / patchW;
+      const v = (y + 0.5) / patchH;
+      const along = horizontal ? v : u;
+      const across = horizontal ? u : v;
+      const out = (y * patchW + x) * 4;
+      for (let channel = 0; channel < 3; channel++) {
+        const start = (1 - across) * a0[channel]! + across * a1[channel]!;
+        const end = (1 - across) * b0[channel]! + across * b1[channel]!;
+        patch[out + channel] = Math.round((1 - along) * start + along * end);
+      }
+      patch[out + 3] = 255;
+    }
+  }
+}
+
+/** Restore rule-colour pixels confirmed by both outside profiles. */
+function preserveFlatRules(
+  original: Uint8Array,
+  patch: Uint8Array,
+  page: Uint8Array,
+  pageW: number,
+  pageH: number,
+  offsetX: number,
+  offsetY: number,
+  width: number,
+  height: number,
+): void {
+  const horizontal = width >= height;
+  const outer = horizontal ? height : width;
+  const inner = horizontal ? width : height;
+  const distance = (a: Uint8Array, ai: number, b: Uint8Array, bi: number): number =>
+    Math.abs(a[ai]! - b[bi]!) +
+    Math.abs(a[ai + 1]! - b[bi + 1]!) +
+    Math.abs(a[ai + 2]! - b[bi + 2]!);
+  const clamp = (value: number, maximum: number) => Math.min(Math.max(value, 0), maximum);
+  for (let outerIndex = 0; outerIndex < outer; outerIndex++) {
+    let reference: number;
+    let opposite: number;
+    let background: number;
+    let at: (innerIndex: number) => number;
+    if (horizontal) {
+      const y = offsetY + outerIndex;
+      const left = clamp(offsetX - PROFILE_OFFSET_PX, pageW - 1);
+      const right = clamp(offsetX + width + PROFILE_OFFSET_PX, pageW - 1);
+      reference = (y * pageW + left) * 4;
+      opposite = (y * pageW + right) * 4;
+      background = (outerIndex * width + Math.floor(width / 2)) * 4;
+      at = (innerIndex) => (outerIndex * width + innerIndex) * 4;
+    } else {
+      const x = offsetX + outerIndex;
+      const top = clamp(offsetY - PROFILE_OFFSET_PX, pageH - 1);
+      const bottom = clamp(offsetY + height + PROFILE_OFFSET_PX, pageH - 1);
+      reference = (top * pageW + x) * 4;
+      opposite = (bottom * pageW + x) * 4;
+      background = (Math.floor(height / 2) * width + outerIndex) * 4;
+      at = (innerIndex) => (innerIndex * width + outerIndex) * 4;
+    }
+    if (distance(page, reference, page, opposite) > 45) continue;
+    if (distance(page, reference, patch, background) <= 45) continue;
+    for (let innerIndex = 0; innerIndex < inner; innerIndex++) {
+      const index = at(innerIndex);
+      if (distance(page, reference, original, index) > 45) continue;
+      patch[index] = original[index]!;
+      patch[index + 1] = original[index + 1]!;
+      patch[index + 2] = original[index + 2]!;
+      patch[index + 3] = original[index + 3]!;
+    }
+  }
+}
+
+/**
+ * Reconstruct one axis-aligned device-pixel rectangle from four robust median
+ * half-profile colours, then restore only pixels matching long uniform rule colours. The source raster is shared by every patch on the
+ * page; only small crops are allocated. Used by editable OCR, where source text
+ * exists only as scanned pixels and there is no separate visible-text raster.
+ */
+export function synthesizeAxisAlignedRasterPatch(
+  page: Uint8Array,
+  pageW: number,
+  pageH: number,
+  offsetX: number,
+  offsetY: number,
+  patchW: number,
+  patchH: number,
+): Uint8Array {
+  if (
+    !Number.isInteger(pageW) || !Number.isInteger(pageH) ||
+    !Number.isInteger(offsetX) || !Number.isInteger(offsetY) ||
+    !Number.isInteger(patchW) || !Number.isInteger(patchH) ||
+    pageW <= 0 || pageH <= 0 || patchW <= 0 || patchH <= 0 ||
+    page.length !== pageW * pageH * 4
+  ) {
+    throw new Error("synthesizeAxisAlignedRasterPatch: invalid raster or patch dimensions");
+  }
+  if (offsetX < 0 || offsetY < 0 || offsetX + patchW > pageW || offsetY + patchH > pageH) {
+    throw new Error("synthesizeAxisAlignedRasterPatch: patch leaves the source raster");
+  }
+  if (patchW * patchH > MAX_PATCH_PIXELS) {
+    throw new Error("synthesizeAxisAlignedRasterPatch: patch exceeds the 4-megapixel cap");
+  }
+  const patch = new Uint8Array(patchW * patchH * 4);
+  for (let y = 0; y < patchH; y++) {
+    const source = ((offsetY + y) * pageW + offsetX) * 4;
+    patch.set(page.subarray(source, source + patchW * 4), y * patchW * 4);
+  }
+  const original = patch.slice();
+  fillDirectionalProfiles(page, pageW, pageH, patch, patchW, patchH, offsetX, offsetY);
+  preserveFlatRules(original, patch, page, pageW, pageH, offsetX, offsetY, patchW, patchH);
+  return patch;
+}
+
 /**
  * Synthesise `element.bounds`' quad from the page pixels around it and place the
  * resulting raster back over the same pixel-aligned rectangle.

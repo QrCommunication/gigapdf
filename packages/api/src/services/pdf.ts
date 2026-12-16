@@ -1315,10 +1315,9 @@ export const pdfService = {
 
   /**
    * Run OCR and produce an EDITABLE PDF (output="editable" on /api/pdf/ocr):
-   * each scanned text zone is masked with its local background colour and a
-   * real, visible OCR text run is laid on top — so the recognized text can be
-   * edited in the editor without the scanned image showing through. Only pages
-   * without extractable text are processed unless force=true.
+   * each scanned text background is reconstructed from surrounding pixels
+   * (preserving rules and gradients), then a real visible OCR run is laid on top.
+   * Only pages without extractable text are processed unless force=true.
    */
   makeEditableOcrPdf: async (
     file: File | Blob,
@@ -1489,7 +1488,7 @@ export interface EditableOcrPdfResult {
   blob: Blob;
   pagesProcessed: number;
   wordsAdded: number;
-  /** Number of background masks painted (one per recognized line). */
+  /** Number of reconstructed background patches (legacy header/field name retained). */
   masksAdded: number;
 }
 

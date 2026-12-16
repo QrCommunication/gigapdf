@@ -1975,7 +1975,7 @@
       "modeSearchable": "Make the PDF searchable (invisible text)",
       "modeSearchableHint": "Adds an invisible text layer over scanned pages: the PDF becomes selectable and searchable",
       "modeEditable": "Edit the text (visible text)",
-      "modeEditableHint": "Masks the scanned text and lays real editable text on top: you can correct the recognized text in the editor",
+      "modeEditableHint": "Reconstructs the scanned text background while preserving rules and gradients, then lays real editable text on top",
       "scriptLabel": "Writing system",
       "scriptTextHint": "The writing system applies to the searchable and editable modes; text extraction auto-detects every writing system",
       "lang": {

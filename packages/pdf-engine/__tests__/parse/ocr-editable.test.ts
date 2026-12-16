@@ -1,16 +1,14 @@
 /**
- * Tests for the editable-OCR pipeline (mask the scan + lay REAL VISIBLE text on top).
+ * Tests for the editable-OCR pipeline (reconstruct the scan background + lay REAL VISIBLE text).
  *
  *  - `sampleBackgroundColor` / `sampleInkColor` / `samplePageBackground` (pure) are
  *    tested with inline RGBA fixtures.
  *  - `ocrWordToVisiblePlacement` (pure) is tested for metric-based vertical fit,
  *    conservative horizontal fit and rotation mapping.
  *  - The no-op path (a PDF that already has text) is tested against a fixture.
- *  - The mask-before-text ordering, the VISIBLE text wiring (`embedFont` + per-word
- *    `addText`, never the invisible `addTextLayer`), the font-coverage guard, exact
- *    fontId identification, the dark-image background fallback, the no-renderable-line
- *    no-op and the addText-failure atomic rollback are tested with a fully mocked
- *    engine. The real-engine visibility proof lives in `ocr-editable-visible.test.ts`.
+ *  - The patch-before-text ordering, VISIBLE text wiring, font-coverage guard,
+ *    dark-image reconstruction, no-renderable-line no-op and atomic rollback are
+ *    tested with a fully mocked engine.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { loadFixture, SIMPLE_PDF } from "../helpers";
@@ -283,7 +281,7 @@ describe("makeEditableOcrPdf — pages with existing text", () => {
   });
 });
 
-// ── makeEditableOcrPdf — visible mask + text wiring (mocked) ──────────────────
+// ── makeEditableOcrPdf — visible patch + text wiring (mocked) ──────────────────
 
 /** Codepoints of every distinct char in `texts` — a coverage set that covers them. */
 function coverageFor(...texts: string[]): number[] {
@@ -327,6 +325,10 @@ function makeMockDoc(opts: {
     calls.push("rect");
     return true;
   });
+  const addImage = vi.fn(() => {
+    calls.push("patch");
+    return true;
+  });
   const addText = vi.fn(() => {
     calls.push("text");
     return addTextResult;
@@ -335,6 +337,7 @@ function makeMockDoc(opts: {
     pageInfo: vi.fn(() => ({ width: 600, height: 800, rotation: 0 })),
     renderPage: vi.fn(() => new Uint8Array([1, 2, 3])),
     addRectangle,
+    addImage,
     addText,
     addTextLayer: vi.fn(() => words.length),
     embedFont: vi.fn(() => {
@@ -355,7 +358,7 @@ function makeMockDoc(opts: {
 /** Linear width mock: 0.5 pt of advance per point of font size per character. */
 const helveticaWidthMock = (size: number, text: string) => size * 0.5 * text.length;
 
-describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
+describe("makeEditableOcrPdf — visible patch + text wiring (mocked)", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -365,6 +368,7 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
     const engine = {
       open: vi.fn(() => doc),
       helveticaWidth: vi.fn(helveticaWidthMock),
+      rgbaToPng: vi.fn(() => new Uint8Array([1, 2, 3])),
       decodePng: vi.fn(
         decodePng ??
           (() => ({
@@ -418,13 +422,15 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
 
     expect(doc.addTextLayer).not.toHaveBeenCalled();
     expect(doc.addText).toHaveBeenCalledTimes(3);
-    expect(calls).toEqual(["rect", "rect", "text", "text", "text"]);
+    expect(calls).toEqual(["patch", "patch", "text", "text", "text"]);
 
-    for (const call of doc.addRectangle.mock.calls) {
-      const [, , , , , stroke, fill, lineWidth, opacity] = call as unknown[];
-      expect(stroke).toBeNull();
-      expect(typeof fill).toBe("number");
-      expect(lineWidth).toBe(0);
+    expect(doc.addRectangle).not.toHaveBeenCalled();
+    expect(doc.addImage).toHaveBeenCalledTimes(2);
+    for (const call of doc.addImage.mock.calls) {
+      const [page, png, x, y, width, height, opacity] = call as unknown[];
+      expect(page).toBe(1);
+      expect(png).toBeInstanceOf(Uint8Array);
+      expect([x, y, width, height].every((value) => typeof value === "number")).toBe(true);
       expect(opacity).toBe(1);
     }
 
@@ -462,22 +468,24 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
     expect(doc.close).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to a white mask + black ink when the page background cannot be decoded", async () => {
+  it("returns the original bytes with an explicit failure when the page background cannot be decoded", async () => {
     const calls: string[] = [];
     const words = [{ text: "Word", x: 50, y: 50, w: 60, h: 20, confidence: 0.9, model: "latin" }];
     const doc = makeMockDoc({ calls, words });
-    mockPipeline(doc, words, () => null); // decode failure → white mask, black ink
+    mockPipeline(doc, words, () => null);
 
     const { makeEditableOcrPdf } = await import("../../src/parse/ocr-editable");
-    const result = await makeEditableOcrPdf(new Uint8Array([0]));
+    const input = new Uint8Array([0]);
+    const result = await makeEditableOcrPdf(input);
 
-    expect(result.masksAdded).toBe(1);
-    expect(result.wordsAdded).toBe(1);
-    const fill = (doc.addRectangle.mock.calls[0] as unknown[])[6];
-    expect(fill).toBe(0xffffff);
-    const rgb = (doc.addText.mock.calls[0] as unknown[])[6];
-    expect(rgb).toBe(0x000000);
-    expect(doc.addTextLayer).not.toHaveBeenCalled();
+    expect(result.bytes).toBe(input);
+    expect(result.status).toBe("failed");
+    expect(result.error).toContain("could not decode");
+    expect(result.masksAdded).toBe(0);
+    expect(result.wordsAdded).toBe(0);
+    expect(doc.addImage).not.toHaveBeenCalled();
+    expect(doc.addText).not.toHaveBeenCalled();
+    expect(doc.saveCompressed).not.toHaveBeenCalled();
   });
 
   it("uses the DARK page background (not white) when line sampling fails on a dark image — finding (5)", async () => {
@@ -494,17 +502,53 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
       darkRgba[i * 4 + 2] = 0x20;
       darkRgba[i * 4 + 3] = 255;
     }
-    mockPipeline(doc, words, () => ({ width: 1200, height: 1600, rgba: darkRgba }));
+    const engine = mockPipeline(doc, words, () => ({ width: 1200, height: 1600, rgba: darkRgba }));
 
     const { makeEditableOcrPdf } = await import("../../src/parse/ocr-editable");
     const result = await makeEditableOcrPdf(new Uint8Array([0]), { dpi: 144 });
 
     expect(result.masksAdded).toBe(1);
-    const fill = (doc.addRectangle.mock.calls[0] as unknown[])[6];
-    expect(fill).toBe(0x202020); // dark page background, NOT 0xffffff
+    const patch = engine.rgbaToPng.mock.calls[0]![0] as Uint8Array;
+    expect([...patch.subarray(0, 4)]).toEqual([0x20, 0x20, 0x20, 255]);
   });
 
-  it("leaves a line untouched (no mask, no text) when the font cannot render its glyphs", async () => {
+  it("samples every word's ink before any patch mutates the shared raster", async () => {
+    const calls: string[] = [];
+    const words = [
+      { text: "Hello", x: 100, y: 100, w: 100, h: 24, confidence: 0.9, model: "latin" },
+      { text: "World", x: 100, y: 160, w: 100, h: 24, confidence: 0.9, model: "latin" },
+    ];
+    const doc = makeMockDoc({ calls, words });
+    const rgba = new Uint8Array(1200 * 1600 * 4);
+    for (let i = 0; i < 1200 * 1600; i++) {
+      rgba[i * 4] = 255;
+      rgba[i * 4 + 1] = 255;
+      rgba[i * 4 + 2] = 255;
+      rgba[i * 4 + 3] = 255;
+    }
+    for (const word of words) {
+      for (let y = word.y; y < word.y + word.h; y++) {
+        for (let x = word.x; x < word.x + word.w; x++) {
+          const index = (y * 1200 + x) * 4;
+          rgba[index] = 0;
+          rgba[index + 1] = 0;
+          rgba[index + 2] = 255;
+        }
+      }
+    }
+    mockPipeline(doc, words, () => ({ width: 1200, height: 1600, rgba }));
+
+    const { makeEditableOcrPdf } = await import("../../src/parse/ocr-editable");
+    const result = await makeEditableOcrPdf(new Uint8Array([0]), { dpi: 144 });
+
+    expect(result.status).toBe("ok");
+    expect(doc.addText).toHaveBeenCalledTimes(2);
+    for (const call of doc.addText.mock.calls) {
+      expect((call as unknown[])[6]).toBe(0x0000ff);
+    }
+  });
+
+  it("leaves a line untouched (no patch, no text) when the font cannot render its glyphs", async () => {
     const calls: string[] = [];
     const words = [
       { text: "Hello", x: 100, y: 100, w: 100, h: 24, confidence: 0.9, model: "latin" },
@@ -518,7 +562,8 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
 
     expect(result.masksAdded).toBe(1);
     expect(result.wordsAdded).toBe(1);
-    expect(doc.addRectangle).toHaveBeenCalledTimes(1);
+    expect(doc.addImage).toHaveBeenCalledTimes(1);
+    expect(doc.addRectangle).not.toHaveBeenCalled();
     expect(doc.addText).toHaveBeenCalledTimes(1);
     expect((doc.addText.mock.calls[0] as unknown[])[4]).toBe("Hello");
     expect(doc.addTextLayer).not.toHaveBeenCalled();
@@ -575,7 +620,7 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
     expect(doc.close).toHaveBeenCalledTimes(1);
   });
 
-  it("rolls back to the original bytes with an explicit failure when addText fails after masking — finding (3)", async () => {
+  it("rolls back to the original bytes with an explicit failure when addText fails after patching — finding (3)", async () => {
     const calls: string[] = [];
     const words = [
       { text: "Hello", x: 100, y: 100, w: 100, h: 24, confidence: 0.9, model: "latin" },
@@ -587,9 +632,10 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
     const input = new Uint8Array([0]);
     const result = await makeEditableOcrPdf(input, { dpi: 144 });
 
-    // A mask was painted in-memory, but the missing run would leave a hole → the
+    // A patch was placed in-memory, but the missing run would leave removed glyphs →
     // whole operation is aborted and the ORIGINAL bytes restored (no partial PDF).
-    expect(doc.addRectangle).toHaveBeenCalledTimes(1);
+    expect(doc.addImage).toHaveBeenCalledTimes(1);
+    expect(doc.addRectangle).not.toHaveBeenCalled();
     expect(doc.addText).toHaveBeenCalledTimes(1);
     expect(result.bytes).toBe(input);
     expect(result.status).toBe("failed");
@@ -601,7 +647,7 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
     expect(doc.close).toHaveBeenCalledTimes(1);
   });
 
-  it("uses conservative non-ASCII advances so Cyrillic runs cannot overflow their masks", async () => {
+  it("uses conservative non-ASCII advances so Cyrillic runs cannot overflow their patches", async () => {
     const calls: string[] = [];
     const words = [
       { text: "шшшш", x: 50, y: 50, w: 20, h: 20, confidence: 0.9, model: "cyrillic" },
@@ -622,7 +668,7 @@ describe("makeEditableOcrPdf — visible mask + text wiring (mocked)", () => {
     expect(size).toBeCloseTo(expected.fontSize, 5);
   });
 
-  it("rolls back instead of masking a sub-point word without drawing it", async () => {
+  it("rolls back instead of patching a sub-point word without drawing it", async () => {
     const calls: string[] = [];
     const words = [{ text: "i", x: 50, y: 50, w: 1, h: 1.2, confidence: 0.9, model: "latin" }];
     const doc = makeMockDoc({ calls, words });
