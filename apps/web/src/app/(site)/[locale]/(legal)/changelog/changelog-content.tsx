@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.93",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "ExtGState /BM arrays now select the first blend mode supported by the engine instead of inspecting only the first item. Indirect names are resolved consistently in rendering and editable-state extraction.",
+      },
+    ],
+  },
+  {
     version: "1.28.92",
     date: "2026-12-16",
     type: "patch",

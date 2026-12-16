@@ -79,6 +79,8 @@ documents/versions).
   shared compositor implements all 16 PDF blend modes, including the ISO
   non-separable Hue, Saturation, Color and Luminosity RGB functions. Form-XObject
   primitives inherit the active external blend mode with the same isolation.
+  `/BM` arrays and indirect names share the same first-supported-entry resolver
+  in raster rendering and editable-state extraction.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

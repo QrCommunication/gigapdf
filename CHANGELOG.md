@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.93] - 2026-12-16
+
+### Fixed
+
+- **ExtGState blend arrays follow the PDF fallback rule.** Library 0.126.23
+  selects the first supported `/BM` array entry and resolves indirect names in
+  both rendering and editable-state extraction. No workflow or UI change is
+  required.
+
 ## [1.28.92] - 2026-12-16
 
 ### Fixed
