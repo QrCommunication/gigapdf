@@ -11,7 +11,7 @@
 
 ```
 giga-pdf.com      → Next.js Web  (port 3000) → systemd gigapdf-web
-admin.giga-pdf.com → Next.js Admin (port 3001) → systemd gigapdf-admin
+giga-pdf.com/admin → Next.js Admin (port 3001) → systemd gigapdf-admin
 api.giga-pdf.com   → FastAPI      (port 8000) → systemd gigapdf-api
 Celery workers     → systemd gigapdf-celery, gigapdf-celery-billing
 Celery scheduler   → systemd gigapdf-celery-beat
@@ -207,8 +207,9 @@ curl -s -o /dev/null -w "%{http_code}" https://api.giga-pdf.com/health
 |--------------|-------------------------------------------------------------------|----------------------|
 | API locale   | `curl http://localhost:8000/health`                               | `200`                |
 | Web local    | `curl http://localhost:3000`                                      | `200`                |
-| Admin local  | `curl http://localhost:3001/login`                                | `200`                |
+| Admin local  | `curl http://localhost:3001/admin/login`                          | `200`                |
 | API publique | `curl https://api.giga-pdf.com/health`                            | `200`                |
+| Admin public | `curl https://giga-pdf.com/admin/login`                           | `200`                |
 | Celery       | `journalctl -u gigapdf-celery --no-pager -n 3`                   | `celery@gigapdf ready` |
 | DB           | `sudo -u postgres psql -d gigapdf -c "SELECT count(*) FROM alembic_version"` | ≥ 1          |
 | S3           | Admin → Paramètres → Tester le stockage                           | connexion OK         |
@@ -219,7 +220,7 @@ curl -s -o /dev/null -w "%{http_code}" https://api.giga-pdf.com/health
 
 | Fichier                              | Rôle                          |
 |--------------------------------------|-------------------------------|
-| `deploy/systemd/gigapdf-*.service`   | Unités systemd (5 services)   |
+| `deploy/systemd/gigapdf-*.service`   | Unités systemd applicatives et sauvegarde |
 | `deploy/nginx.conf`                  | Config nginx complète         |
 | `docs/storage.md`                    | Configuration stockage objet  |
 | `.env`                               | Variables d'environnement     |

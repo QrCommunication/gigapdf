@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.113",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Vertical and horizontal 3D bar charts now honour their series overlap setting in modern Office files and legacy XLS workbooks. Fully overlapped series share one depth row, negative overlap adds separation, and gap depth and stacked charts retain their intended geometry.",
+      },
+    ],
+  },
+  {
     version: "1.28.112",
     date: "2026-12-16",
     type: "patch",

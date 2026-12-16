@@ -36,9 +36,11 @@ editor, dashboard tools and server routes.
   circular sections and value-end labels. Legacy XLS Bar/Column groups with a
   Chart3d record use the same native path: Chart3DBarShape restores all six
   riser/taper forms with direction, stacking, percent grouping and gap width.
-  Shapes without Chart3d remain 2D as MS-XLS requires. Other 3D plot routing,
-  Chart3d gap-depth and overlap application remain limited. Unsupported
-  wall/series options remain limited.
+  Shapes without Chart3d remain 2D as MS-XLS requires. Other 3D plot routing
+  and Chart3d gap-depth remain limited. OOXML `c:overlap` and BIFF `pcOverlap`
+  position clustered 3D series along their depth rows, from full separation at
+  -100% to one shared row at 100%; horizontal bars and stacked groups retain
+  their geometry. Unsupported wall/series options remain limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
   Canonical Volume-HLC/OHLC sibling bar+stock combinations render aligned volume

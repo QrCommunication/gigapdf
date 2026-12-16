@@ -50,7 +50,9 @@ documents/versions).
   cyclic marker validation and DC-predictor resets, so valid photos are not
   dropped from page renders. Zero-length "on" dash elements with round caps
   paint individual dots, including dotted flattened curves, rather than being
-  dropped or approximated as solid lines. Initial editable OCR reconstructs line
+  dropped or approximated as solid lines. Clustered 3D bars honour OOXML
+  `c:overlap` and legacy BIFF `pcOverlap` in both directions while retaining
+  their gap depth and stacked geometry. Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.
   Manual line edits use bounded, pixel-aligned Coons raster patches. Initial generation

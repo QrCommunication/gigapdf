@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.113] - 2026-12-16
+
+### Fixed
+
+- **Clustered 3D chart series honour their overlap setting.** Library 0.126.39
+  applies OOXML `c:overlap` and legacy XLS `pcOverlap` to vertical and horizontal
+  3D bars. Full overlap shares one depth row, negative values separate series,
+  and gap depth and stacked groups retain their geometry. No UI change is needed.
+
 ## [1.28.112] - 2026-12-16
 
 ### Fixed
