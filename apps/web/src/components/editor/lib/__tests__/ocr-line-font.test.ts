@@ -8,10 +8,15 @@ import {
 class MockFontFace {
   static instances: MockFontFace[] = [];
   status = "unloaded";
+  weight: string;
+  style: string;
   constructor(
     public family: string,
     public source: ArrayBuffer | string,
+    descriptors?: FontFaceDescriptors,
   ) {
+    this.weight = descriptors?.weight ?? "normal";
+    this.style = descriptors?.style ?? "normal";
     MockFontFace.instances.push(this);
   }
   async load(): Promise<MockFontFace> {
@@ -70,6 +75,19 @@ describe("ensureOcrLineFontLoaded", () => {
     expect(face.source).toBeInstanceOf(ArrayBuffer);
     expect(face.status).toBe("loaded");
     expect(fonts.add).toHaveBeenCalledWith(face);
+  });
+
+  it("registers a bold italic variant with matching descriptors", async () => {
+    await expect(
+      ensureOcrLineFontLoaded("LiberationSerif-Regular", "bold", "italic"),
+    ).resolves.toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/fonts/LiberationSerif-BoldItalic.ttf",
+    );
+    const face = MockFontFace.instances[0]!;
+    expect(face.family).toBe("LiberationSerif-Regular");
+    expect(face.weight).toBe("bold");
+    expect(face.style).toBe("italic");
   });
 
   it("deduplicates concurrent loads and caches the success", async () => {

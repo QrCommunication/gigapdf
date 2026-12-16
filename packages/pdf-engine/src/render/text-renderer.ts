@@ -125,7 +125,11 @@ async function resolveFont(
 
   // Stratégie 3 : Google Fonts (si un FontCachePort est branché sur le handle).
   const googleFontCache = getFontCacheForHandle(handle);
-  if (googleFontCache) {
+  const exactBundledFamily =
+    /^(?:Liberation(?:Sans|Serif|Mono)|CourierPrime)-Regular$/.test(fontFamily) ||
+    (typeof originalFont === "string" &&
+      /^(?:Liberation(?:Sans|Serif|Mono)|CourierPrime)-Regular$/.test(originalFont));
+  if (googleFontCache && !exactBundledFamily) {
     const requestedName = originalFont ?? fontFamily;
     const key = `${handle.id}::google::${requestedName}::${element.style.fontWeight}::${element.style.fontStyle}`;
     const cached = embeddedFontCache.get(key);

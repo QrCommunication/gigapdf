@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.109",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "OCR line edits on scanned forms now restore the real background with a bounded raster patch instead of an opaque rectangle. Form rules and gradients remain continuous, visible hybrid-page text is preserved, and the live preview controls bundled font family, bold, italic and sampled ink colour before the exact same style is baked.",
+      },
+    ],
+  },
+  {
     version: "1.28.108",
     date: "2026-12-16",
     type: "patch",

@@ -535,6 +535,82 @@ describe("EditorCanvas OCR line editing", () => {
     expect(onElementRemoved).not.toHaveBeenCalled();
   });
 
+  it("updates the whole OCR session style and commits the live typography", async () => {
+    const commit = vi.fn(async (_newText: string, _session: unknown) => {});
+    const { canvas, getHandle } = await mount(commit);
+    const session = sessionOf(canvas);
+    const elementId = String(session.data!.elementId);
+    expect(getHandle()?.getOcrLineEditElement()?.elementId).toBe(elementId);
+    expect(
+      getHandle()?.updateOcrLineStyle(elementId, {
+        fontFamily: "LiberationSerif-Regular",
+        fontWeight: "bold",
+        fontStyle: "italic",
+        color: "#264e7e",
+      }),
+    ).toBe(true);
+    await waitFor(() =>
+      expect(session.fontFamily).toBe("LiberationSerif-Regular"),
+    );
+    session.text = "Corrected line";
+
+    await act(async () => {
+      session.exitEditing();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(commit).toHaveBeenCalledOnce());
+    expect(commit.mock.calls[0]![1]).toEqual(
+      expect.objectContaining({
+        textColor: "#264e7e",
+        textStyle: {
+          fontFamily: "LiberationSerif-Regular",
+          fontWeight: "bold",
+          fontStyle: "italic",
+        },
+      }),
+    );
+  });
+
+  it("merges rapid style changes before font loading settles", async () => {
+    const commit = vi.fn(async () => {});
+    const { canvas, getHandle } = await mount(commit);
+    const session = sessionOf(canvas);
+    const elementId = String(session.data!.elementId);
+    getHandle()?.updateOcrLineStyle(elementId, { fontWeight: "bold" });
+    getHandle()?.updateOcrLineStyle(elementId, {
+      fontFamily: "LiberationSerif-Regular",
+    });
+
+    await waitFor(() =>
+      expect(session.fontFamily).toBe("LiberationSerif-Regular"),
+    );
+    expect(session.fontWeight).toBe("bold");
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previous typography when a requested variant is unavailable", async () => {
+    const commit = vi.fn(async () => {});
+    const onOcrLineEditRejected = vi.fn();
+    const { canvas, getHandle } = await mount(commit, "fabric", {
+      onOcrLineEditRejected,
+    });
+    const session = sessionOf(canvas);
+    const previous = session.fontFamily;
+    vi.mocked(ensureOcrLineFontLoaded).mockResolvedValueOnce(false);
+    const elementId = String(session.data!.elementId);
+    expect(
+      getHandle()?.updateOcrLineStyle(elementId, {
+        fontFamily: "LiberationSerif-Regular",
+      }),
+    ).toBe(true);
+
+    await waitFor(() =>
+      expect(onOcrLineEditRejected).toHaveBeenCalledWith("font-unavailable"),
+    );
+    expect(session.fontFamily).toBe(previous);
+    expect(commit).not.toHaveBeenCalled();
+  });
+
   it("restores the invisible source line when the dedicated commit fails", async () => {
     const commit = vi.fn(async () => {
       throw new Error("bake failed");

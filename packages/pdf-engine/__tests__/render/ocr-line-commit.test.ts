@@ -7,8 +7,8 @@
  *      boxes) bakes the INVISIBLE Tr3 text layer — the searchable prerequisite.
  *   3. The pure UI helper `apps/web/src/components/editor/lib/ocr-line.ts`
  *      (imported cross-package; it is type-only / dependency-free) selects ONE
- *      line's runs and builds the ordered ops: delete(index) → mask rect →
- *      visible text.
+ *      line's runs and builds the ordered ops: delete(index) → restored raster
+ *      patch → visible text.
  *   4. `applyOperations` bakes those ops. The exported PDF must show ZERO pixel
  *      changed outside the line's mask bbox, mask+glyphs inside, the edited text
  *      once, the OTHER lines' Tr3 runs intact, and `detectLegacyOcrOverlay` false.
@@ -23,7 +23,6 @@
 import { describe, it, expect, vi } from "vitest";
 import type { NativeOcrWord } from "../../src/ocr-engine";
 import type { ElementOperation } from "../../src/render/apply-operations";
-import type { ShapeElement } from "@giga-pdf/types";
 
 const hoisted = vi.hoisted(() => ({
   // Image-pixel word boxes (top-left origin) for a 612×792 pt page at dpi 144
@@ -71,11 +70,18 @@ const ctx: PdfPlacementContext = {
 };
 
 /** Build an image-only "scan": white page with a dark block per word box. */
-async function buildScan(words: NativeOcrWord[]): Promise<Uint8Array> {
+async function buildScan(words: NativeOcrWord[], formRule = false): Promise<Uint8Array> {
   const giga = await getEngine();
   const seed = giga.open(giga.txtToPdf("seed"));
   seed.addPage(PAGE_W, PAGE_H, 1);
   seed.addRectangle(2, 0, 0, PAGE_W, PAGE_H, null, 0xffffff, 0, 1);
+  if (formRule) {
+    const box = ocrWordToPdfBox(
+      { left: words[2]!.x, top: words[2]!.y, width: words[2]!.w, height: words[2]!.h } as OcrWordBox,
+      ctx,
+    );
+    seed.addRectangle(2, 0, box.y + box.h / 2 - 1, PAGE_W, 2, null, 0x0000ff, 0, 1);
+  }
   for (const w of words) {
     const box = ocrWordToPdfBox(
       { left: w.x, top: w.y, width: w.w, height: w.h } as OcrWordBox,
@@ -129,7 +135,7 @@ describe("OCR line edit — real-WASM engine proof", () => {
     // delete(index) per run (descending) → mask add → visible text add.
     expect(commit.operations.map((o) => o.action)).toEqual(["delete", "delete", "add", "add"]);
     expect(commit.deletedIndexes).toEqual([line[1]!.index!, line[0]!.index!]);
-    expect(commit.operations[2]!.element["type"]).toBe("shape");
+    expect(commit.operations[2]!.element["type"]).toBe("raster_patch");
     expect(commit.operations[3]!.element["type"]).toBe("text");
     expect(commit.fontSize).toBeCloseTo(10.8 / ((1854 + 434) / 2048), 3);
   }, 120_000);
@@ -194,9 +200,9 @@ describe("OCR line edit — real-WASM engine proof", () => {
     expect(commit.ok).toBe(true);
     if (!commit.ok) return;
     expect(commit.rotation).toBe(-7);
-    const maskOperation = commit.operations.at(-2)!.element as ShapeElement;
-    expect(maskOperation.shapeType).toBe("path");
-    expect(maskOperation.geometry.pathData).toMatch(/^M /);
+    const maskOperation = commit.operations.at(-2)!.element as Record<string, unknown>;
+    expect(maskOperation["type"]).toBe("raster_patch");
+    expect((maskOperation["geometry"] as { pathData?: string }).pathData).toMatch(/^M /);
 
     const result = await applyOperations(
       searchable.bytes,
@@ -235,6 +241,81 @@ describe("OCR line edit — real-WASM engine proof", () => {
     }
     expect(changedInside).toBeGreaterThan(0);
     expect(changedOutside).toBe(0);
+  }, 180_000);
+
+  it("preserves visible hybrid-page text covered by a raster patch", async () => {
+    const scanBytes = await buildScan(hoisted.words);
+    const searchable = await makeSearchablePdf(scanBytes, { dpi: 144 });
+    const beforeRuns = await extractTextElements(searchable.bytes, 1);
+    const seed = beforeRuns.find((r) => r.content === "Delta")!;
+    const line = collectOcrLineRuns(beforeRuns, seed);
+    const giga = await getEngine();
+    const hybridDoc = giga.open(searchable.bytes);
+    const font = hybridDoc.embedFont("Helvetica", new Uint8Array(0));
+    const baseline = PAGE_H - (seed.bounds.y + seed.bounds.height * 0.8);
+    hybridDoc.addText(1, seed.bounds.x + 4, baseline, 10, "KEEP", font, 0xff0000);
+    const hybridBytes = hybridDoc.save();
+    hybridDoc.close();
+
+    const commit = buildOcrLineCommit(line, "Edited", { pageNumber: 1 });
+    expect(commit.ok).toBe(true);
+    if (!commit.ok) return;
+    const patchOnly = commit.operations.slice(0, -1);
+    const result = await applyOperations(
+      hybridBytes,
+      patchOnly as unknown as ElementOperation[],
+    );
+    const after = await renderRgba(result.bytes);
+    const m = commit.maskBounds;
+    let redPixels = 0;
+    for (let y = Math.floor(m.y * 2); y < Math.ceil((m.y + m.height) * 2); y++) {
+      for (let x = Math.floor(m.x * 2); x < Math.ceil((m.x + m.width) * 2); x++) {
+        const index = (y * after.width + x) * 4;
+        if (
+          after.rgba[index]! > 180 &&
+          after.rgba[index + 1]! < 80 &&
+          after.rgba[index + 2]! < 80
+        ) {
+          redPixels++;
+        }
+      }
+    }
+    expect(redPixels).toBeGreaterThan(20);
+  }, 180_000);
+
+  it("preserves the scanned form rule behind an edited OCR line", async () => {
+    const scanBytes = await buildScan(hoisted.words, true);
+    const searchable = await makeSearchablePdf(scanBytes, { dpi: 144 });
+    const beforeRuns = await extractTextElements(searchable.bytes, 1);
+    const seed = beforeRuns.find((r) => r.content === "Delta")!;
+    const line = collectOcrLineRuns(beforeRuns, seed);
+    const commit = buildOcrLineCommit(line, "Edited line two", { pageNumber: 1 });
+    expect(commit.ok).toBe(true);
+    if (!commit.ok) return;
+
+    const result = await applyOperations(
+      searchable.bytes,
+      commit.operations as unknown as ElementOperation[],
+    );
+    const after = await renderRgba(result.bytes);
+    const m = commit.maskBounds;
+    const left = Math.max(0, Math.floor(m.x * 2));
+    const right = Math.min(after.width, Math.ceil((m.x + m.width) * 2));
+    const centreY = Math.round((line[0]!.bounds.y + line[0]!.bounds.height / 2) * 2);
+    let blueRulePixels = 0;
+    for (let y = centreY - 3; y <= centreY + 3; y++) {
+      for (let x = left; x < right; x++) {
+        const index = (y * after.width + x) * 4;
+        if (
+          after.rgba[index]! < 80 &&
+          after.rgba[index + 1]! < 80 &&
+          after.rgba[index + 2]! > 180
+        ) {
+          blueRulePixels++;
+        }
+      }
+    }
+    expect(blueRulePixels).toBeGreaterThan(20);
   }, 180_000);
 
   it("edits ONE invisible line: pixels frozen outside the mask, mask+glyphs inside, others intact", async () => {
@@ -325,18 +406,15 @@ describe("OCR line edit — real-WASM engine proof", () => {
       detectLegacyOcrOverlay({ pageWidth: PAGE_W, pageHeight: PAGE_H, elements: page.elements })
     ).toBe(false);
 
-    const mask = page.elements.find(
-      (el): el is ShapeElement =>
-        el.type === "shape" &&
-        el.shapeType === "rectangle" &&
-        el.style.fillColor === "#ffffff" &&
-        el.style.fillOpacity >= 1 &&
+    const patch = page.elements.find(
+      (el) =>
+        el.type === "image" &&
         Math.abs(el.bounds.x - m.x) < 1 &&
         Math.abs(el.bounds.y - m.y) < 1 &&
         Math.abs(el.bounds.width - m.width) < 1 &&
-        Math.abs(el.bounds.height - m.height) < 1
+        Math.abs(el.bounds.height - m.height) < 1,
     );
-    expect(mask, "white mask rectangle at the line bbox").toBeDefined();
+    expect(patch, "restored raster patch at the line bbox").toBeDefined();
   }, 180_000);
 });
 

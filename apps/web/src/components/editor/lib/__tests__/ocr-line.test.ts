@@ -1,17 +1,19 @@
 import { describe, it, expect } from "vitest";
-import type { Element, ShapeElement, TextElement } from "@giga-pdf/types";
+import type { Element, TextElement } from "@giga-pdf/types";
 import {
   isOcrInvisibleRun,
   collectOcrLineRuns,
   buildOcrLineCommit,
+  estimateOcrInkColor,
 } from "../ocr-line";
 
 /**
  * Pure foundations for editing ONE invisible OCR line (Tr3) on a scanned page.
  *
  * The helpers never touch the binary: they select the line's invisible runs and
- * build the ordered `ElementOperation[]` (delete by engine index → mask rect →
- * visible text) that the existing `/api/pdf/apply-elements` pipeline bakes. The
+ * build the ordered `ElementOperation[]` (delete by engine index → restored
+ * raster patch → visible text) that the existing `/api/pdf/apply-elements`
+ * pipeline bakes. The
  * real-WASM proof lives in `packages/pdf-engine/__tests__/render/ocr-line-commit.test.ts`.
  */
 
@@ -196,7 +198,7 @@ describe("buildOcrLineCommit", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.operations.map((o) => o.action)).toEqual(["delete", "delete", "add", "add"]);
-    expect(res.operations[2]!.element["type"]).toBe("shape");
+    expect(res.operations[2]!.element["type"]).toBe("raster_patch");
     expect(res.operations[3]!.element["type"]).toBe("text");
     expect(res.operations.every((o) => o.pageNumber === 1)).toBe(true);
   });
@@ -220,13 +222,10 @@ describe("buildOcrLineCommit", () => {
     expect(res.maskBounds.y).toBeCloseTo(union.y - 1.2, 6);
     expect(res.maskBounds.width).toBeCloseTo(union.width + 2.4, 6);
     expect(res.maskBounds.height).toBeCloseTo(union.height + 2.4, 6);
-    const mask = res.operations[2]!.element as unknown as ShapeElement;
-    expect(mask.shapeType).toBe("rectangle");
-    expect(mask.bounds).toEqual(res.maskBounds);
-    expect(mask.style.fillColor).toBe("#ffffff");
-    expect(mask.style.fillOpacity).toBe(1);
-    expect(mask.style.strokeColor).toBeNull();
-    expect(mask.style.strokeWidth).toBe(0);
+    const mask = res.operations[2]!.element as Record<string, unknown>;
+    expect(mask["type"]).toBe("raster_patch");
+    expect(mask["bounds"]).toEqual(res.maskBounds);
+    expect(mask["geometry"]).toEqual({ pathData: null });
   });
 
   it("caps the pad at 1.5pt for tall lines", () => {
@@ -276,6 +275,22 @@ describe("buildOcrLineCommit", () => {
     expect(text.bounds).toEqual(res.textBounds);
   });
 
+  it("honours font family, weight and style overrides", () => {
+    const res = buildOcrLineCommit(line, "Edited line", {
+      pageNumber: 1,
+      textStyle: {
+        fontFamily: "LiberationSerif-Regular",
+        fontWeight: "bold",
+        fontStyle: "italic",
+      },
+    });
+    if (!res.ok) throw new Error("expected ok");
+    const text = res.operations.at(-1)!.element as TextElement;
+    expect(text.style.fontFamily).toBe("LiberationSerif-Regular");
+    expect(text.style.fontWeight).toBe("bold");
+    expect(text.style.fontStyle).toBe("italic");
+  });
+
   it("expands the mask and text box to the measured replacement width", () => {
     const res = buildOcrLineCommit(line, "A much longer replacement", {
       pageNumber: 1,
@@ -287,16 +302,16 @@ describe("buildOcrLineCommit", () => {
     expect(res.maskBounds.width).toBeCloseTo(252.4, 6);
   });
 
-  it("honours maskColor / textColor overrides", () => {
+  it("honours textColor and emits a restored raster patch", () => {
     const res = buildOcrLineCommit(line, "Edited line", {
       pageNumber: 1,
       maskColor: "#101010",
       textColor: "#ff0000",
     });
     if (!res.ok) throw new Error("expected ok");
-    const mask = res.operations[2]!.element as unknown as ShapeElement;
+    const mask = res.operations[2]!.element as Record<string, unknown>;
     const text = res.operations[3]!.element as unknown as TextElement;
-    expect(mask.style.fillColor).toBe("#101010");
+    expect(mask["type"]).toBe("raster_patch");
     expect(text.style.color).toBe("#ff0000");
   });
 
@@ -307,6 +322,15 @@ describe("buildOcrLineCommit", () => {
 
   // ── Honest guards (never a silent tofu / partial bake) ──────────────────────
 
+  it("estimates the scanned ink colour instead of the invisible run colour", () => {
+    const samples: Array<[number, number, number]> = Array.from(
+      { length: 100 },
+      (_, index) =>
+        index < 80 ? [221, 214, 198] : [38, 78, 126],
+    );
+    expect(estimateOcrInkColor(samples)).toBe("#264e7e");
+  });
+
   it("normalises sampled rgb() colours for the binary engine", () => {
     const res = buildOcrLineCommit(line, "Edited line", {
       pageNumber: 1,
@@ -315,9 +339,7 @@ describe("buildOcrLineCommit", () => {
     });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
-    const mask = res.operations.at(-2)!.element as ShapeElement;
     const text = res.operations.at(-1)!.element as TextElement;
-    expect(mask.style.fillColor).toBe("#e8d0c8");
     expect(text.style.color).toBe("#112233");
   });
 
@@ -343,14 +365,11 @@ describe("buildOcrLineCommit", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.rotation).toBe(rotation);
-    const mask = res.operations.at(-2)!.element as ShapeElement;
+    const mask = res.operations.at(-2)!.element as Record<string, unknown>;
     const text = res.operations.at(-1)!.element as TextElement;
+    expect(mask["type"]).toBe("raster_patch");
     expect(text.transform.rotation).toBe(rotation);
-    if (rotation === 0) expect(mask.shapeType).toBe("rectangle");
-    else {
-      expect(mask.shapeType).toBe("path");
-      expect(mask.geometry.pathData).toMatch(/^M /);
-    }
+    expect((mask["geometry"] as { pathData?: string | null }).pathData).toMatch(/^M /);
   });
 
   it("accepts the real DIETRICH title line at -1 degree", () => {

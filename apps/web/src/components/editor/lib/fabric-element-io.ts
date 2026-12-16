@@ -17,6 +17,7 @@
  * drift. None of these depend on React/component state.
  */
 
+import { estimateOcrInkColor } from "./ocr-line";
 import type { FabricObject } from "fabric";
 import type {
   Element,
@@ -1669,6 +1670,40 @@ export function sampleBackgroundUnder(
   const [winner] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]!;
   const [r, g, b] = winner.split(",").map((n) => Number(n));
   return `rgb(${r}, ${g}, ${b})`;
+}
+
+export function sampleInkUnder(obj: FabricObject): string | null {
+  const o = obj as unknown as {
+    left?: number;
+    top?: number;
+    width?: number;
+    height?: number;
+    originY?: string;
+    canvas?: { lowerCanvasEl?: HTMLCanvasElement; getZoom?: () => number };
+  };
+  const lower = o.canvas?.lowerCanvasEl;
+  const ctx = lower?.getContext("2d");
+  if (!lower || !ctx) return null;
+  const zoom = o.canvas?.getZoom?.() ?? 1;
+  const left = o.left ?? 0;
+  const top = (o.top ?? 0) - (o.originY === "bottom" ? (o.height ?? 0) : 0);
+  const width = o.width ?? 0;
+  const height = o.height ?? 0;
+  const samples: Array<[number, number, number]> = [];
+  for (let row = 0; row < 6; row++) {
+    for (let column = 0; column < 16; column++) {
+      const px = Math.round((left + ((column + 0.5) / 16) * width) * zoom);
+      const py = Math.round((top + ((row + 0.5) / 6) * height) * zoom);
+      if (px < 0 || py < 0 || px >= lower.width || py >= lower.height) continue;
+      try {
+        const pixel = ctx.getImageData(px, py, 1, 1).data;
+        samples.push([pixel[0]!, pixel[1]!, pixel[2]!]);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return estimateOcrInkColor(samples);
 }
 
 // Parse a CSS colour string like '#ffffff' or 'rgb(255, 0, 0)' into rgb tuple.

@@ -2103,6 +2103,7 @@
         "multiline": "The replacement text spans multiple lines. Only one OCR line can be replaced at a time; the original scan was restored.",
         "rotated": "Pages with a rotated /Rotate flag cannot be edited locally yet. No part of the scan was changed.",
         "empty": "The replacement line cannot be empty. The original scan was restored.",
+        "fontLoading": "The font is still loading. Wait a moment and confirm again; no part of the scan was changed.",
         "fontUnavailable": "The editing font could not be loaded. Check your connection and try again; no part of the scan was changed.",
         "unsupported": "This OCR line cannot be edited safely. No part of the scan was changed."
       }

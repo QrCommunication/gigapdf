@@ -91,6 +91,8 @@ import { addImage } from './image-renderer';
 import { addShape } from './shape-renderer';
 import { addAnnotation } from './annotation-renderer';
 import { addFormField } from './form-renderer';
+import { applyRasterPatch } from './raster-patch';
+import type { RasterPatchElement } from './raster-patch';
 import { applyFieldValuesOnHandle } from '../forms/filler';
 import { applyRedactions } from './engine-redact';
 import type { RedactionTarget } from './engine-redact';
@@ -1159,6 +1161,18 @@ export async function applyOperations(
         }
         case 'shape': {
           addShape(handle, pageNumber, element as unknown as ShapeElement);
+          break;
+        }
+        case 'raster_patch': {
+          // Synthesised from the page pixels AROUND the quad, so it must run on
+          // the handle in its current state (after the in-place pass and any
+          // redaction) and before the ops that paint over the same region.
+          try {
+            await applyRasterPatch(handle, pageNumber, element as unknown as RasterPatchElement);
+          } catch (error) {
+            closeDocument(handle);
+            throw error;
+          }
           break;
         }
         case 'annotation': {

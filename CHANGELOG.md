@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.109] - 2026-12-16
+
+### Fixed
+
+- **Seamless OCR line edits on scanned forms.** Replacing an invisible OCR line
+  now restores its background with a bounded, pixel-aligned raster patch instead
+  of painting an opaque rectangle. Form rules and gradients continue through the
+  edited block, with no pixels changed outside it. The editing session samples
+  the actual scanned ink, exposes bundled font families plus bold/italic/colour
+  controls, and bakes the same live typography without intermediate saves.
+  Typeface selection is explicit because a scan carries no reliable font metadata.
+
 ## [1.28.108] - 2026-12-16
 
 ### Fixed

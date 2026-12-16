@@ -653,6 +653,29 @@ function ColorPicker({ color, onChange, label }: ColorPickerProps) {
 /**
  * Barre d'outils de l'éditeur PDF avec dropdowns et color picker.
  */
+const OCR_LINE_FONT_OPTIONS: FontOption[] = [
+  {
+    value: "LiberationSans-Regular",
+    label: "Liberation Sans",
+    family: "LiberationSans-Regular",
+  },
+  {
+    value: "LiberationSerif-Regular",
+    label: "Liberation Serif",
+    family: "LiberationSerif-Regular",
+  },
+  {
+    value: "LiberationMono-Regular",
+    label: "Liberation Mono",
+    family: "LiberationMono-Regular",
+  },
+  {
+    value: "CourierPrime-Regular",
+    label: "Courier Prime",
+    family: "CourierPrime-Regular",
+  },
+];
+
 // Font value mapping for FontPicker (value -> family)
 const FONT_VALUE_TO_FAMILY: Record<string, string> = {
   arial: "Arial, sans-serif",
@@ -853,6 +876,8 @@ export function EditorToolbar({
   // (the stale override no longer matches) without any effect.
   const selectedTextElement =
     selectedElement?.type === "text" ? selectedElement : null;
+  const isOcrLineSession =
+    selectedTextElement?.elementId.startsWith("ocr-session-") ?? false;
   const [fontValueOverride, setFontValueOverride] = useState<{
     elementId: string;
     value: string;
@@ -871,7 +896,9 @@ export function EditorToolbar({
     label: font.label,
     family: font.faceName,
   }));
-  const pickerFonts: FontOption[] = [...documentFontOptions, ...DEFAULT_FONTS];
+  const pickerFonts: FontOption[] = isOcrLineSession
+    ? OCR_LINE_FONT_OPTIONS
+    : [...documentFontOptions, ...DEFAULT_FONTS];
   // Lookup face → option (pour écrire `originalFont` au moment du choix).
   const documentFontByFace = new Map(
     documentFonts.map((font) => [font.faceName, font] as const),
@@ -888,6 +915,12 @@ export function EditorToolbar({
       if (docMatch) return docMatch.faceName;
     }
     const family = selectedTextElement.style?.fontFamily;
+    if (
+      isOcrLineSession &&
+      OCR_LINE_FONT_OPTIONS.some((font) => font.value === family)
+    ) {
+      return family!;
+    }
     if (family && documentFontByFace.has(family)) return family;
     return getFontValueFromFamily(family || "Arial, sans-serif");
   })();
@@ -1935,8 +1968,9 @@ export function EditorToolbar({
               className="h-8 w-[130px] md:w-[160px]"
               placeholder={tProperties("fontFamily")}
             />
-            <select
-              value={selectedFontSize}
+            {!isOcrLineSession && (
+              <select
+                value={selectedFontSize}
               onChange={(e) => {
                 const size = parseInt(e.target.value, 10);
                 setFontSizeOverride({
@@ -1963,7 +1997,8 @@ export function EditorToolbar({
                   {size}
                 </option>
               ))}
-            </select>
+              </select>
+            )}
           </div>
           <Separator />
         </>

@@ -48,7 +48,12 @@ documents/versions).
   cyclic marker validation and DC-predictor resets, so valid photos are not
   dropped from page renders. Zero-length "on" dash elements with round caps
   paint individual dots, including dotted flattened curves, rather than being
-  dropped or approximated as solid lines.
+  dropped or approximated as solid lines. OCR line editing restores the scanned
+  background through a bounded, pixel-aligned raster patch rather than an opaque
+  rectangle, preserving form rules and gradients. Its preview samples the actual
+  ink and uses the same bundled font family, weight, italic style and colour as
+  the final PDF; typeface selection is user-adjustable because scans carry no
+  reliable font metadata.
 
 ### Frontend (Next.js)
 - Web App: Main editor UI and user dashboard.

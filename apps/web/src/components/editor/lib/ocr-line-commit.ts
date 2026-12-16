@@ -4,6 +4,7 @@ import {
   buildOcrLineCommit,
   isOcrInvisibleRun,
   type OcrLineCommitRejection,
+  type OcrLineTextStyle,
 } from "./ocr-line";
 
 export interface CommitOcrLineEditOptions {
@@ -15,6 +16,7 @@ export interface CommitOcrLineEditOptions {
   textColor?: string;
   textWidth?: number;
   rotation?: number;
+  textStyle?: OcrLineTextStyle;
   prepare: () => Promise<Blob>;
   resolveLineRuns: (
     file: Blob,
@@ -59,6 +61,7 @@ export async function commitOcrLineEdit({
   textColor,
   textWidth,
   rotation,
+  textStyle,
   prepare,
   resolveLineRuns,
   apply,
@@ -73,6 +76,7 @@ export async function commitOcrLineEdit({
     ...(textColor !== undefined ? { textColor } : {}),
     ...(textWidth !== undefined ? { textWidth } : {}),
     ...(rotation !== undefined ? { rotation } : {}),
+    ...(textStyle !== undefined ? { textStyle } : {}),
   });
   if (!commit.ok) return commit;
 

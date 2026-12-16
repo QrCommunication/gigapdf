@@ -13,6 +13,7 @@ import type {
   FormFieldElement,
   Bounds,
   TextStyle,
+  TextElement,
 } from "@giga-pdf/types";
 import type { LoadedFont } from "@giga-pdf/editor";
 import type { Canvas as FabricCanvas, FabricObject } from "fabric";
@@ -50,6 +51,8 @@ import {
   fabricObjectToElement as fabricObjectToElementImpl,
   fabricObjectToElements as fabricObjectToElementsImpl,
   sampleBackgroundUnder as sampleBackgroundUnderImpl,
+  sampleInkUnder as sampleInkUnderImpl,
+  parseColorToRgb,
   commitParagraphSession,
   refreshParagraphSessionAfterCommit,
 } from "./lib/fabric-element-io";
@@ -61,7 +64,12 @@ import {
   type OcrLineEditSessionData,
   type OcrLineEditSessionRejection,
 } from "./lib/ocr-line-session";
-import { collectOcrLineRuns } from "./lib/ocr-line";
+import {
+  buildOcrLineCommit,
+  collectOcrLineRuns,
+  OCR_LINE_FONT_FAMILY,
+  type OcrLineTextStyle,
+} from "./lib/ocr-line";
 // Real browser FontFace for the session preview — same bundled Liberation
 // Sans face the engine embeds at bake time (identical metrics, no serif
 // fallback drift between the on-screen width and the baked replacement).
@@ -335,6 +343,13 @@ export interface EditorCanvasHandle {
    * (mixed ⇒ field omitted).
    */
   getActiveTextSelectionStyle: () => Partial<TextStyle> | null;
+  /** Synthetic text model for the active OCR line session, used by the toolbar. */
+  getOcrLineEditElement: () => TextElement | null;
+  /** Patch the whole OCR session preview without queueing a document save. */
+  updateOcrLineStyle: (
+    elementId: string,
+    patch: Partial<TextStyle>,
+  ) => boolean;
   /**
    * The rendered PDF background canvas (Fabric lower canvas) of THIS page, or
    * `null` before init. Used by the content-edit overlay to sample the paper
@@ -1966,10 +1981,15 @@ export function EditorCanvas({
       };
       if (editable.isEditing) editable.exitEditing?.();
 
+      const textColor =
+        sampleInkUnderImpl(obj as FabricObject) ??
+        (typeof obj.data?.originalFill === "string"
+          ? obj.data.originalFill
+          : "#000000");
       const cachedSample = obj.data?._bgSample;
       const maskColor =
         (typeof cachedSample === "string" ? cachedSample : null) ??
-        sampleBackgroundUnder(obj as FabricObject) ??
+        sampleBackgroundUnder(obj as FabricObject, parseColorToRgb(textColor)) ??
         "#ffffff";
       beginProgrammaticApply();
       try {
@@ -1982,11 +2002,9 @@ export function EditorCanvas({
             pageNumber: currentPage.pageNumber,
             pageRotation: currentPage.dimensions.rotation,
             maskColor,
+            textColor,
             ...(typeof obj.data?.rotation0 === "number"
               ? { rotation: obj.data.rotation0 }
-              : {}),
-            ...(typeof obj.data?.originalFill === "string"
-              ? { textColor: obj.data.originalFill }
               : {}),
           },
         );
@@ -2311,6 +2329,11 @@ export function EditorCanvas({
           endProgrammaticApply();
         }
       };
+      if (obj.data.ocrLineFontPending === true) {
+        onOcrLineEditRejectedRef.current?.("font-loading");
+        restore();
+        return;
+      }
       if (currentText === session.originalText) {
         restore();
         return;
@@ -2328,10 +2351,36 @@ export function EditorCanvas({
           const measured = obj as FabricObjectWithData & {
             width?: number;
             scaleX?: number;
+            fontFamily?: string;
+            fontWeight?: string | number;
+            fontStyle?: string;
+            fill?: unknown;
           };
           const replacementWidth =
             (measured.width ?? 0) * Math.abs(measured.scaleX ?? 1) * 1.05 + 1;
-          await commit(currentText, { ...session, replacementWidth });
+          const liveWeight = measured.fontWeight;
+          const textStyle = {
+            fontFamily:
+              measured.fontFamily ?? session.textStyle.fontFamily,
+            fontWeight:
+              liveWeight === "bold" || Number(liveWeight) >= 600
+                ? ("bold" as const)
+                : ("normal" as const),
+            fontStyle:
+              measured.fontStyle === "italic"
+                ? ("italic" as const)
+                : ("normal" as const),
+          };
+          const textColor =
+            typeof measured.fill === "string"
+              ? measured.fill
+              : session.textColor;
+          await commit(currentText, {
+            ...session,
+            textStyle,
+            textColor,
+            replacementWidth,
+          });
           sealOcrLineEditSession(obj as unknown as FabricObject);
           // The post-commit history entry is captured AFTER the bake reload
           // (pendingOcrBakeHistoryRef, consumed by the loadPage callers): a
@@ -4555,8 +4604,154 @@ export function EditorCanvas({
         saveHistory(canvas);
       },
 
+      getOcrLineEditElement: (): TextElement | null => {
+        const obj = fabricRef.current
+          ?.getObjects()
+          .find(
+            (candidate) =>
+              (candidate as FabricObjectWithData).data
+                ?.isOcrLineEditSession === true,
+          ) as FabricObjectWithData | undefined;
+        if (!obj) return null;
+        const session = getOcrLineEditSessionData(obj as FabricObject);
+        if (!session) return null;
+        const live = obj as FabricObjectWithData & {
+          text?: string;
+          fontFamily?: string;
+          fontWeight?: string | number;
+          fontStyle?: string;
+          fill?: unknown;
+        };
+        const currentText = live.text ?? session.originalText;
+        const built = buildOcrLineCommit(
+          session.lineRuns,
+          session.originalText,
+          {
+            pageNumber: session.pageNumber,
+            pageRotation: session.pageRotation,
+            rotation: session.rotation,
+            textStyle: session.textStyle,
+            textColor: session.textColor,
+          },
+        );
+        if (!built.ok) return null;
+        const model = built.operations.at(-1)!.element as TextElement;
+        return {
+          ...model,
+          elementId: String(obj.data?.elementId ?? ""),
+          content: currentText,
+          style: {
+            ...model.style,
+            fontFamily:
+              live.fontFamily ?? session.textStyle.fontFamily ?? model.style.fontFamily,
+            fontWeight:
+              live.fontWeight === "bold" || Number(live.fontWeight) >= 600
+                ? "bold"
+                : "normal",
+            fontStyle: live.fontStyle === "italic" ? "italic" : "normal",
+            color:
+              typeof live.fill === "string" ? live.fill : session.textColor,
+          },
+        };
+      },
+
+      updateOcrLineStyle: (
+        elementId: string,
+        patch: Partial<TextStyle>,
+      ): boolean => {
+        const obj = fabricRef.current
+          ?.getObjects()
+          .find(
+            (candidate) =>
+              (candidate as FabricObjectWithData).data
+                ?.isOcrLineEditSession === true &&
+              (candidate as FabricObjectWithData).data?.elementId === elementId,
+          ) as
+          | (FabricObjectWithData & { initDimensions?: () => void })
+          | undefined;
+        if (!obj?.data) return false;
+        const currentStyle = (obj.data.ocrLineTextStyle ?? {}) as OcrLineTextStyle;
+        const appliedStyle = (obj.data.ocrLineAppliedTextStyle ??
+          currentStyle) as OcrLineTextStyle;
+        const nextStyle: OcrLineTextStyle = { ...currentStyle };
+        const fabricPatch: Record<string, unknown> = {};
+        if (patch.fontFamily !== undefined) {
+          nextStyle.fontFamily = patch.fontFamily;
+          fabricPatch["fontFamily"] = patch.fontFamily;
+        }
+        if (patch.fontWeight !== undefined) {
+          nextStyle.fontWeight = patch.fontWeight;
+          fabricPatch["fontWeight"] = patch.fontWeight;
+        }
+        if (patch.fontStyle !== undefined) {
+          nextStyle.fontStyle = patch.fontStyle;
+          fabricPatch["fontStyle"] = patch.fontStyle;
+        }
+        if (patch.color !== undefined) {
+          obj.data.ocrLineTextColor = patch.color;
+          fabricPatch["fill"] = patch.color;
+        }
+        if (Object.keys(fabricPatch).length === 0) return false;
+        obj.data.ocrLineTextStyle = nextStyle;
+        const apply = () => {
+          if (!obj.data || !fabricRef.current?.getObjects().includes(obj)) return;
+          const loadedStyle = {
+            fontFamily: nextStyle.fontFamily ?? OCR_LINE_FONT_FAMILY,
+            fontWeight: nextStyle.fontWeight ?? ("normal" as const),
+            fontStyle: nextStyle.fontStyle ?? ("normal" as const),
+          };
+          obj.data.ocrLineAppliedTextStyle = loadedStyle;
+          if (patch.color !== undefined) obj.data.ocrLineTextColor = patch.color;
+          obj.set({
+            ...loadedStyle,
+            ...(patch.color !== undefined ? { fill: patch.color } : {}),
+          });
+          obj.initDimensions?.();
+          fabricRef.current.requestRenderAll();
+          onSelectionChangedRef.current?.([elementId]);
+        };
+        const fontChanged =
+          patch.fontFamily !== undefined ||
+          patch.fontWeight !== undefined ||
+          patch.fontStyle !== undefined;
+        if (!fontChanged) {
+          if (patch.color !== undefined) {
+            obj.data.ocrLineTextColor = patch.color;
+            obj.set({ fill: patch.color });
+            fabricRef.current?.requestRenderAll();
+            onSelectionChangedRef.current?.([elementId]);
+          }
+          return true;
+        }
+        const request = Number(obj.data.ocrLineFontRequest ?? 0) + 1;
+        obj.data.ocrLineFontRequest = request;
+        obj.data.ocrLineFontPending = true;
+        void ensureOcrLineFontLoaded(
+          nextStyle.fontFamily ?? OCR_LINE_FONT_FAMILY,
+          nextStyle.fontWeight ?? "normal",
+          nextStyle.fontStyle ?? "normal",
+        ).then((loaded) => {
+          if (obj.data?.ocrLineFontRequest !== request) return;
+          delete obj.data.ocrLineFontPending;
+          if (!loaded) {
+            obj.data.ocrLineTextStyle = appliedStyle;
+            onSelectionChangedRef.current?.([elementId]);
+            onOcrLineEditRejectedRef.current?.("font-unavailable");
+            return;
+          }
+          apply();
+        });
+        return true;
+      },
+
       applySelectionStyle: (patch: Partial<TextStyle>): boolean => {
         const editing = editingTextRef.current as EditableTextObject | null;
+        if (
+          (editing as FabricObjectWithData | null)?.data
+            ?.isOcrLineEditSession === true
+        ) {
+          return false;
+        }
         // Only act when a text object is in inline-edit mode with a real
         // (non-empty) character sub-selection. Caret-only or no-edit ⇒ defer to
         // the whole-element style path.

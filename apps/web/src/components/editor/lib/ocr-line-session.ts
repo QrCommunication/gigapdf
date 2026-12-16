@@ -5,6 +5,7 @@ import {
   buildOcrLineCommit,
   OCR_LINE_FONT_FAMILY,
   type OcrLineCommitRejection,
+  type OcrLineTextStyle,
 } from "./ocr-line";
 
 interface FabricObjectWithData extends FabricObject {
@@ -19,6 +20,7 @@ export interface OcrLineEditSessionData {
   pageNumber: number;
   pageRotation: number;
   rotation: number;
+  textStyle: OcrLineTextStyle;
   replacementWidth?: number;
 }
 
@@ -32,6 +34,7 @@ const restoreInfo = new WeakMap<FabricObject, RestoreInfo>();
 export type OcrLineEditSessionRejection =
   | OcrLineCommitRejection
   | "missing-member"
+  | "font-loading"
   | "font-unavailable";
 
 export type BeginOcrLineEditSessionResult =
@@ -56,6 +59,7 @@ export function getOcrLineEditSessionData(
   if (data?.isOcrLineEditSession !== true) return null;
   const lineRuns = data.ocrLineRuns;
   if (!Array.isArray(lineRuns) || lineRuns.length === 0) return null;
+  const storedStyle = data.ocrLineTextStyle as OcrLineTextStyle | undefined;
   return {
     lineRuns: lineRuns as TextElement[],
     originalText: String(data.ocrLineOriginalText ?? ""),
@@ -64,6 +68,11 @@ export function getOcrLineEditSessionData(
     pageNumber: Number(data.ocrLinePageNumber),
     pageRotation: Number(data.ocrLinePageRotation ?? 0),
     rotation: Number(data.ocrLineRotation ?? 0),
+    textStyle: {
+      fontFamily: storedStyle?.fontFamily ?? OCR_LINE_FONT_FAMILY,
+      fontWeight: storedStyle?.fontWeight ?? "normal",
+      fontStyle: storedStyle?.fontStyle ?? "normal",
+    },
     ...(typeof data.ocrLineReplacementWidth === "number"
       ? { replacementWidth: data.ocrLineReplacementWidth }
       : {}),
@@ -81,6 +90,7 @@ export function beginOcrLineEditSession(
     maskColor: string;
     textColor?: string;
     rotation?: number;
+    textStyle?: OcrLineTextStyle;
   },
 ): BeginOcrLineEditSessionResult {
   const originalText = joinRunContents(lineRuns);
@@ -92,6 +102,7 @@ export function beginOcrLineEditSession(
     maskColor: options.maskColor,
     textColor,
     ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
+    ...(options.textStyle !== undefined ? { textStyle: options.textStyle } : {}),
   });
   if (!geometry.ok) return geometry;
 
@@ -148,6 +159,7 @@ export function beginOcrLineEditSession(
   canvas.moveObjectTo(mask, backgroundIndex >= 0 ? backgroundIndex + 1 : 0);
 
   const rotated = geometry.rotation !== 0;
+  const textModel = geometry.operations.at(-1)!.element as TextElement;
   const session = new fabricModule.IText(originalText, {
     left: geometry.textBounds.x,
     top: rotated
@@ -158,9 +170,9 @@ export function beginOcrLineEditSession(
     originY: rotated ? "bottom" : "top",
     angle: geometry.rotation,
     fontSize: geometry.fontSize,
-    fontFamily: OCR_LINE_FONT_FAMILY,
-    fontWeight: "normal",
-    fontStyle: "normal",
+    fontFamily: textModel.style.fontFamily,
+    fontWeight: textModel.style.fontWeight,
+    fontStyle: textModel.style.fontStyle,
     fill: textColor,
     opacity: 1,
     textAlign: "left",
@@ -187,6 +199,11 @@ export function beginOcrLineEditSession(
     ocrLinePageNumber: options.pageNumber,
     ocrLinePageRotation: options.pageRotation ?? 0,
     ocrLineRotation: geometry.rotation,
+    ocrLineTextStyle: {
+      fontFamily: textModel.style.fontFamily,
+      fontWeight: textModel.style.fontWeight,
+      fontStyle: textModel.style.fontStyle,
+    },
   };
 
   restoreInfo.set(session, { members, mask });

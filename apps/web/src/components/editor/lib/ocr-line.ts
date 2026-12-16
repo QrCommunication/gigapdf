@@ -5,9 +5,9 @@
  *
  * A searchable OCR PDF carries its recognized text as INVISIBLE runs (PDF text
  * rendering mode 3, ISO 32000-1 §9.3.6) laid over the scan pixels. Editing a
- * single line means: remove that line's invisible runs, paint an opaque mask
- * over the line's scanned glyphs, and lay a REAL VISIBLE replacement run on top
- * — without touching any other line or any pixel outside the line's bbox.
+ * single line means: remove that line's invisible runs, restore the scanned
+ * background with a bounded raster patch, and lay a REAL VISIBLE replacement run
+ * on top — without touching any other line or any pixel outside the patch.
  *
  * This module owns the three pure steps shared by the (future) editor UI and the
  * engine proof (`packages/pdf-engine/__tests__/render/ocr-line-commit.test.ts`):
@@ -18,23 +18,24 @@
  *   - {@link buildOcrLineCommit}  — build the ordered `ElementOperation[]` baked by
  *                                   the EXISTING `/api/pdf/apply-elements` pipeline
  *                                   (`applyOperations`): delete(index) per run →
- *                                   add mask rectangle → add visible text.
+ *                                   add restored raster patch → add visible text.
  *
  * No binary API change, no engine import, no DOM — only types. The deletes carry
  * the engine run `index` so `applyOperations` fires the lossless in-place
  * `removeElement`, plus the Tr3 `style.renderingMode` metadata its fail-closed
- * guard keys on (never a redaction, which would destroy scan pixels). The mask
- * is added BEFORE the text so the paint order is [scan] → [mask] → [text].
+ * guard keys on (never a redaction, which would destroy scan pixels). The patch
+ * is added BEFORE the text so the paint order is [scan] → [patch] → [text].
  *
  * Scope of this tranche: arbitrary run rotation in degrees (including mixed
  * small OCR deskew angles) and single-line Latin replacement text. A rotated page `/Rotate`
  * is still refused because its binary coordinate transform is separate. The
- * visible run uses the bundled Liberation Sans Regular face; its size fits the
+ * visible run defaults to the bundled Liberation Sans Regular face; the editing
+ * toolbar can select any bundled family, weight and italic style. Its size fits the
  * line's em-box to the oriented union height via the real hhea metrics (ascent
  * 1854, descent 434, unitsPerEm 2048).
  */
 
-import type { Bounds, Element, ShapeElement, TextElement } from "@giga-pdf/types";
+import type { Bounds, Element, TextElement } from "@giga-pdf/types";
 import type { ElementOperation } from "@giga-pdf/editor";
 
 /** PDF text rendering mode 3 = invisible (the searchable OCR layer). */
@@ -52,8 +53,7 @@ const EM_RATIO = ASCENT_RATIO + DESCENT_RATIO;
 const PAD_HEIGHT_RATIO = 0.1;
 const PAD_MAX_PT = 1.5;
 
-/** Default mask fill (white) and ink (black) when the caller supplies none. */
-const DEFAULT_MASK_COLOR = "#ffffff";
+/** Default ink when the caller supplies none. */
 const DEFAULT_TEXT_COLOR = "#000000";
 
 /** Whether a parsed element is a non-empty INVISIBLE (Tr3) OCR text run. */
@@ -127,12 +127,16 @@ export type OcrLineCommitRejection =
   | "multiline-text"
   | "non-latin-text";
 
+export type OcrLineTextStyle = Partial<
+  Pick<TextElement["style"], "fontFamily" | "fontWeight" | "fontStyle">
+>;
+
 export interface OcrLineCommitOptions {
   /** 1-based page the line lives on. */
   pageNumber: number;
   /** The page's `/Rotate` flag. This tranche accepts 0 (or absent) only. */
   pageRotation?: number;
-  /** Mask fill colour (hex). Defaults to white; the UI may sample the scan bg. */
+  /** Preview mask fill. The binary bake reconstructs the actual scanned background. */
   maskColor?: string;
   /** Replacement ink colour (hex). Defaults to the seed run's colour, else black. */
   textColor?: string;
@@ -140,6 +144,8 @@ export interface OcrLineCommitOptions {
   textWidth?: number;
   /** Angle of the run actually clicked; defaults to the leftmost run. */
   rotation?: number;
+  /** Visible replacement typography, shared by the preview and the PDF bake. */
+  textStyle?: OcrLineTextStyle;
 }
 
 export type OcrLineCommitResult =
@@ -187,6 +193,27 @@ function engineColor(color: string): string {
     Math.max(0, Math.min(255, Number(channel))),
   );
   return `#${channels.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+export function estimateOcrInkColor(
+  samples: readonly (readonly [number, number, number])[],
+): string | null {
+  if (samples.length === 0) return null;
+  const luminance = ([r, g, b]: readonly [number, number, number]) =>
+    0.299 * r + 0.587 * g + 0.114 * b;
+  const ordered = [...samples].sort((a, b) => luminance(a) - luminance(b));
+  const count = Math.max(1, Math.floor(ordered.length * 0.2));
+  const darkest = ordered.slice(0, count);
+  const average = [0, 1, 2].map((channel) =>
+    Math.round(
+      darkest.reduce((sum, sample) => sum + sample[channel]!, 0) / count,
+    ),
+  ) as [number, number, number];
+  const background = luminance(ordered[Math.floor(ordered.length / 2)]!);
+  if (background - luminance(average) < 30) return null;
+  return `#${average
+    .map((channel) => channel.toString(16).padStart(2, "0"))
+    .join("")}`;
 }
 
 /** Whether a run carries a valid engine index for a lossless in-place delete. */
@@ -317,7 +344,7 @@ export function buildOcrLineCommit(
   newText: string,
   options: OcrLineCommitOptions
 ): OcrLineCommitResult {
-  const { pageNumber, pageRotation = 0, maskColor = DEFAULT_MASK_COLOR } = options;
+  const { pageNumber, pageRotation = 0 } = options;
 
   if (lineRuns.length === 0) return { ok: false, reason: "empty-line" };
   if (!lineRuns.every(isOcrInvisibleRun)) return { ok: false, reason: "not-invisible" };
@@ -387,24 +414,16 @@ export function buildOcrLineCommit(
     },
   }));
 
-  const maskElement: ShapeElement = {
+  const patchElement = {
     elementId: `ocr-mask-${seedId}`,
-    type: "shape",
-    shapeType: pathData ? "path" : "rectangle",
+    type: "raster_patch",
     bounds: maskBounds,
     transform: IDENTITY_TRANSFORM,
     layerId: null,
     locked: false,
     visible: true,
-    geometry: { points: [], pathData, cornerRadius: 0 },
-    style: {
-      fillColor: engineColor(maskColor),
-      fillOpacity: 1,
-      strokeColor: null,
-      strokeWidth: 0,
-      strokeOpacity: 0,
-      strokeDashArray: [],
-    },
+    geometry: { pathData },
+    scale: 2,
   };
 
   const textElement: TextElement = {
@@ -417,10 +436,10 @@ export function buildOcrLineCommit(
     visible: true,
     content: newText,
     style: {
-      fontFamily: OCR_LINE_FONT_FAMILY,
+      fontFamily: options.textStyle?.fontFamily ?? OCR_LINE_FONT_FAMILY,
       fontSize,
-      fontWeight: "normal",
-      fontStyle: "normal",
+      fontWeight: options.textStyle?.fontWeight ?? "normal",
+      fontStyle: options.textStyle?.fontStyle ?? "normal",
       color: engineColor(textColor),
       opacity: 1,
       textAlign: "left",
@@ -443,7 +462,7 @@ export function buildOcrLineCommit(
     ok: true,
     operations: [
       ...deleteOps,
-      { action: "add", pageNumber, element: maskElement },
+      { action: "add", pageNumber, element: patchElement },
       { action: "add", pageNumber, element: textElement },
     ],
     maskBounds,

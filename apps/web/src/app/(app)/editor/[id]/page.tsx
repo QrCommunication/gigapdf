@@ -1636,10 +1636,16 @@ export default function EditorPage() {
   }, [effectivePage, selectedElementIds]);
 
   // Text-only subset, used by the toolbar's Word-like formatting cluster.
-  const selectedTextElements = useMemo(
-    () => selectedElements.filter((el): el is TextElement => el.type === "text"),
-    [selectedElements]
-  );
+  const selectedTextElements = useMemo(() => {
+    const selected = selectedElements.filter(
+      (el): el is TextElement => el.type === "text",
+    );
+    if (selected.length > 0) return selected;
+    const ocrSession = canvasHandle?.getOcrLineEditElement();
+    return ocrSession && selectedElementIds.includes(ocrSession.elementId)
+      ? [ocrSession]
+      : [];
+  }, [selectedElements, canvasHandle, selectedElementIds]);
 
   // === P7 — Édition (#83) : Rechercher/Remplacer + Presse-papiers + Format
   // painter. État local (additif). Le presse-papiers est en mémoire applicative
@@ -2341,6 +2347,12 @@ export default function EditorPage() {
   // existing canvas + bake + persist pipeline — no new save path.
   const handleTextStyleChange = useCallback(
     (elementId: string, style: Partial<TextStyle>) => {
+      if (
+        elementId.startsWith("ocr-session-") &&
+        canvasHandle?.updateOcrLineStyle(elementId, style)
+      ) {
+        return;
+      }
       const ownerPage = pages.find((p) => p.elements.some((e) => e.elementId === elementId));
       const existing = ownerPage?.elements.find((e) => e.elementId === elementId) as
         TextElement | undefined;
@@ -2370,7 +2382,7 @@ export default function EditorPage() {
         style: { ...existing.style, ...style },
       } as Partial<Element>);
     },
-    [pages, handleElementUpdate]
+    [pages, handleElementUpdate, canvasHandle]
   );
 
   const handleExport = useCallback(async () => {
@@ -2694,8 +2706,10 @@ export default function EditorPage() {
               ? "rotated"
               : reason === "empty-text"
                 ? "empty"
-                : reason === "font-unavailable"
-                  ? "fontUnavailable"
+                : reason === "font-loading"
+                  ? "fontLoading"
+                  : reason === "font-unavailable"
+                    ? "fontUnavailable"
                   : "unsupported";
       toast({
         variant: "destructive",
@@ -2715,6 +2729,7 @@ export default function EditorPage() {
           pageNumber: session.pageNumber,
           pageRotation: session.pageRotation,
           rotation: session.rotation,
+          textStyle: session.textStyle,
           maskColor: session.maskColor,
           textColor: session.textColor,
           ...(session.replacementWidth !== undefined
@@ -5907,7 +5922,14 @@ export default function EditorPage() {
         onRedo={handleRedo}
         hasSelection={selectedElementIds.length > 0}
         onFormatAction={handleFormatAction}
-        selectedElement={selectedElements.length === 1 ? selectedElements[0] : null}
+        selectedElement={
+          selectedElements.length === 1
+            ? selectedElements[0]
+            : selectedTextElements.length === 1 &&
+                selectedTextElements[0]?.elementId.startsWith("ocr-session-")
+              ? selectedTextElements[0]
+              : null
+        }
         selectedTextElements={selectedTextElements}
         onElementStyleChange={handleTextStyleChange}
         textSelectionStyle={textSelectionStyle}

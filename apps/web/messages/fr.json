@@ -2103,6 +2103,7 @@
         "multiline": "Le texte de remplacement tient sur plusieurs lignes. Une seule ligne OCR peut être remplacée à la fois ; le scan d’origine a été restauré.",
         "rotated": "Les pages dont le drapeau /Rotate est pivoté ne sont pas encore modifiables localement. Aucune partie du scan n’a été modifiée.",
         "empty": "La ligne de remplacement ne peut pas être vide. Le scan d’origine a été restauré.",
+        "fontLoading": "La police est encore en cours de chargement. Patientez un instant puis validez à nouveau ; aucune partie du scan n’a été modifiée.",
         "fontUnavailable": "Impossible de charger la police d’édition. Vérifiez votre connexion puis réessayez ; aucune partie du scan n’a été modifiée.",
         "unsupported": "Cette ligne OCR ne peut pas être modifiée en toute sécurité. Aucune partie du scan n’a été modifiée."
       }

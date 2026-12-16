@@ -25,6 +25,8 @@ import { openDocument, saveDocument } from '../../src/engine/document-handle';
 import { addText, updateText } from '../../src/render/text-renderer';
 import { extractTextRunsFromPage, extractFontsFromPdf } from '../helpers/font-assertions';
 import type { TextElement, Bounds } from '@giga-pdf/types';
+import { setFontCacheForHandle } from '../../src/utils/font-cache-port';
+import * as googleFonts from '../../src/utils/google-fonts';
 
 // ---------------------------------------------------------------------------
 // Helper
@@ -70,6 +72,27 @@ function makeTextElementWithFont(
     linkPage: null,
   };
 }
+
+describe('addText — bundled OCR font parity', () => {
+  it('never resolves an exact bundled OCR family through Google Fonts', async () => {
+    const google = vi.spyOn(googleFonts, 'downloadGoogleFont').mockResolvedValue({
+      found: false,
+    } as never);
+    const handle = await openDocument(fixtureBuffer(SIMPLE_PDF));
+    setFontCacheForHandle(handle, {} as never);
+    const element = makeTextElementWithFont(
+      'LiberationSerif-Regular',
+      null,
+      'Exact bundled face',
+    );
+    element.style.fontWeight = 'bold';
+    element.style.fontStyle = 'italic';
+
+    await expect(addText(handle, 1, element)).resolves.toBeUndefined();
+    expect(google).not.toHaveBeenCalled();
+    google.mockRestore();
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Suite 1 — Comportement avec police standard (Helvetica)
