@@ -93,6 +93,9 @@ documents/versions).
   full-turn output remain unchanged. All sweeps and varying-alpha gradients use
   per-pixel stop interpolation; uniform-alpha pad linear/radial shadings stay native
   only with ordered stops in a zero-to-one domain and a strictly contained zero-inner-radius radial focus.
+  Static and variable COLRv1 root `ClipList`/`ClipBox` bounds wrap native vectors
+  or define the raster surface. Empty boxes draw nothing and binary record lookup
+  avoids linear scans; referenced `PaintColrGlyph` graphs keep their render path.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

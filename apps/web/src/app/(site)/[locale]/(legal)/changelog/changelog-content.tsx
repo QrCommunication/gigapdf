@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.101",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 colour glyphs now honour static and variable root ClipBox bounds. Simple root clips retain native vectors, empty boxes draw nothing and binary record lookup avoids linear scans without changing referenced PaintColrGlyph rendering.",
+      },
+    ],
+  },
+  {
     version: "1.28.100",
     date: "2026-12-16",
     type: "patch",

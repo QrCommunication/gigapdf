@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.101] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 colour glyphs honour their declared clip boxes.** Library 0.126.31
+  applies static and variable root `ClipList`/`ClipBox` bounds to native and
+  raster output. Simple root clips retain native vectors, empty boxes draw
+  nothing and clip lookup is bounded to a binary search. No workflow or UI
+  change is required.
+
 ## [1.28.100] - 2026-12-16
 
 ### Fixed
