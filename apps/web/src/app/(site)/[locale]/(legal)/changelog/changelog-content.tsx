@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.95",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 colour glyphs now use the composite mode specified by the font. The corrected OpenType mapping includes all PDF blend modes, including Hue, Saturation, Color and Luminosity.",
+      },
+    ],
+  },
+  {
     version: "1.28.94",
     date: "2026-12-16",
     type: "patch",

@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.95] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 glyphs use the specified composite mode.** Library 0.126.25 corrects
+  the OpenType mode offset and writes all PDF blend modes, including Hue,
+  Saturation, Color and Luminosity. No workflow or UI change is required.
+
 ## [1.28.94] - 2026-12-16
 
 ### Fixed
