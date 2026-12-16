@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.97",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 linear and radial gradients now honour Repeat and Reflect ColorLines, including negative gradient positions. Non-pad gradients use bounded raster sampling, while native pad output remains unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.96",
     date: "2026-12-16",
     type: "patch",

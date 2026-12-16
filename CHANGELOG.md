@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.97] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 linear and radial gradients honour repeat/reflect.** Library
+  0.126.27 samples non-pad ColorLines from their raw parameters in the bounded
+  raster path, including negative positions. Native pad output is unchanged.
+  No workflow or UI change is required.
+
 ## [1.28.96] - 2026-12-16
 
 ### Fixed
