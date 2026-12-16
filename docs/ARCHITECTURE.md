@@ -87,12 +87,13 @@ documents/versions).
   24–27 for Hue, Saturation, Color and Luminosity ExtGStates. Every
   non-source-over `PaintComposite`, including PDF blend modes, uses isolated,
   bounded straight-alpha raster groups with per-pixel gradient colours and
-  alpha. Linear and radial ColorLines honour Repeat and Reflect through the
-  same raw-parameter raster sampler; native pad output is unchanged. Sweep
-  gradients also honour Repeat and Reflect outside partial arcs, while pad and
-  full-turn output remain unchanged. All sweeps and varying-alpha gradients use
-  per-pixel stop interpolation; uniform-alpha pad linear/radial shadings stay native
-  only with ordered stops in a zero-to-one domain and a strictly contained zero-inner-radius radial focus.
+  alpha. Linear, radial and sweep ColorLines honour Repeat and Reflect through
+  the same raw-parameter raster sampler over their actual stop intervals. Every
+  non-empty gradient uses OpenType linear-light interpolation of
+  premultiplied-alpha stops rather than an encoded-sRGB native PDF shading.
+  Stops are stably sorted after variations, duplicate offsets select the last
+  stop at that position and empty ColorLines emit nothing. Non-pad equal-angle
+  sweeps paint nothing and partial arcs use absolute-angle phase.
   Static and variable COLRv1 root `ClipList`/`ClipBox` bounds wrap native vectors
   or define the raster surface. Empty boxes draw nothing and binary record lookup
   avoids linear scans; referenced `PaintColrGlyph` graphs keep their render path.

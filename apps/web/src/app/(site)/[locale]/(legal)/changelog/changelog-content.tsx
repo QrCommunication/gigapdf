@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.105",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 linear, radial and sweep gradients now use OpenType linear-light interpolation with premultiplied alpha. Stops are stably sorted after font variations, duplicate offsets select the correct colour and empty ColorLines emit nothing instead of falling back to encoded-sRGB PDF shadings.",
+      },
+    ],
+  },
+  {
     version: "1.28.104",
     date: "2026-12-16",
     type: "patch",

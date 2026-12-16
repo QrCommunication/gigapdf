@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.105] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 gradients follow OpenType colour interpolation.** Library 0.126.35
+  renders every non-empty linear, radial and sweep ColorLine in linear light
+  with premultiplied alpha, rather than approximating it through encoded-sRGB
+  PDF shadings. Stops are stably sorted after variations, duplicate offsets are
+  honoured and empty ramps emit nothing. No workflow or UI change is required.
+
 ## [1.28.104] - 2026-12-16
 
 ### Fixed
