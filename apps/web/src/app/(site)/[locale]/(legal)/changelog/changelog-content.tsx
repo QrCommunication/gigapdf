@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.98",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 sweep gradients now honour Repeat and Reflect ColorLines. Partial arcs preserve their raw angular parameter before extending the actual stop interval, while pad and full-turn output remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.97",
     date: "2026-12-16",
     type: "patch",

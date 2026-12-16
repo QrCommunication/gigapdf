@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.98] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 sweep gradients honour repeat/reflect.** Library 0.126.28 preserves
+  the raw angular parameter outside partial arcs before applying the actual
+  ColorLine interval and extend mode. Pad and full-turn output are unchanged.
+  No workflow or UI change is required.
+
 ## [1.28.97] - 2026-12-16
 
 ### Fixed

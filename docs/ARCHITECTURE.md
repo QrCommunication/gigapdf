@@ -88,7 +88,9 @@ documents/versions).
   non-source-over `PaintComposite`, including PDF blend modes, uses isolated,
   bounded straight-alpha raster groups with per-pixel gradient colours and
   alpha. Linear and radial ColorLines honour Repeat and Reflect through the
-  same raw-parameter raster sampler; native pad output is unchanged.
+  same raw-parameter raster sampler; native pad output is unchanged. Sweep
+  gradients also honour Repeat and Reflect outside partial arcs, while pad and
+  full-turn output remain unchanged.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,
