@@ -100,6 +100,9 @@ documents/versions).
   last logical entry so variable paints retain the deltas required by OpenType.
   Variation-map allocation and iteration are capped by complete entries actually
   present, preventing truncated declared counts from forcing large reservations.
+  Full paint-graph boundedness follows the OpenType composite table. Fills without
+  `PaintGlyph` render over a frame bounded by their composite or root `ClipBox`;
+  unbounded and empty-only graphs emit nothing.
 - Searchable scans are the deliberate exception: their OCR runs use PDF text
   rendering mode 3 and remain invisible hit-targets over the untouched scan.
   Double-clicking one opens a **single-line visible edit session** with a local,

@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.104] - 2026-12-16
+
+### Fixed
+
+- **COLRv1 composites honour bounded fills without a glyph outline.** Library
+  0.126.34 implements OpenType graph boundedness, renders solids and gradients
+  over frames bounded by composites or a root `ClipBox`, and rejects genuinely
+  unbounded output. Empty-only graphs no longer emit transparent rasters. No
+  workflow or UI change is required.
+
 ## [1.28.103] - 2026-12-16
 
 ### Security

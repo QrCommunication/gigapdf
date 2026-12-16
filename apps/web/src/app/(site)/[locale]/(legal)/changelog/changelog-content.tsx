@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.104",
+    date: "2026-12-16",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "COLRv1 solids and gradients without an enclosing PaintGlyph now render over frames bounded by PaintComposite or a root ClipBox. The complete OpenType boundedness rules reject genuinely unbounded output and empty-only graphs no longer emit transparent rasters.",
+      },
+    ],
+  },
+  {
     version: "1.28.103",
     date: "2026-12-16",
     type: "patch",
