@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.115] - 2026-12-17
+
+### Fixed
+
+- **Malformed pie chart options retain their defaults.** Library 0.126.41 rejects
+  non-finite pie 3D angles, doughnut hole sizes and of-pie split/secondary sizes
+  instead of producing NaN geometry or changing the selected points. Valid charts
+  and the UI remain unchanged.
+
 ## [1.28.114] - 2026-12-17
 
 ### Fixed

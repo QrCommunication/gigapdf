@@ -42,7 +42,9 @@ editor, dashboard tools and server routes.
   -100% to one shared row at 100%; horizontal bars and stacked groups retain
   their geometry. Non-finite `view3D` rotations, height/depth percentages and
   perspective retain their ECMA defaults instead of emitting NaN geometry.
-  Unsupported wall/series options remain limited.
+  Non-finite pie 3D first-slice angles, doughnut hole sizes and of-pie split or
+  secondary sizes likewise retain their documented defaults. Unsupported
+  wall/series options remain limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
   Canonical Volume-HLC/OHLC sibling bar+stock combinations render aligned volume

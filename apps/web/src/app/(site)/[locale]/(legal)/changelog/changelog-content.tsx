@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.115",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Pie 3D, doughnut and pie-of-pie charts now retain their documented defaults when angles, hole sizes or split options are non-finite. Malformed values no longer create NaN geometry or alter the selected points, while valid charts remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.114",
     date: "2026-12-17",
     type: "patch",
