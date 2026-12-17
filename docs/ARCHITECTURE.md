@@ -53,7 +53,9 @@ documents/versions).
   dropped or approximated as solid lines. Clustered 3D bars honour OOXML
   `c:overlap` and legacy BIFF `pcOverlap` in both directions while retaining
   their gap depth and stacked geometry. Non-finite OOXML camera fields retain
-  their ECMA defaults instead of producing NaN chart geometry. Pie 3D angles,
+  their ECMA defaults instead of producing NaN chart geometry. Cached numeric
+  values use the zero fallback after classification without weakening explicit
+  stock-chart fallbacks, and non-finite SmartArt transforms are skipped. Pie 3D angles,
   doughnut hole sizes and of-pie split options apply the same finite-value guard.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
@@ -67,6 +69,10 @@ documents/versions).
 
 ### Frontend (Next.js)
 - Web App: Main editor UI and user dashboard.
+  The dashboard accepts direct multi-PDF drops through the same upload pipeline
+  as its picker. Documents' selection bar supports bulk copy to an existing
+  folder or a newly created child of the current folder, with partial-failure
+  reporting and server-side destination ownership/name handling.
 - Admin App: Tenant and user administration.
 - Mobile App: Expo-based client for viewing and simple workflows.
 

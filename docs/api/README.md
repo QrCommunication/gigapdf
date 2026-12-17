@@ -1076,6 +1076,24 @@ GET /api/v1/storage/documents
 
 ---
 
+### Duplicate a Document / Dupliquer un document
+
+```http
+POST /api/v1/storage/documents/{stored_document_id}/duplicate
+Content-Type: application/json
+
+{"folder_id": "optional-target-folder-uuid"}
+```
+
+The JSON body is optional. Without `folder_id`, the copy stays in the source
+folder as before. With a destination, the server verifies that the folder belongs
+to the authenticated user, stores the copy there and computes its `(copie)` /
+`(copie N)` name against target-folder siblings. Unknown, malformed or unowned
+folders return `404`; quota, encryption, indexing and activity behavior are the
+same as a source-folder copy.
+
+---
+
 ### Get Storage Usage / Obtenir l'utilisation du stockage
 
 ```http

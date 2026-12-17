@@ -43,8 +43,11 @@ editor, dashboard tools and server routes.
   their geometry. Non-finite `view3D` rotations, height/depth percentages and
   perspective retain their ECMA defaults instead of emitting NaN geometry.
   Non-finite pie 3D first-slice angles, doughnut hole sizes and of-pie split or
-  secondary sizes likewise retain their documented defaults. Unsupported
-  wall/series options remain limited.
+  secondary sizes likewise retain their documented defaults. Cached numeric
+  values, X values and bubble sizes use the existing zero fallback after chart
+  classification, while canonical and volume stock charts keep explicit
+  fallbacks for invalid prices. SmartArt shapes with non-finite transforms are
+  skipped without affecting valid shapes. Unsupported wall/series options remain limited.
   Pie/bar-of-pie charts render their standard splits and connectors; canonical
   HLC/OHLC stock charts render high-low/close marks, candles, doji and drop lines.
   Canonical Volume-HLC/OHLC sibling bar+stock combinations render aligned volume

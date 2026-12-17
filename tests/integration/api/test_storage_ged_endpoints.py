@@ -36,6 +36,7 @@ from app.models.database import DocumentVersion, Folder, StoredDocument
 TEST_USER_ID = "test-user-ged-00000000-0000-0000-0000-000000000001"
 DOC_ID = "770e8400-e29b-41d4-a716-446655440002"
 FOLDER_ID = "660e8400-e29b-41d4-a716-446655440001"
+OTHER_FOLDER_ID = "990e8400-e29b-41d4-a716-446655440004"
 
 _FAKE_USER = CurrentUser(user_id=TEST_USER_ID, email="ged@example.com")
 
@@ -79,9 +80,14 @@ class FakeSession:
         self.added: list = []
         self.deleted: list = []
         self.deleted_stmts: list = []
+        self.executed: list = []
         self.commit_count = 0
 
     async def execute(self, stmt, *args, **kwargs):
+        # Every statement is recorded so a test can assert WHICH scope a lookup
+        # used (e.g. the destination folder of a duplicate), not just that the
+        # handler got a row back.
+        self.executed.append(stmt)
         # DELETE statements (store_ocr_blocks clears the previous semantic index
         # on every reindex, e.g. when a PATCH updates extracted_text) don't
         # consume a scripted result — return an empty one. Tracked in a separate
@@ -390,6 +396,122 @@ class TestDuplicateDocument:
         assert resp.status_code == 400
         services.copy_file.assert_not_called()
         assert fake_db.commit_count == 0
+
+    # ── Destination folder (optional `folder_id` in the body) ─────────────
+
+    def test_duplicate_into_target_folder_uses_target_folder_and_name(
+        self, client, fake_db, services
+    ):
+        """`folder_id` → the copy is filed in that folder and named against ITS
+        siblings: the suffix is resolved on the destination, not the source."""
+        source = _make_doc(folder_id=None)  # the source lives at the root
+        fake_db._results = [
+            FakeResult(scalar=source),                   # source doc
+            FakeResult(scalar=_make_folder()),           # destination folder (owned)
+            FakeResult(scalar=_make_version()),          # current version
+            # Siblings of the DESTINATION folder: "(copie)" is already taken there.
+            FakeResult(rows=[("Contrat.pdf",), ("Contrat.pdf (copie)",)]),
+        ]
+
+        resp = client.post(
+            f"/api/v1/storage/documents/{DOC_ID}/duplicate",
+            json={"folder_id": FOLDER_ID},
+        )
+
+        assert resp.status_code == 201
+        data = resp.json()["data"]
+        assert data["folder_id"] == FOLDER_ID
+        # Next free suffix in the destination folder (the source's root would
+        # have yielded a plain "(copie)").
+        assert data["name"] == "Contrat.pdf (copie 2)"
+
+        new_doc = next(o for o in fake_db.added if isinstance(o, StoredDocument))
+        assert new_doc.folder_id == FOLDER_ID
+
+        # The name lookup is scoped to the destination folder.
+        names_stmt = next(
+            s for s in fake_db.executed
+            if str(s).lstrip().lower().startswith("select stored_documents.name")
+        )
+        assert FOLDER_ID in names_stmt.compile().params.values()
+
+    def test_duplicate_into_unknown_folder_returns_404(self, client, fake_db, services):
+        """An unknown destination folder is refused before anything is copied."""
+        fake_db._results = [
+            FakeResult(scalar=_make_doc()),  # source doc
+            FakeResult(scalar=None),         # folder lookup: no such folder
+        ]
+
+        resp = client.post(
+            f"/api/v1/storage/documents/{DOC_ID}/duplicate",
+            json={"folder_id": OTHER_FOLDER_ID},
+        )
+
+        assert resp.status_code == 404
+        assert OTHER_FOLDER_ID in resp.json()["error"]["message"]
+        services.copy_file.assert_not_called()
+        assert fake_db.commit_count == 0
+        assert not any(isinstance(o, StoredDocument) for o in fake_db.added)
+
+    def test_duplicate_into_folder_owned_by_another_user_returns_404(
+        self, client, fake_db, services
+    ):
+        """The destination lookup is scoped to the caller: someone else's folder
+        is indistinguishable from a missing one (404, nothing copied)."""
+        fake_db._results = [
+            FakeResult(scalar=_make_doc()),
+            FakeResult(scalar=None),  # owned by another user → filtered out
+        ]
+
+        resp = client.post(
+            f"/api/v1/storage/documents/{DOC_ID}/duplicate",
+            json={"folder_id": OTHER_FOLDER_ID},
+        )
+
+        assert resp.status_code == 404
+        folder_stmt = next(s for s in fake_db.executed if "FROM folders" in str(s))
+        params = folder_stmt.compile().params
+        assert OTHER_FOLDER_ID in params.values()
+        assert TEST_USER_ID in params.values()
+        services.copy_file.assert_not_called()
+        assert fake_db.commit_count == 0
+
+    def test_duplicate_into_malformed_folder_id_returns_404(self, client, fake_db, services):
+        """A folder id that is not a UUID is refused (404) instead of reaching
+        the database as an invalid UUID comparison."""
+        fake_db._results = [FakeResult(scalar=_make_doc())]  # source doc only
+
+        resp = client.post(
+            f"/api/v1/storage/documents/{DOC_ID}/duplicate",
+            json={"folder_id": "not-a-uuid"},
+        )
+
+        assert resp.status_code == 404
+        assert "not-a-uuid" in resp.json()["error"]["message"]
+        services.copy_file.assert_not_called()
+        assert not any("FROM folders" in str(s) for s in fake_db.executed)
+
+    def test_duplicate_without_destination_keeps_the_source_folder(
+        self, client, fake_db, services
+    ):
+        """No `folder_id` (existing clients POST no body at all) → unchanged:
+        the copy stays in the source folder and no folder lookup happens."""
+        source = _make_doc(folder_id=FOLDER_ID)
+        fake_db._results = [
+            FakeResult(scalar=source),
+            FakeResult(scalar=_make_version()),
+            FakeResult(rows=[("Contrat.pdf",)]),
+        ]
+
+        resp = client.post(f"/api/v1/storage/documents/{DOC_ID}/duplicate")
+
+        assert resp.status_code == 201
+        data = resp.json()["data"]
+        assert data["folder_id"] == FOLDER_ID
+        assert data["name"] == "Contrat.pdf (copie)"
+        assert not any("FROM folders" in str(s) for s in fake_db.executed)
+        new_doc = next(o for o in fake_db.added if isinstance(o, StoredDocument))
+        assert new_doc.folder_id == FOLDER_ID
 
 
 # ---------------------------------------------------------------------------

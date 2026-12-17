@@ -47,6 +47,15 @@ export default function DashboardPage() {
   // Cancels the in-flight upload (Annuler button while uploading).
   const uploadAbortRef = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Drag state with a depth counter: dragenter/dragleave fire for every child
+  // element, so a naive boolean flickers. Counting enter−leave keeps the
+  // overlay stable until the cursor truly leaves the page.
+  const [isDragging, setIsDragging] = useState(false);
+  const dragDepthRef = useRef(0);
+  // A batch already in flight wins: later picks/drops are ignored instead of
+  // racing the cancel controller (which only tracks the latest transfer).
+  const batchInFlightRef = useRef(false);
+  const batchCancelledRef = useRef(false);
 
   useEffect(() => {
     loadDashboardData();
@@ -55,7 +64,10 @@ export default function DashboardPage() {
   const loadDashboardData = async () => {
     try {
       setLoading(true);
-      setError(null);
+      // Hors lot, un rechargement repart d'un bandeau vide. Pendant un lot,
+      // l'erreur d'un fichier précédent (refus non-PDF, échec serveur) doit
+      // survivre au rechargement déclenché par un fichier valide.
+      if (!batchInFlightRef.current) setError(null);
 
       // Fetch documents and quota in parallel
       const [docsResponse, quotaResponse] = await Promise.all([
@@ -86,10 +98,8 @@ export default function DashboardPage() {
     fileInputRef.current?.click();
   };
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
+  /** Upload one file through the dashboard pipeline (shared by input + drop). */
+  const uploadPdfFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       setError(tDocs("upload.error"));
       return;
@@ -101,7 +111,6 @@ export default function DashboardPage() {
     try {
       setUploading(true);
       setUploadPercent(0);
-      setError(null);
 
       // Upload the document — XHR transport reports real byte progress.
       // Two sequential transfers: session upload maps to 0–50%, storage save
@@ -166,9 +175,74 @@ export default function DashboardPage() {
     }
   };
 
-  // Cancel the in-flight upload (aborts every transfer).
+  // Cancel the in-flight upload (aborts every transfer) and stops the batch.
   const handleCancelUpload = () => {
+    batchCancelledRef.current = true;
     uploadAbortRef.current?.abort();
+  };
+
+  /**
+   * Sequential batch shared by the file input and the drop zone: files go
+   * through the pipeline one after the other, and a cancel stops the rest.
+   */
+  const runUploadBatch = async (files: File[]) => {
+    if (batchInFlightRef.current || files.length === 0) return;
+    batchInFlightRef.current = true;
+    batchCancelledRef.current = false;
+    // Un nouveau lot repart d'un bandeau vide ; à l'intérieur du lot, une
+    // erreur (refus non-PDF, échec) reste visible jusqu'au lot suivant.
+    setError(null);
+    try {
+      for (const file of files) {
+        if (batchCancelledRef.current) break;
+        await uploadPdfFile(file);
+      }
+    } finally {
+      batchInFlightRef.current = false;
+    }
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    await runUploadBatch([file]);
+  };
+
+  /** Reset the drag depth counter and hide the overlay. */
+  const resetDrag = () => {
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+  };
+
+  const handleDragEnter = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  };
+
+  const handleDragOver = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleDragLeave = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    dragDepthRef.current -= 1;
+    if (dragDepthRef.current <= 0) resetDrag();
+  };
+
+  const handleDrop = (event: React.DragEvent) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    resetDrag();
+    const files = event.dataTransfer.files
+      ? Array.from(event.dataTransfer.files)
+      : [];
+    void runUploadBatch(files);
   };
 
   const totalDocuments = quota?.documents.count ?? documents.length;
@@ -205,7 +279,13 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div
+      className="space-y-8"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <input
         ref={fileInputRef}
         type="file"
@@ -213,6 +293,23 @@ export default function DashboardPage() {
         className="hidden"
         onChange={handleFileUpload}
       />
+
+      {/* Drop overlay. `pointer-events-none` keeps the drag events flowing to
+          the page-level zone — an intercepting overlay would make the depth
+          counter flicker. role="status" announces the drop target. */}
+      {isDragging && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 border-2 border-dashed border-primary bg-background/90 p-12 text-center"
+        >
+          <Upload className="h-12 w-12 text-primary" aria-hidden="true" />
+          <p className="text-lg font-semibold">{tDocs("import.dropTitle")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t("dropPdfHint")}
+          </p>
+        </div>
+      )}
 
       <div className="flex items-center justify-between">
         <div>

@@ -782,6 +782,7 @@
     "allDocuments": "All Documents",
     "newDocument": "New Document",
     "uploadDocument": "Upload Document",
+    "dropPdfHint": "Drop one or more PDF files to upload them",
     "noDocuments": {
       "title": "No documents yet",
       "description": "Create or upload your first PDF document to get started."
@@ -1293,6 +1294,7 @@
       "folderMenu": "Open folder menu",
       "moving": "Moving...",
       "movingItems": "Moving items...",
+      "copyingItems": "Copying documents...",
       "dropHere": "Drop here to move",
       "back": "Back",
       "forward": "Forward",
@@ -1303,12 +1305,21 @@
       "selected": "selected",
       "selectAll": "Select all",
       "moveSelected": "Move",
+      "copySelected": "Copy",
       "cancelSelection": "Cancel",
       "moveDialog": {
         "title": "Move to",
         "description": "Choose a destination folder for {count} item(s)",
         "root": "Root (My Documents)",
         "cancel": "Cancel"
+      },
+      "copyDialog": {
+        "title": "Copy to",
+        "description": "Choose a destination for {count} document(s)",
+        "newFolderLabel": "Or create a new folder in the current location",
+        "newFolderPlaceholder": "New folder name",
+        "cancel": "Cancel",
+        "createAndCopy": "Create and copy"
       },
       "deleteSelected": "Delete",
       "deleting": "Deleting...",
@@ -1319,9 +1330,12 @@
         "cancel": "Cancel"
       },
       "deletedToTrash": "{count, plural, one {# item moved to trash} other {# items moved to trash}}",
+      "copiedToFolder": "{count, plural, one {# document copied} other {# documents copied}}",
       "documentCount": "{count, plural, one {# document} other {# documents}}",
       "errors": {
         "moveItemsFailed": "Failed to move some items. Please try again.",
+        "copyItemsFailed": "{count, plural, one {# copy failed} other {# copies failed}}",
+        "createFolderForCopyFailed": "Could not create the destination folder. Check its name and try again.",
         "deleteItemsFailed": "Failed to delete some items. Please try again.",
         "moveItemFailed": "Failed to move item. Please try again."
       }

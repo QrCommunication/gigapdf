@@ -35,6 +35,7 @@ import {
   Tag,
   XCircle,
   FolderInput,
+  Copy,
   Trash2,
   UploadCloud,
 } from "lucide-react";
@@ -224,6 +225,11 @@ export function DocumentExplorer({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedItems, setSelectedItems] = useState<SelectionItem[]>([]);
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
+  const [copyDialogOpen, setCopyDialogOpen] = useState(false);
+  const [copyNewFolderName, setCopyNewFolderName] = useState("");
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copyInFlightRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -426,6 +432,58 @@ export function DocumentExplorer({
     }
   }, [selectedItems, clearSelection, onRefresh]);
 
+  const copySelectedToFolder = useCallback(async (
+    targetFolderId: string | null,
+    newFolderName?: string,
+  ) => {
+    const documentsToCopy = selectedItems.filter((item) => item.type === "document");
+    if (copyInFlightRef.current || documentsToCopy.length === 0) return;
+
+    copyInFlightRef.current = true;
+    setCopying(true);
+    setCopyError(null);
+    let copied = 0;
+    let failed = 0;
+    try {
+      let destination = targetFolderId;
+      if (newFolderName?.trim()) {
+        const folder = await api.createFolder(newFolderName.trim(), currentFolderId);
+        destination = folder.folder_id;
+      }
+
+      for (const item of documentsToCopy) {
+        try {
+          await api.duplicateDocument(item.id, destination);
+          copied += 1;
+        } catch (error) {
+          failed += 1;
+          clientLogger.error(`document-explorer.copy-item-failed (${item.id}):`, error);
+        }
+      }
+
+      if (copied > 0) {
+        clearSelection();
+        onRefresh();
+        setCopyDialogOpen(false);
+        setCopyNewFolderName("");
+        toast({
+          title: t("copiedToFolder", { count: copied }),
+          description: failed > 0
+            ? t("errors.copyItemsFailed", { count: failed })
+            : undefined,
+        });
+      } else {
+        setCopyError(t("errors.copyItemsFailed", { count: failed }));
+      }
+    } catch (error) {
+      clientLogger.error("document-explorer.copy-items-failed", error);
+      setCopyError(t("errors.createFolderForCopyFailed"));
+    } finally {
+      copyInFlightRef.current = false;
+      setCopying(false);
+    }
+  }, [selectedItems, currentFolderId, clearSelection, onRefresh, t, toast]);
+
   // Delete selected items. Documents are SOFT deleted (trash, restorable
   // for 30 days); folders are hard deleted (no trash for folders).
   const deleteSelectedItems = useCallback(async () => {
@@ -576,6 +634,20 @@ export function DocumentExplorer({
     return true;
   });
 
+  const copyDestinations = folders.map((folder) => {
+    const names = [folder.name];
+    const visited = new Set([folder.id]);
+    let parentId = folder.parentId;
+    while (parentId && !visited.has(parentId)) {
+      visited.add(parentId);
+      const parent = folders.find((candidate) => candidate.id === parentId);
+      if (!parent) break;
+      names.unshift(parent.name);
+      parentId = parent.parentId;
+    }
+    return { folder, label: names.join(" / ") };
+  }).sort((a, b) => a.label.localeCompare(b.label));
+
   return (
     <div
       className="relative space-y-4"
@@ -639,6 +711,18 @@ export function DocumentExplorer({
             >
               <FolderInput className="h-4 w-4 mr-2" />
               {t("moveSelected")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCopyError(null);
+                setCopyDialogOpen(true);
+              }}
+              disabled={!selectedItems.some((item) => item.type === "document") || copying}
+            >
+              <Copy className="h-4 w-4 mr-2" />
+              {t("copySelected")}
             </Button>
             <Button
               variant="destructive"
@@ -888,6 +972,15 @@ export function DocumentExplorer({
         </div>
       )}
 
+      {copying && (
+        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-card p-6 rounded-lg shadow-xl flex items-center gap-3 border" role="status">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+            <span className="text-lg font-medium">{t("copyingItems")}</span>
+          </div>
+        </div>
+      )}
+
       {/* New Folder Dialog */}
       <Dialog open={newFolderDialogOpen} onOpenChange={setNewFolderDialogOpen}>
         <DialogContent>
@@ -1050,6 +1143,75 @@ export function DocumentExplorer({
               onClick={() => setMoveDialogOpen(false)}
             >
               {t("moveDialog.cancel")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Copy Dialog */}
+      <Dialog
+        open={copyDialogOpen}
+        onOpenChange={(open) => {
+          if (copying) return;
+          setCopyDialogOpen(open);
+          if (!open) {
+            setCopyError(null);
+            setCopyNewFolderName("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("copyDialog.title")}</DialogTitle>
+            <DialogDescription>
+              {t("copyDialog.description", {
+                count: selectedItems.filter((item) => item.type === "document").length,
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 max-h-[300px] overflow-auto">
+            {copyDestinations.map(({ folder, label }) => (
+              <button
+                key={folder.id}
+                onClick={() => copySelectedToFolder(folder.id)}
+                disabled={copying}
+                className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left disabled:opacity-50"
+              >
+                <FolderInput className="h-6 w-6 text-yellow-500" />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="border-t pt-4">
+            <Label htmlFor="copy-new-folder-name">{t("copyDialog.newFolderLabel")}</Label>
+            <Input
+              id="copy-new-folder-name"
+              value={copyNewFolderName}
+              onChange={(event) => setCopyNewFolderName(event.target.value)}
+              placeholder={t("copyDialog.newFolderPlaceholder")}
+              className="mt-2"
+              disabled={copying}
+            />
+          </div>
+          {copyError && (
+            <p className="mt-2 text-sm font-medium text-destructive" role="alert">
+              {copyError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCopyDialogOpen(false)}
+              disabled={copying}
+            >
+              {t("copyDialog.cancel")}
+            </Button>
+            <Button
+              onClick={() => copySelectedToFolder(null, copyNewFolderName)}
+              disabled={copying || !copyNewFolderName.trim()}
+            >
+              <FolderPlus className="mr-2 h-4 w-4" />
+              {t("copyDialog.createAndCopy")}
             </Button>
           </DialogFooter>
         </DialogContent>

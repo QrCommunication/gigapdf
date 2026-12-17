@@ -33,6 +33,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.116] - 2026-12-17
+
+### Added
+
+- **Bulk-copy documents to an existing or new folder.** The Documents selection
+  bar now copies every selected document to a chosen folder, or creates a folder
+  in the current location before copying. Partial failures do not block remaining
+  copies, and the destination API validates ownership and names copies against
+  their target siblings.
+- **Drop PDFs directly on the dashboard.** The home upload zone accepts one or
+  more dragged PDF files through the same sequential upload pipeline as its file
+  picker, with an accessible drop overlay and PDF-only guidance.
+
+### Fixed
+
+- **Harden malformed chart caches and SmartArt.** Library 0.126.42 applies the
+  numeric cache fallback without weakening stock-chart fallbacks, and skips
+  non-finite SmartArt transforms. Valid rendering remains unchanged.
+
 ## [1.28.115] - 2026-12-17
 
 ### Fixed

@@ -782,6 +782,7 @@
     "allDocuments": "Tous les documents",
     "newDocument": "Nouveau document",
     "uploadDocument": "Importer un document",
+    "dropPdfHint": "Déposez un ou plusieurs fichiers PDF pour les importer",
     "noDocuments": {
       "title": "Aucun document",
       "description": "Créez ou importez votre premier document PDF pour commencer."
@@ -1293,6 +1294,7 @@
       "folderMenu": "Ouvrir le menu du dossier",
       "moving": "Déplacement...",
       "movingItems": "Déplacement en cours...",
+      "copyingItems": "Copie en cours...",
       "dropHere": "Déposez ici pour déplacer",
       "back": "Précédent",
       "forward": "Suivant",
@@ -1303,12 +1305,21 @@
       "selected": "sélectionné(s)",
       "selectAll": "Tout sélectionner",
       "moveSelected": "Déplacer",
+      "copySelected": "Copier",
       "cancelSelection": "Annuler",
       "moveDialog": {
         "title": "Déplacer vers",
         "description": "Choisissez un dossier de destination pour {count} élément(s)",
         "root": "Racine (Mes documents)",
         "cancel": "Annuler"
+      },
+      "copyDialog": {
+        "title": "Copier vers",
+        "description": "Choisissez une destination pour {count} document(s)",
+        "newFolderLabel": "Ou créez un nouveau dossier dans l’emplacement courant",
+        "newFolderPlaceholder": "Nom du nouveau dossier",
+        "cancel": "Annuler",
+        "createAndCopy": "Créer et copier"
       },
       "deleteSelected": "Supprimer",
       "deleting": "Suppression...",
@@ -1319,9 +1330,12 @@
         "cancel": "Annuler"
       },
       "deletedToTrash": "{count, plural, one {# élément mis à la corbeille} other {# éléments mis à la corbeille}}",
+      "copiedToFolder": "{count, plural, one {# document copié} other {# documents copiés}}",
       "documentCount": "{count, plural, one {# document} other {# documents}}",
       "errors": {
         "moveItemsFailed": "Impossible de déplacer certains éléments. Veuillez réessayer.",
+        "copyItemsFailed": "{count, plural, one {# copie a échoué} other {# copies ont échoué}}",
+        "createFolderForCopyFailed": "Impossible de créer le dossier de destination. Vérifiez son nom et réessayez.",
         "deleteItemsFailed": "Impossible de supprimer certains éléments. Veuillez réessayer.",
         "moveItemFailed": "Impossible de déplacer l'élément. Veuillez réessayer."
       }

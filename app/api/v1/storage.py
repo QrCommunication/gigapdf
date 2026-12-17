@@ -14,8 +14,9 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import cast, delete, func, literal_column, or_, select, true
 from sqlalchemy.dialects.postgresql import JSONB
@@ -1666,6 +1667,27 @@ async def load_stored_document(
     )
 
 
+class DuplicateDocumentRequest(BaseModel):
+    """Optional body of POST /documents/{id}/duplicate.
+
+    The body is optional so that existing clients — which POST without any
+    payload — keep duplicating into the source document's folder.
+    """
+
+    folder_id: str | None = Field(
+        default=None,
+        description=(
+            "Destination folder ID. Omit to keep the source document's folder."
+        ),
+    )
+
+    model_config = ConfigDict(
+        json_schema_extra={
+            "example": {"folder_id": "3fa85f64-5717-4562-b3fc-2c963f66afa6"}
+        },
+    )
+
+
 @router.post(
     "/documents/{stored_document_id}/duplicate",
     response_model=APIResponse[dict],
@@ -1682,17 +1704,26 @@ the API) and a new database record is created.
 |-----------|------|-------------|
 | stored_document_id | string | UUID of the document to duplicate |
 
+## Request Body (optional)
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| folder_id | string | No | Destination folder UUID. Omitted (or null) → the copy stays in the source document's folder |
+
+Clients that POST without a body keep the previous behavior unchanged.
+
 ## Behavior
 - New name: `"{name} (copie)"` — suffix incremented (`(copie 2)`, `(copie 3)`…)
-  if the name is already taken in the same folder
-- Same folder and same tags as the source
+  if the name is already taken in the destination folder (the source's folder
+  when no destination is given)
+- Same tags as the source; folder = destination when provided, else the source's
 - Version history and shares are **NOT** copied (the copy starts at version 1)
 - Storage quota is checked and consumed exactly like an upload
 - Encrypted documents are transparently re-encrypted for the new document ID
 
 ## Errors
 - 400: storage quota or document limit exceeded
-- 404: source document not found (or trashed)
+- 404: source document not found (or trashed), or destination folder not found
+  / not owned by the caller
 """,
     responses={
         201: {
@@ -1767,12 +1798,14 @@ console.log(`Duplicated as: ${copy.name} (${copy.stored_document_id})`);'''
 async def duplicate_stored_document(
     stored_document_id: str,
     user: AuthenticatedUser,
+    request: Annotated[DuplicateDocumentRequest | None, Body()] = None,
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[dict]:
     """Duplicate a stored document (server-side S3 copy + new DB record).
 
     Order of operations:
-      1. Validate source ownership + quota (like an upload).
+      1. Validate source ownership (+ destination folder when one is given)
+         and quota (like an upload).
       2. Copy the file on S3 first — for encrypted documents the DEK is
          bound to the document ID (AES-GCM AAD), so the copy must be
          re-encrypted and the new encrypted DEK is only known after upload.
@@ -1795,6 +1828,30 @@ async def duplicate_stored_document(
 
     if not source_doc:
         raise NotFoundError(f"Stored document not found: {stored_document_id}")
+
+    # ── 1b. Destination folder (optional) ────────────────────────────────
+    # Omitted → the copy stays in the source's folder, exactly as before.
+    # Provided → it must be a folder owned by the caller, like
+    # PATCH /documents/{id}/move, and the copy is named against ITS siblings.
+    requested_folder_id = request.folder_id if request is not None else None
+    if requested_folder_id:
+        try:
+            uuid.UUID(requested_folder_id)
+        except (AttributeError, TypeError, ValueError) as exc:
+            # Not a UUID: it cannot match any folder, and comparing it against
+            # the UUID column would fail inside the database.
+            raise NotFoundError(f"Folder not found: {requested_folder_id}") from exc
+
+        folder_result = await db.execute(
+            select(Folder).where(
+                Folder.id == requested_folder_id,
+                Folder.owner_id == user.user_id,
+            )
+        )
+        if folder_result.scalar_one_or_none() is None:
+            raise NotFoundError(f"Folder not found: {requested_folder_id}")
+
+    target_folder_id = requested_folder_id or source_doc.folder_id
 
     # Current version row (file path + encryption material)
     version_result = await db.execute(
@@ -1830,14 +1887,16 @@ async def duplicate_stored_document(
         )
 
     # ── 3. Compute the copy name ("{name} (copie)", incremented) ─────────
+    # Scoped to the destination folder: the copy must not collide with a
+    # sibling there, only with the names already used in that folder.
     sibling_filter = [
         StoredDocument.owner_id == user.user_id,
         ~StoredDocument.is_deleted,
     ]
-    if source_doc.folder_id is None:
+    if target_folder_id is None:
         sibling_filter.append(StoredDocument.folder_id.is_(None))
     else:
-        sibling_filter.append(StoredDocument.folder_id == source_doc.folder_id)
+        sibling_filter.append(StoredDocument.folder_id == target_folder_id)
 
     names_result = await db.execute(select(StoredDocument.name).where(*sibling_filter))
     existing_names = {row[0] for row in names_result.all()}
@@ -1912,7 +1971,7 @@ async def duplicate_stored_document(
                 id=new_doc_id,
                 name=copy_name,
                 owner_id=user.user_id,
-                folder_id=source_doc.folder_id,
+                folder_id=target_folder_id,
                 page_count=source_doc.page_count,
                 current_version=1,
                 file_size_bytes=file_size,

@@ -352,10 +352,15 @@ class APIClient {
    * Duplicate a stored document (server-side S3 copy, new independent doc).
    * Backend: POST /api/v1/storage/documents/{id}/duplicate → 201 StoredDocument.
    */
-  async duplicateDocument(storedDocumentId: string): Promise<StoredDocument> {
+  async duplicateDocument(
+    storedDocumentId: string,
+    folderId?: string | null,
+  ): Promise<StoredDocument> {
     const response = await this.request<APIResponse<StoredDocument>>(
       `/api/v1/storage/documents/${storedDocumentId}/duplicate`,
-      { method: "POST" }
+      folderId
+        ? { method: "POST", body: JSON.stringify({ folder_id: folderId }) }
+        : { method: "POST" },
     );
     return response.data;
   }

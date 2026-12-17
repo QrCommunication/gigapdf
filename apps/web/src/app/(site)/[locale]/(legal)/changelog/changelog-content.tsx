@@ -15,6 +15,28 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.116",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Documents now supports bulk copying selected files to an existing folder or to a new folder created in the current location. Copies continue after individual failures, with destination ownership and target-folder naming enforced by the server.",
+      },
+      {
+        type: "improvement",
+        description:
+          "The dashboard upload area is now a direct drop zone for one or more PDFs. Dragged files use the same sequential upload pipeline as the file picker, with an accessible overlay and PDF-only guidance.",
+      },
+      {
+        type: "fix",
+        description:
+          "Malformed numeric chart caches and SmartArt transforms can no longer leak NaN geometry, while canonical and volume stock charts retain their explicit fallbacks.",
+      },
+    ],
+  },
+  {
     version: "1.28.115",
     date: "2026-12-17",
     type: "patch",
