@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.118",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed non-finite chart gap settings now retain their Office defaults. Native 3D bars, stock candles and volume columns match omitted-option geometry instead of producing invalid coordinates or altered widths, while valid charts remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.117",
     date: "2026-12-17",
     type: "patch",

@@ -57,6 +57,8 @@ documents/versions).
   values use the zero fallback after classification without weakening explicit
   stock-chart fallbacks, and non-finite SmartArt transforms are skipped. Pie 3D angles,
   doughnut hole sizes and of-pie split options apply the same finite-value guard.
+  Non-finite chart `gapWidth`/`gapDepth` values retain their documented defaults,
+  matching omitted-option geometry for 3D bars, stock candles and volume columns.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.

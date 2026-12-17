@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.118] - 2026-12-17
+
+### Fixed
+
+- **Non-finite chart gaps retain their defaults.** Library 0.126.43 ignores
+  `NaN` and infinite OOXML `gapWidth`/`gapDepth` values, preserving the exact
+  omitted-option geometry for native 3D bars, stock candles and volume columns.
+  Valid chart spacing and the UI remain unchanged.
+
 ## [1.28.117] - 2026-12-17
 
 ### Changed
