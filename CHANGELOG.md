@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.125] - 2026-12-17
+
+### Fixed
+
+- **Deleted Office category axes stay hidden.** Library 0.126.49 honours
+  `c:catAx/c:delete` in native single-axis 2D bars, columns and lines, removing
+  category labels, axis strokes and titles while preserving value ticks, grid
+  lines and plotted data. Explicit false, multi-axis and combination charts
+  retain their previous rendering; no UI change is required.
+
 ## [1.28.124] - 2026-12-17
 
 ### Performance

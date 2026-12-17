@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.125",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Native single-axis 2D bars, columns and lines now honour deleted Office category axes. Category labels, axis strokes and titles stay hidden without removing value ticks, grid lines or plotted data. Explicitly visible, multi-axis and combination charts remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.124",
     date: "2026-12-17",
     type: "patch",
