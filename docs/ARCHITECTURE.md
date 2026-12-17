@@ -62,8 +62,9 @@ documents/versions).
   Native 2D bars honour valid finite value-axis `c:min`/`c:max` bounds with
   plot-edge clipping; invalid, multi-axis and combination charts keep automatic
   scaling and existing automatic tick margins. Positive finite `c:majorUnit`
-  controls their tick spacing with bounded, magnitude-safe generation; bounded
-  endpoint tolerance is constrained by both step and span to retain exact ticks.
+  controls 2D bar/column and line/area tick spacing with bounded, magnitude-safe
+  generation; bounded endpoint tolerance is constrained by both step and span to
+  retain exact ticks.
   Single-axis 2D plots honour value-axis `c:delete`, suppressing only its labels,
   stroke and title while retaining grid lines, categories and plotted data.
   Bars, columns and lines apply the same rule to category-axis `c:delete` while

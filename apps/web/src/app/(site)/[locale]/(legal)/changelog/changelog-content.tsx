@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.126",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native 2D line and area charts now honour Office major tick intervals as well as bars and columns. Tick generation remains bounded and numerically stable, while invalid, multi-axis and combination charts retain automatic spacing.",
+      },
+    ],
+  },
+  {
     version: "1.28.125",
     date: "2026-12-17",
     type: "patch",

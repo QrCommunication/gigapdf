@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.126] - 2026-12-17
+
+### Added
+
+- **Office major tick intervals for 2D lines and areas.** Library 0.126.50
+  applies positive finite `c:majorUnit` values to line and area charts as well as
+  bars and columns, with bounded, magnitude-safe tick generation. Invalid,
+  multi-axis and combination charts retain automatic spacing; no UI change is
+  required.
+
 ## [1.28.125] - 2026-12-17
 
 ### Fixed
