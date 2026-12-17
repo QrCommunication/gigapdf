@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.124",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Image extraction now resolves alternate texts for every placement in one reconstruction pass bounded to the requested page. The real pitch deck's page 1 extraction improves from 15.6 seconds to 0.86 seconds, while image data, geometry and accessibility text remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.123",
     date: "2026-12-17",
     type: "patch",

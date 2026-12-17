@@ -71,6 +71,8 @@ documents/versions).
   Visible-page hydration, automatic retries and manual retries share one
   generation-aware queue, keeping PDF downloads and synchronous WASM parses
   strictly sequential instead of overloading the Next.js server.
+  Image-element alternate texts are resolved in one batch per page, avoiding a
+  whole-document block reconstruction for every returned placement.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.

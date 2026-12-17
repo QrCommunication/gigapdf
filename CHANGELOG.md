@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.124] - 2026-12-17
+
+### Performance
+
+- **Image extraction no longer rebuilds the document once per image.** Library
+  0.126.48 resolves alternate texts for all placements in one pass and stops at
+  the requested page. This targets the remaining image-heavy editor latency
+  without changing image bytes, geometry, accessibility text or the UI. The real
+  14-page pitch deck's page 1 image extraction improves from 15.6 s to 0.86 s.
+
 ## [1.28.123] - 2026-12-17
 
 ### Fixed
