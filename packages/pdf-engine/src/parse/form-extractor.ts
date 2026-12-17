@@ -127,8 +127,10 @@ function toElement(field: FieldInfo, widget: WidgetPlacement, widgetIndex: numbe
  */
 export async function extractFormFieldsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pages?: readonly number[],
 ): Promise<Map<number, FormFieldElement[]>> {
   const byPage = new Map<number, FormFieldElement[]>();
+  const selectedPages = pages ? new Set(pages) : null;
   try {
     const giga = await getEngine();
     const bytes = pdfBytes instanceof Uint8Array ? pdfBytes : new Uint8Array(pdfBytes);
@@ -147,6 +149,7 @@ export async function extractFormFieldsByPage(
               : [];
         widgets.forEach((widget, widgetIndex) => {
           if (widget.page === undefined || !widget.bounds) return;
+          if (selectedPages && !selectedPages.has(widget.page)) return;
           const element = toElement(field, widget, widgetIndex);
           const list = byPage.get(widget.page) ?? [];
           list.push(element);
@@ -167,5 +170,5 @@ export async function extractFormFieldElements(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number,
 ): Promise<FormFieldElement[]> {
-  return (await extractFormFieldsByPage(pdfBytes)).get(pageNumber) ?? [];
+  return (await extractFormFieldsByPage(pdfBytes, [pageNumber])).get(pageNumber) ?? [];
 }

@@ -64,6 +64,10 @@ documents/versions).
   scaling and existing automatic tick margins. Positive finite `c:majorUnit`
   controls their tick spacing with bounded, magnitude-safe generation; bounded
   endpoint tolerance is constrained by both step and span to retain exact ticks.
+  Single-axis 2D plots honour value-axis `c:delete`, suppressing only its labels,
+  stroke and title while retaining grid lines, categories and plotted data.
+  Lazy parsing propagates the selected page list to every content extractor, so
+  opening page 1 never performs hidden image/text/vector extraction on all pages.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.

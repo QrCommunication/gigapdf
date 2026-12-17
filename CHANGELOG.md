@@ -33,6 +33,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.122] - 2026-12-17
+
+### Fixed
+
+- **Deleted Office value axes stay hidden.** Library 0.126.47 honours
+  `c:valAx/c:delete` in native single-axis 2D charts, suppressing value tick
+  labels, axis strokes and titles while preserving grid lines, category labels
+  and plotted data. Explicit false, multi-axis and combination charts retain
+  their previous rendering; no UI change is required.
+- **Lazy editor parsing only extracts requested pages.** Text, image, drawing,
+  annotation and form extractors now receive the selected page list instead of
+  silently processing the whole document before discarding unrequested pages.
+  This prevents image-heavy documents such as `pitch-deck.pdf` from blocking the
+  Next.js server until the 120-second client timeout. Full-document parses keep
+  their existing behavior.
+
 ## [1.28.121] - 2026-12-17
 
 ### Fixed

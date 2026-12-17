@@ -330,11 +330,9 @@ async function buildPageObjectSafe(
  * Step 2 — Extract document-level data in parallel:
  *           metadata, bookmarks (outlines), layers, embedded files,
  *           named destinations.
- * Step 3 — For each page (up to `maxPages`, or the explicit `pages` list),
- *           run all enabled per-page extractors in parallel:
- *           text → images → drawings → annotations → forms.
- *           Each extractor is individually guarded: if it throws or exceeds
- *           5 s, it returns [] and logs a warning (graceful degradation).
+ * Step 3 — For each selected page (up to `maxPages`, or the explicit `pages`
+ *           list), extract text, images, drawings, annotations and forms only
+ *           for those pages. Document-level metadata is still read once.
  * Step 4 — Assemble and return the DocumentObject.
  *
  * @param pdfBytes  - PDF content as Buffer, ArrayBuffer, or Uint8Array.
@@ -449,23 +447,23 @@ export async function parseDocument(
   // AcroForm fields and embedded images are document-level: extract each once
   // (via the native engine) and slice per page.
   const formsByPage = shouldExtractForms(options)
-    ? await extractFormFieldsByPage(libBytes)
+    ? await extractFormFieldsByPage(libBytes, pageNumbers)
     : new Map<number, FormFieldElement[]>();
   const imagesByPage =
     options.extractImages !== false
-      ? await extractImageElementsByPage(libBytes, options.baseUrl, documentId)
+      ? await extractImageElementsByPage(libBytes, options.baseUrl, documentId, pageNumbers)
       : new Map<number, ImageElement[]>();
   const annotationsByPage =
     options.extractAnnotations !== false
-      ? await extractAnnotationElementsByPage(libBytes)
+      ? await extractAnnotationElementsByPage(libBytes, pageNumbers)
       : new Map<number, AnnotationElement[]>();
   const drawingsByPage =
     options.extractDrawings !== false
-      ? await extractDrawingElementsByPage(libBytes)
+      ? await extractDrawingElementsByPage(libBytes, pageNumbers)
       : new Map<number, ShapeElement[]>();
   const textsByPage =
     options.extractText !== false
-      ? await extractTextElementsByPage(libBytes)
+      ? await extractTextElementsByPage(libBytes, pageNumbers)
       : new Map<number, TextElement[]>();
 
   // Step 3 — Per-page extraction (pages run in parallel; element maps are
@@ -521,23 +519,23 @@ export async function parsePage(
 
   const formsByPage =
     options.extractFormFields !== false
-      ? await extractFormFieldsByPage(libBytes)
+      ? await extractFormFieldsByPage(libBytes, [pageNumber])
       : new Map<number, FormFieldElement[]>();
   const imagesByPage =
     options.extractImages !== false
-      ? await extractImageElementsByPage(libBytes, options.baseUrl, options.documentId)
+      ? await extractImageElementsByPage(libBytes, options.baseUrl, options.documentId, [pageNumber])
       : new Map<number, ImageElement[]>();
   const annotationsByPage =
     options.extractAnnotations !== false
-      ? await extractAnnotationElementsByPage(libBytes)
+      ? await extractAnnotationElementsByPage(libBytes, [pageNumber])
       : new Map<number, AnnotationElement[]>();
   const drawingsByPage =
     options.extractDrawings !== false
-      ? await extractDrawingElementsByPage(libBytes)
+      ? await extractDrawingElementsByPage(libBytes, [pageNumber])
       : new Map<number, ShapeElement[]>();
   const textsByPage =
     options.extractText !== false
-      ? await extractTextElementsByPage(libBytes)
+      ? await extractTextElementsByPage(libBytes, [pageNumber])
       : new Map<number, TextElement[]>();
 
   return buildPageObject(

@@ -113,7 +113,8 @@ function webBounds(
 export async function extractImageElementsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   baseUrl?: string | null,
-  documentId?: string
+  documentId?: string,
+  pages?: readonly number[]
 ): Promise<Map<number, ImageElement[]>> {
   const byPage = new Map<number, ImageElement[]>();
   try {
@@ -122,7 +123,8 @@ export async function extractImageElementsByPage(
     const doc = giga.open(bytes);
     try {
       const pageCount = doc.pageCount();
-      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const pageNumbers = pages ?? Array.from({ length: pageCount }, (_, index) => index + 1);
+      for (const pageNumber of pageNumbers) {
         const pageHeight = doc.pageInfo(pageNumber).height;
         const elements: ImageElement[] = [];
         // `seq` is the IMAGE-LOCAL ordinal (only for the image-resource URL
@@ -189,7 +191,7 @@ export async function extractImageElements(
   baseUrl?: string | null,
   documentId?: string
 ): Promise<ImageElement[]> {
-  return (await extractImageElementsByPage(pdfBytes, baseUrl, documentId)).get(pageNumber) ?? [];
+  return (await extractImageElementsByPage(pdfBytes, baseUrl, documentId, [pageNumber])).get(pageNumber) ?? [];
 }
 
 // ---------------------------------------------------------------------------

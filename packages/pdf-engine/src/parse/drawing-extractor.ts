@@ -209,6 +209,7 @@ function toShape(path: VectorPathInfo, pageHeight: number, pageNumber: number): 
  */
 export async function extractDrawingElementsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pages?: readonly number[]
 ): Promise<Map<number, ShapeElement[]>> {
   const byPage = new Map<number, ShapeElement[]>();
   try {
@@ -217,7 +218,8 @@ export async function extractDrawingElementsByPage(
     const doc = giga.open(bytes);
     try {
       const pageCount = doc.pageCount();
-      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const pageNumbers = pages ?? Array.from({ length: pageCount }, (_, index) => index + 1);
+      for (const pageNumber of pageNumbers) {
         const pageHeight = doc.pageInfo(pageNumber).height;
         const shapes: ShapeElement[] = [];
         for (const path of doc.vectorPaths(pageNumber)) {
@@ -240,5 +242,5 @@ export async function extractDrawingElements(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number,
 ): Promise<ShapeElement[]> {
-  return (await extractDrawingElementsByPage(pdfBytes)).get(pageNumber) ?? [];
+  return (await extractDrawingElementsByPage(pdfBytes, [pageNumber])).get(pageNumber) ?? [];
 }

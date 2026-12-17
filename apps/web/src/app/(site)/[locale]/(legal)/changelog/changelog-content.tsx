@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.122",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Native single-axis 2D charts now honour deleted Office value axes. Value tick labels, axis strokes and titles stay hidden without removing grid lines, category labels or plotted data. Explicitly visible, multi-axis and combination charts remain unchanged.",
+      },
+      {
+        type: "fix",
+        description:
+          "Lazy editor loading now extracts text, images, drawings, annotations and form fields only for the requested pages. Image-heavy documents no longer trigger a hidden full-document analysis that could block the server and exceed the loading timeout.",
+      },
+    ],
+  },
+  {
     version: "1.28.121",
     date: "2026-12-17",
     type: "patch",

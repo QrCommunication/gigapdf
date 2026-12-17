@@ -289,6 +289,7 @@ function buildAnnotationElement(
  */
 export async function extractAnnotationElementsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pages?: readonly number[]
 ): Promise<Map<number, EditorAnnotationElement[]>> {
   const byPage = new Map<number, EditorAnnotationElement[]>();
   try {
@@ -297,7 +298,8 @@ export async function extractAnnotationElementsByPage(
     const doc = giga.open(bytes);
     try {
       const pageCount = doc.pageCount();
-      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const pageNumbers = pages ?? Array.from({ length: pageCount }, (_, index) => index + 1);
+      for (const pageNumber of pageNumbers) {
         const pageHeight = doc.pageInfo(pageNumber).height;
         const elements: EditorAnnotationElement[] = [];
         for (const info of doc.annotations(pageNumber)) {
@@ -345,5 +347,5 @@ export async function extractAnnotationElements(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number,
 ): Promise<EditorAnnotationElement[]> {
-  return (await extractAnnotationElementsByPage(pdfBytes)).get(pageNumber) ?? [];
+  return (await extractAnnotationElementsByPage(pdfBytes, [pageNumber])).get(pageNumber) ?? [];
 }

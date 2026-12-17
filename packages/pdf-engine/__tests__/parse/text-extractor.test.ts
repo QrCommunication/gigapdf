@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { TextElement } from "@giga-pdf/types";
 import type { TextElementInfo } from "@qrcommunication/gigapdf-lib";
-import { extractTextElements, runToTextElement } from "../../src/parse/text-extractor";
+import { extractTextElements, extractTextElementsByPage, runToTextElement } from "../../src/parse/text-extractor";
 import { loadFixture, SIMPLE_PDF, MULTI_PAGE_PDF } from "../helpers";
 
 /** Build an engine `TextElementInfo` run for the pure-mapping tests. */
@@ -109,6 +109,12 @@ describe("extractTextElements (native engine)", () => {
   });
 
   describe("multi-page.pdf — per-page extraction", () => {
+    it("limits grouped extraction to the requested pages", async () => {
+      const byPage = await extractTextElementsByPage(loadFixture(MULTI_PAGE_PDF), [3]);
+      expect([...byPage.keys()]).toEqual([3]);
+      expect(joined(byPage.get(3)!)).toContain("Page 3");
+    });
+
     it('extracts "Page 1" text from page 1', async () => {
       expect(joined(await text(MULTI_PAGE_PDF, 1))).toContain("Page 1");
     });

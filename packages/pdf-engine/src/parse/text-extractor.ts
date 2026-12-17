@@ -333,7 +333,8 @@ export function runToTextElement(
  * runs are skipped. Returns an empty map on failure.
  */
 export async function extractTextElementsByPage(
-  pdfBytes: Buffer | ArrayBuffer | Uint8Array
+  pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pages?: readonly number[]
 ): Promise<Map<number, TextElement[]>> {
   const byPage = new Map<number, TextElement[]>();
   try {
@@ -342,7 +343,8 @@ export async function extractTextElementsByPage(
     const doc = giga.open(bytes);
     try {
       const pageCount = doc.pageCount();
-      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const pageNumbers = pages ?? Array.from({ length: pageCount }, (_, index) => index + 1);
+      for (const pageNumber of pageNumbers) {
         const pageHeight = doc.pageInfo(pageNumber).height;
         const elements: TextElement[] = [];
         for (const run of doc.textElements(pageNumber)) {
@@ -365,7 +367,7 @@ export async function extractTextElements(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number
 ): Promise<TextElement[]> {
-  return (await extractTextElementsByPage(pdfBytes)).get(pageNumber) ?? [];
+  return (await extractTextElementsByPage(pdfBytes, [pageNumber])).get(pageNumber) ?? [];
 }
 
 // ---------------------------------------------------------------------------
