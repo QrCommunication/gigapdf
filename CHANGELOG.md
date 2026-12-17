@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.139] - 2026-12-18
+
+### Added
+
+- **Office line/area data-label positions are preserved.** Library 0.126.63
+  honours `c:dLblPos` top, bottom, left, right and centre at group and point level.
+  Default/top placement remains unchanged, point overrides do not affect neighbours,
+  and no UI change is required.
+
 ## [1.28.138] - 2026-12-17
 
 ### Added

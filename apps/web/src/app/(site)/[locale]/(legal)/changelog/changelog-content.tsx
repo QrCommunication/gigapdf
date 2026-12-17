@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.139",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Line and area charts now honour Office data-label positions above, below, left, right and centred, including per-point overrides. Existing default/top placement and all other chart types remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.138",
     date: "2026-12-17",
     type: "patch",

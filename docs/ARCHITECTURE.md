@@ -100,7 +100,10 @@ documents/versions).
   number formats and de-collision; unlabeled charts, markers and axes are stable.
   Native radar charts render data labels above series vertices and in front of
   polygons with shared composition, separators, number formats and de-collision;
-  unlabeled charts, polygons, spokes and grid rings remain unchanged.
+  unlabeled charts, polygons, spokes and grid rings remain unchanged. Native line
+  and area charts honour `c:dLblPos` values `t`, `b`, `l`, `r` and `ctr` at group
+  and point level. Omitted/top placement stays stable, point overrides leave their
+  neighbours unchanged, and other chart types retain their existing behavior.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one
