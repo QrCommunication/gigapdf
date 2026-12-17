@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.121] - 2026-12-17
+
+### Fixed
+
+- **Fractional endpoint ticks remain visible.** Library 0.126.46 uses an axis
+  tolerance bounded by both step and span, preserving exact minimum/maximum grid
+  lines after floating-point accumulation without admitting distant geometry.
+  Automatic unbounded ticks and the UI remain unchanged.
+
 ## [1.28.120] - 2026-12-17
 
 ### Added

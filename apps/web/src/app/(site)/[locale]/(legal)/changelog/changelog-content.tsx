@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.121",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Fractional chart intervals now retain exact minimum and maximum grid lines. A tolerance bounded by both step and span prevents floating-point endpoint loss without admitting distant geometry, while automatic unbounded ticks and the UI remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.120",
     date: "2026-12-17",
     type: "patch",
