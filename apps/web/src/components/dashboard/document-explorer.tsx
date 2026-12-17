@@ -19,7 +19,6 @@ import {
   Label,
   ToggleGroup,
   ToggleGroupItem,
-  useToast,
 } from "@giga-pdf/ui";
 import {
   Grid3X3,
@@ -45,6 +44,7 @@ import { FolderBreadcrumb, BreadcrumbFolder } from "./folder-breadcrumb";
 import { api } from "@/lib/api";
 import { clientLogger } from "@/lib/client-logger";
 import { formatBytes } from "@/lib/utils";
+import { startBulkJob } from "@/lib/bulk-jobs";
 
 export type ViewMode = "grid" | "list";
 
@@ -146,14 +146,12 @@ export function DocumentExplorer({
   const t = useTranslations("documents.explorer");
   const tImport = useTranslations("documents.import");
   const tTags = useTranslations("documents.tags");
-  const { toast } = useToast();
   const [newFolderDialogOpen, setNewFolderDialogOpen] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [folderStats, setFolderStats] = useState<Record<string, FolderStats>>({});
   const [draggedItem, setDraggedItem] = useState<DragItem | null>(null);
   const [dragOverFolderId, setDragOverFolderId] = useState<string | null>(null);
-  const [moving, setMoving] = useState(false);
 
   // External OS-file drag over the listing area (giant drop zone). A depth
   // counter avoids flicker (dragenter/leave bubble through every child). The
@@ -227,11 +225,7 @@ export function DocumentExplorer({
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
   const [copyDialogOpen, setCopyDialogOpen] = useState(false);
   const [copyNewFolderName, setCopyNewFolderName] = useState("");
-  const [copying, setCopying] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
-  const copyInFlightRef = useRef(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   // Load folder stats for current folders
   useEffect(() => {
@@ -404,114 +398,73 @@ export function DocumentExplorer({
   }, []);
 
   // Move selected items to a folder
-  const moveSelectedToFolder = useCallback(async (targetFolderId: string | null) => {
-    if (selectedItems.length === 0) return;
+  const moveSelectedToFolder = useCallback((targetFolderId: string | null) => {
+    const items = [...selectedItems];
+    if (items.length === 0) return;
 
-    try {
-      setMoving(true);
-
-      for (const item of selectedItems) {
-        if (item.type === "document") {
-          await api.moveDocument(item.id, targetFolderId);
-        } else if (item.type === "folder") {
-          // Don't move folder into itself
-          if (item.id !== targetFolderId) {
-            await api.moveFolder(item.id, targetFolderId);
-          }
+    startBulkJob({
+      kind: "move",
+      items: items.map((item) => item.id),
+      runItem: async (_id, index, signal) => {
+        const item = items[index]!;
+        if (item.type === "folder" && item.id === targetFolderId) {
+          return;
         }
-      }
+        if (item.type === "document") {
+          await api.moveDocument(item.id, targetFolderId, signal);
+        } else {
+          await api.moveFolder(item.id, targetFolderId, signal);
+        }
+      },
+    });
+    clearSelection();
+    setMoveDialogOpen(false);
+  }, [selectedItems, clearSelection]);
 
-      clearSelection();
-      onRefresh();
-    } catch (error) {
-      clientLogger.error("document-explorer.move-items-failed", error);
-      alert(t("errors.moveItemsFailed"));
-    } finally {
-      setMoving(false);
-      setMoveDialogOpen(false);
-    }
-  }, [selectedItems, clearSelection, onRefresh]);
-
-  const copySelectedToFolder = useCallback(async (
+  const copySelectedToFolder = useCallback((
     targetFolderId: string | null,
     newFolderName?: string,
   ) => {
     const documentsToCopy = selectedItems.filter((item) => item.type === "document");
-    if (copyInFlightRef.current || documentsToCopy.length === 0) return;
+    if (documentsToCopy.length === 0) return;
 
-    copyInFlightRef.current = true;
-    setCopying(true);
-    setCopyError(null);
-    let copied = 0;
-    let failed = 0;
-    try {
-      let destination = targetFolderId;
-      if (newFolderName?.trim()) {
-        const folder = await api.createFolder(newFolderName.trim(), currentFolderId);
+    let destination = targetFolderId;
+    const folderName = newFolderName?.trim();
+    startBulkJob({
+      kind: "copy",
+      items: documentsToCopy.map((item) => item.id),
+      prepare: folderName ? async (signal) => {
+        const folder = await api.createFolder(folderName, currentFolderId, signal);
         destination = folder.folder_id;
-      }
-
-      for (const item of documentsToCopy) {
-        try {
-          await api.duplicateDocument(item.id, destination);
-          copied += 1;
-        } catch (error) {
-          failed += 1;
-          clientLogger.error(`document-explorer.copy-item-failed (${item.id}):`, error);
-        }
-      }
-
-      if (copied > 0) {
-        clearSelection();
-        onRefresh();
-        setCopyDialogOpen(false);
-        setCopyNewFolderName("");
-        toast({
-          title: t("copiedToFolder", { count: copied }),
-          description: failed > 0
-            ? t("errors.copyItemsFailed", { count: failed })
-            : undefined,
-        });
-      } else {
-        setCopyError(t("errors.copyItemsFailed", { count: failed }));
-      }
-    } catch (error) {
-      clientLogger.error("document-explorer.copy-items-failed", error);
-      setCopyError(t("errors.createFolderForCopyFailed"));
-    } finally {
-      copyInFlightRef.current = false;
-      setCopying(false);
-    }
-  }, [selectedItems, currentFolderId, clearSelection, onRefresh, t, toast]);
+      } : undefined,
+      runItem: async (_id, index, signal) => {
+        await api.duplicateDocument(documentsToCopy[index]!.id, destination, signal);
+      },
+    });
+    clearSelection();
+    setCopyDialogOpen(false);
+    setCopyNewFolderName("");
+  }, [selectedItems, currentFolderId, clearSelection]);
 
   // Delete selected items. Documents are SOFT deleted (trash, restorable
   // for 30 days); folders are hard deleted (no trash for folders).
-  const deleteSelectedItems = useCallback(async () => {
-    if (selectedItems.length === 0) return;
+  const deleteSelectedItems = useCallback(() => {
+    const items = [...selectedItems];
+    if (items.length === 0) return;
 
-    try {
-      setDeleting(true);
-
-      for (const item of selectedItems) {
-        if (item.type === "document") {
-          await api.deleteDocument(item.id);
-        } else if (item.type === "folder") {
-          await api.deleteFolder(item.id);
-        }
-      }
-
-      const count = selectedItems.length;
-      clearSelection();
-      onRefresh();
-      toast({ title: t("deletedToTrash", { count }) });
-    } catch (error) {
-      clientLogger.error("document-explorer.delete-items-failed", error);
-      alert(t("errors.deleteItemsFailed"));
-    } finally {
-      setDeleting(false);
-      setDeleteDialogOpen(false);
-    }
-  }, [selectedItems, clearSelection, onRefresh, t, toast]);
+    startBulkJob({
+      kind: "delete",
+      items: items.map((item) => item.id),
+      runItem: (_id, index, signal) => {
+        const item = items[index]!;
+        return item.type === "document"
+          ? api.deleteDocument(item.id, signal)
+          : api.deleteFolder(item.id, false, signal);
+      },
+    });
+    clearSelection();
+    setDeleteDialogOpen(false);
+  }, [selectedItems, clearSelection]);
 
   // Drag and Drop handlers
   const handleDragStart = useCallback((item: DragItem) => {
@@ -558,55 +511,41 @@ export function DocumentExplorer({
     }
   }, [draggedItem, dragOverFolderId]);
 
-  const handleDropOnFolder = useCallback(async (e: React.DragEvent, targetFolderId: string) => {
+  const handleDropOnFolder = useCallback((e: React.DragEvent, targetFolderId: string) => {
     e.preventDefault();
     e.stopPropagation();
 
     clientLogger.debug("document-explorer.drop-on-folder", targetFolderId, "draggedItem:", draggedItem);
     setDragOverFolderId(null);
 
-    if (!draggedItem || moving) {
-      return;
-    }
+    if (!draggedItem) return;
+    const item = { ...draggedItem };
 
     // Don't drop onto self
-    if (draggedItem.type === "folder" && draggedItem.id === targetFolderId) {
-      return;
-    }
+    if (item.type === "folder" && item.id === targetFolderId) return;
 
     // Don't drop if already in this folder
-    if (draggedItem.type === "document") {
-      const doc = documents.find(d => d.id === draggedItem.id);
-      if (doc && (doc.folderId || null) === targetFolderId) {
-        return;
-      }
-    } else if (draggedItem.type === "folder") {
-      const folder = folders.find(f => f.id === draggedItem.id);
-      if (folder && folder.parentId === targetFolderId) {
-        return;
-      }
+    if (item.type === "document") {
+      const doc = documents.find(d => d.id === item.id);
+      if (doc && (doc.folderId || null) === targetFolderId) return;
+    } else {
+      const folder = folders.find(f => f.id === item.id);
+      if (folder && folder.parentId === targetFolderId) return;
     }
 
-    try {
-      setMoving(true);
-      clientLogger.debug("document-explorer.moving", draggedItem.type, draggedItem.id, "to folder", targetFolderId);
-
-      if (draggedItem.type === "document") {
-        await api.moveDocument(draggedItem.id, targetFolderId);
-      } else if (draggedItem.type === "folder") {
-        await api.moveFolder(draggedItem.id, targetFolderId);
-      }
-
-      clientLogger.debug("document-explorer.move-successful");
-      onRefresh();
-    } catch (error) {
-      clientLogger.error("document-explorer.move-item-failed", error);
-      alert(t("errors.moveItemFailed"));
-    } finally {
-      setMoving(false);
-      setDraggedItem(null);
-    }
-  }, [draggedItem, moving, documents, folders, onRefresh]);
+    startBulkJob({
+      kind: "move",
+      items: [item.id],
+      runItem: async (_id, _index, signal) => {
+        if (item.type === "document") {
+          await api.moveDocument(item.id, targetFolderId, signal);
+        } else {
+          await api.moveFolder(item.id, targetFolderId, signal);
+        }
+      },
+    });
+    setDraggedItem(null);
+  }, [draggedItem, documents, folders]);
 
   // Filter documents and folders for current folder. In flatten mode
   // (active search or tag filter) every matching document is shown
@@ -715,11 +654,8 @@ export function DocumentExplorer({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                setCopyError(null);
-                setCopyDialogOpen(true);
-              }}
-              disabled={!selectedItems.some((item) => item.type === "document") || copying}
+              onClick={() => setCopyDialogOpen(true)}
+              disabled={!selectedItems.some((item) => item.type === "document")}
             >
               <Copy className="h-4 w-4 mr-2" />
               {t("copySelected")}
@@ -962,25 +898,6 @@ export function DocumentExplorer({
         </div>
       )}
 
-      {/* Moving indicator */}
-      {moving && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-card p-6 rounded-lg shadow-xl flex items-center gap-3 border">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <span className="text-lg font-medium">{t("movingItems")}</span>
-          </div>
-        </div>
-      )}
-
-      {copying && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-card p-6 rounded-lg shadow-xl flex items-center gap-3 border" role="status">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <span className="text-lg font-medium">{t("copyingItems")}</span>
-          </div>
-        </div>
-      )}
-
       {/* New Folder Dialog */}
       <Dialog open={newFolderDialogOpen} onOpenChange={setNewFolderDialogOpen}>
         <DialogContent>
@@ -1148,16 +1065,11 @@ export function DocumentExplorer({
         </DialogContent>
       </Dialog>
 
-      {/* Copy Dialog */}
       <Dialog
         open={copyDialogOpen}
         onOpenChange={(open) => {
-          if (copying) return;
           setCopyDialogOpen(open);
-          if (!open) {
-            setCopyError(null);
-            setCopyNewFolderName("");
-          }
+          if (!open) setCopyNewFolderName("");
         }}
       >
         <DialogContent className="sm:max-w-md">
@@ -1174,8 +1086,7 @@ export function DocumentExplorer({
               <button
                 key={folder.id}
                 onClick={() => copySelectedToFolder(folder.id)}
-                disabled={copying}
-                className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left disabled:opacity-50"
+                className="w-full flex items-center gap-3 p-3 rounded-lg hover:bg-accent text-left"
               >
                 <FolderInput className="h-6 w-6 text-yellow-500" />
                 <span>{label}</span>
@@ -1190,25 +1101,18 @@ export function DocumentExplorer({
               onChange={(event) => setCopyNewFolderName(event.target.value)}
               placeholder={t("copyDialog.newFolderPlaceholder")}
               className="mt-2"
-              disabled={copying}
             />
           </div>
-          {copyError && (
-            <p className="mt-2 text-sm font-medium text-destructive" role="alert">
-              {copyError}
-            </p>
-          )}
           <DialogFooter>
             <Button
               variant="outline"
               onClick={() => setCopyDialogOpen(false)}
-              disabled={copying}
             >
               {t("copyDialog.cancel")}
             </Button>
             <Button
               onClick={() => copySelectedToFolder(null, copyNewFolderName)}
-              disabled={copying || !copyNewFolderName.trim()}
+              disabled={!copyNewFolderName.trim()}
             >
               <FolderPlus className="mr-2 h-4 w-4" />
               {t("copyDialog.createAndCopy")}
@@ -1230,23 +1134,14 @@ export function DocumentExplorer({
             <Button
               variant="outline"
               onClick={() => setDeleteDialogOpen(false)}
-              disabled={deleting}
             >
               {t("deleteDialog.cancel")}
             </Button>
             <Button
               variant="destructive"
               onClick={deleteSelectedItems}
-              disabled={deleting}
             >
-              {deleting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t("deleting")}
-                </>
-              ) : (
-                t("deleteDialog.confirm")
-              )}
+              {t("deleteDialog.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>

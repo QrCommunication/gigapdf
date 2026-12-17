@@ -56,6 +56,7 @@ import {
   withTimeoutSignal,
   type UploadProgressEvent,
 } from "@/lib/upload-with-progress";
+import { DOCUMENTS_CHANGED_EVENT } from "@/lib/bulk-jobs";
 
 /**
  * Auto-index a scanned (image-only) PDF for semantic search (#85). OCRs every
@@ -472,10 +473,17 @@ export default function DocumentsPage() {
     setBreadcrumbPath(buildBreadcrumbPath(currentFolderId));
   }, [currentFolderId, buildBreadcrumbPath]);
 
-  const loadDocuments = useCallback(async () => {
+  const loadSequenceRef = useRef(0);
+  const foregroundPendingRef = useRef(0);
+  const loadDocuments = useCallback(async (background = false) => {
+    const sequence = ++loadSequenceRef.current;
+    const isCurrent = () => loadSequenceRef.current === sequence;
     try {
-      setLoading(true);
-      setError(null);
+      if (!background) {
+        foregroundPendingRef.current += 1;
+        setLoading(true);
+        setError(null);
+      }
 
       // Active search or tag filter = flat results across all folders, so
       // the folder constraint is dropped from the backend query too.
@@ -489,6 +497,7 @@ export default function DocumentsPage() {
         tag: currentTag || undefined,
         folder_id: isFiltering ? undefined : currentFolderId || undefined,
       });
+      if (!isCurrent()) return;
 
       const transformedDocs: Document[] = response.items.map(
         (doc: StoredDocument) => ({
@@ -511,6 +520,7 @@ export default function DocumentsPage() {
       // Load folders
       try {
         const foldersResponse = await api.listFolders();
+        if (!isCurrent()) return;
         const transformedFolders: Folder[] = foldersResponse.folders.map(
           (folder) => ({
             id: folder.folder_id,
@@ -523,27 +533,42 @@ export default function DocumentsPage() {
         setFolders(transformedFolders);
       } catch (folderErr) {
         clientLogger.warn("documents.load-folders-failed", folderErr);
-        setFolders([]);
+        if (isCurrent()) setFolders([]);
       }
 
       // Load the distinct user tags (toolbar filter dropdown). Best-effort:
       // the explorer simply hides the filter when the list is empty.
       try {
-        setUserTags(await api.getUserTags());
+        const tags = await api.getUserTags();
+        if (isCurrent()) setUserTags(tags);
       } catch (tagsErr) {
         clientLogger.warn("documents.load-tags-failed", tagsErr);
-        setUserTags([]);
+        if (isCurrent()) setUserTags([]);
       }
     } catch (err) {
+      if (!isCurrent()) return;
       clientLogger.error("documents.load-failed", err);
-      setError(t("errors.loadFailed"));
+      if (!background) setError(t("errors.loadFailed"));
     } finally {
-      setLoading(false);
+      if (!background) {
+        foregroundPendingRef.current = Math.max(0, foregroundPendingRef.current - 1);
+      }
+      if (foregroundPendingRef.current === 0) setLoading(false);
     }
   }, [page, debouncedSearch, currentFolderId, currentTag, t]);
 
   useEffect(() => {
     loadDocuments();
+  }, [loadDocuments]);
+
+  useEffect(() => {
+    const handleDocumentsChanged = () => {
+      void loadDocuments(true);
+    };
+    window.addEventListener(DOCUMENTS_CHANGED_EVENT, handleDocumentsChanged);
+    return () => {
+      window.removeEventListener(DOCUMENTS_CHANGED_EVENT, handleDocumentsChanged);
+    };
   }, [loadDocuments]);
 
   const handleOpenImport = useCallback(() => {

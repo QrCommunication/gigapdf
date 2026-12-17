@@ -1340,6 +1340,21 @@
         "moveItemFailed": "Failed to move item. Please try again."
       }
     },
+    "bulkJobs": {
+      "title": "Background tasks",
+      "copy": "Copy",
+      "move": "Move",
+      "delete": "Delete",
+      "progress": "{completed} of {total}",
+      "failed": "{count, plural, one {# failure} other {# failures}}",
+      "cancel": "Cancel",
+      "dismiss": "Dismiss",
+      "running": "Running",
+      "done": "Done",
+      "cancelled": "Cancelled",
+      "finishedDescription": "Finished: {completed}/{total} items processed, {failed} failure(s).",
+      "cancelledDescription": "{completed} item(s) processed out of {total} before cancellation."
+    },
     "errors": {
       "loadFailed": "Failed to load documents. Please try again.",
       "pdfOnly": "Please select a PDF file",

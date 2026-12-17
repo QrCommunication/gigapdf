@@ -355,12 +355,13 @@ class APIClient {
   async duplicateDocument(
     storedDocumentId: string,
     folderId?: string | null,
+    signal?: AbortSignal,
   ): Promise<StoredDocument> {
     const response = await this.request<APIResponse<StoredDocument>>(
       `/api/v1/storage/documents/${storedDocumentId}/duplicate`,
       folderId
-        ? { method: "POST", body: JSON.stringify({ folder_id: folderId }) }
-        : { method: "POST" },
+        ? { method: "POST", body: JSON.stringify({ folder_id: folderId }), signal }
+        : { method: "POST", signal },
     );
     return response.data;
   }
@@ -574,10 +575,10 @@ class APIClient {
     return response.data;
   }
 
-  async deleteDocument(storedDocumentId: string): Promise<void> {
+  async deleteDocument(storedDocumentId: string, signal?: AbortSignal): Promise<void> {
     await this.request<APIResponse<{ deleted: boolean }>>(
       `/api/v1/storage/documents/${storedDocumentId}`,
-      { method: "DELETE" }
+      { method: "DELETE", signal }
     );
   }
 
@@ -863,12 +864,17 @@ class APIClient {
     return response.data;
   }
 
-  async createFolder(name: string, parentId?: string | null): Promise<Folder> {
+  async createFolder(
+    name: string,
+    parentId?: string | null,
+    signal?: AbortSignal,
+  ): Promise<Folder> {
     const response = await this.request<APIResponse<Folder>>(
       "/api/v1/storage/folders",
       {
         method: "POST",
         body: JSON.stringify({ name, parent_id: parentId }),
+        signal,
       }
     );
     return response.data;
@@ -902,14 +908,22 @@ class APIClient {
     return response.data;
   }
 
-  async deleteFolder(folderId: string, cascade: boolean = false): Promise<void> {
+  async deleteFolder(
+    folderId: string,
+    cascade: boolean = false,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.request(
       `/api/v1/storage/folders/${folderId}?cascade=${cascade}`,
-      { method: "DELETE" }
+      { method: "DELETE", signal }
     );
   }
 
-  async moveDocument(documentId: string, folderId: string | null): Promise<{
+  async moveDocument(
+    documentId: string,
+    folderId: string | null,
+    signal?: AbortSignal,
+  ): Promise<{
     stored_document_id: string;
     folder_id: string | null;
     moved: boolean;
@@ -921,11 +935,16 @@ class APIClient {
     }>>(`/api/v1/storage/documents/${documentId}/move`, {
       method: "PATCH",
       body: JSON.stringify({ folder_id: folderId }),
+      signal,
     });
     return response.data;
   }
 
-  async moveFolder(folderId: string, parentId: string | null): Promise<{
+  async moveFolder(
+    folderId: string,
+    parentId: string | null,
+    signal?: AbortSignal,
+  ): Promise<{
     folder_id: string;
     parent_id: string | null;
     path: string;
@@ -939,6 +958,7 @@ class APIClient {
     }>>(`/api/v1/storage/folders/${folderId}/move`, {
       method: "PATCH",
       body: JSON.stringify({ parent_id: parentId }),
+      signal,
     });
     return response.data;
   }

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.117",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Document copy, move, delete and drag-to-move now run as non-blocking background batches. Dialogs close immediately while a persistent job center shows item progress, partial failures, completion and cancellation across client-side navigation. Cancellation reaches in-flight requests, and the open Documents list refreshes silently without losing the explorer state. Jobs remain in memory and do not survive a full page reload.",
+      },
+    ],
+  },
+  {
     version: "1.28.116",
     date: "2026-12-17",
     type: "patch",

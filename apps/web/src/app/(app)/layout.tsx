@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { Toaster } from "@giga-pdf/ui";
 import { CommandPalette } from "@/components/command/command-palette";
+import { BulkJobCenter } from "@/components/jobs/bulk-job-center";
 import { Providers } from "@/components/providers";
 import { fontVariables } from "@/lib/fonts";
 import "@/styles/globals.css";
@@ -48,6 +49,8 @@ export default async function AppLayout({
             {children}
             {/* Palette Ctrl/Cmd+K globale — couvre dashboard + éditeur. */}
             <CommandPalette />
+            {/* Centre des lots groupés — survit aux navigations client, pas à un F5. */}
+            <BulkJobCenter />
           </Providers>
           <Toaster />
         </NextIntlClientProvider>

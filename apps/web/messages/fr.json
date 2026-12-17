@@ -1340,6 +1340,21 @@
         "moveItemFailed": "Impossible de déplacer l'élément. Veuillez réessayer."
       }
     },
+    "bulkJobs": {
+      "title": "Tâches groupées",
+      "copy": "Copie",
+      "move": "Déplacement",
+      "delete": "Suppression",
+      "progress": "{completed} sur {total}",
+      "failed": "{count, plural, one {# échec} other {# échecs}}",
+      "cancel": "Annuler",
+      "dismiss": "Fermer",
+      "running": "En cours",
+      "done": "Terminé",
+      "cancelled": "Annulé",
+      "finishedDescription": "Traitement terminé : {completed}/{total} éléments, {failed} échec(s).",
+      "cancelledDescription": "{completed} élément(s) traité(s) sur {total} avant l’annulation."
+    },
     "errors": {
       "loadFailed": "Échec du chargement des documents. Veuillez réessayer.",
       "pdfOnly": "Veuillez sélectionner un fichier PDF",

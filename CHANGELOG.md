@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.117] - 2026-12-17
+
+### Changed
+
+- **Document bulk actions run without blocking the application.** Copy, move,
+  delete and drag-to-move now close their dialogs immediately and run through
+  a shared background-job manager with three workers per batch. A non-modal
+  job center reports per-item progress, partial failures, completion and
+  cancellation, and survives client-side navigation. In-flight mutations use
+  abortable fetch requests. Completed changes silently refresh an open
+  Documents listing through an application-wide event without unmounting the
+  explorer. Jobs remain in-memory: reloading or closing the browser tab does
+  not preserve them.
+
 ## [1.28.116] - 2026-12-17
 
 ### Added

@@ -7,6 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -14,10 +15,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-    values ? `${key} ${Object.values(values).join(" ")}` : key,
-}));
+vi.mock("next-intl", () => {
+  const translate = (key: string, values?: Record<string, unknown>) =>
+    values ? `${key} ${Object.values(values).join(" ")}` : key;
+  return { useTranslations: () => translate };
+});
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -26,10 +28,15 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@/components/editor/lib/extract-text", () => ({
   extractDocumentBlocks: vi.fn(async () => []),
+  extractDocumentText: vi.fn(async () => ""),
 }));
 
 vi.mock("@/components/dashboard/document-explorer", () => ({
-  DocumentExplorer: () => null,
+  DocumentExplorer: ({ documents }: { documents: Array<{ id: string; name: string }> }) => (
+    <div data-testid="document-explorer">
+      {documents.map((document) => <span key={document.id}>{document.name}</span>)}
+    </div>
+  ),
 }));
 
 vi.mock("@/components/dashboard/blank-document-dialog", () => ({
@@ -37,14 +44,12 @@ vi.mock("@/components/dashboard/blank-document-dialog", () => ({
 }));
 
 const saveDocumentMock = vi.fn();
+const listDocumentsMock = vi.fn();
 
 vi.mock("@/lib/api", () => ({
   getAuthToken: vi.fn(async () => "test-token"),
   api: {
-    listDocuments: vi.fn(async () => ({
-      items: [],
-      pagination: { total: 0, page: 1, per_page: 50, total_pages: 1 },
-    })),
+    listDocuments: (...args: unknown[]) => listDocumentsMock(...args),
     listFolders: vi.fn(async () => ({ folders: [] })),
     getUserTags: vi.fn(async () => []),
     saveDocument: (...args: unknown[]) => saveDocumentMock(...args),
@@ -60,8 +65,27 @@ type SaveDocumentParams = {
   onProgress?: (event: { loaded: number; total: number | null }) => void;
 };
 
+function documentsResponse(name: string) {
+  return {
+    items: [{
+      stored_document_id: `id-${name}`,
+      name,
+      file_size_bytes: 18,
+      created_at: "2026-07-03T00:00:00Z",
+      modified_at: "2026-07-03T00:00:00Z",
+      folder_id: null,
+      tags: [],
+      thumbnail_url: null,
+      mime_type: "application/pdf",
+    }],
+    pagination: { total: 1, page: 1, per_page: 50, total_pages: 1 },
+  };
+}
+
 beforeEach(() => {
   saveDocumentMock.mockReset();
+  listDocumentsMock.mockReset();
+  listDocumentsMock.mockResolvedValue(documentsResponse("doc.pdf"));
   // Les enrichissements best-effort (parse texte + thumbnail) échouent
   // proprement (→ null) : le flux d'import ne doit PAS en dépendre.
   vi.stubGlobal(
@@ -97,6 +121,84 @@ const pdfFile = () =>
   new File(["%PDF-1.4 test-bytes"], "doc.pdf", { type: "application/pdf" });
 
 describe("DocumentsPage — flux d'import", () => {
+  it("recharge la liste lorsqu'une tâche groupée modifie les documents", async () => {
+    render(<DocumentsPage />);
+    const explorer = await screen.findByTestId("document-explorer");
+    expect(listDocumentsMock).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new Event("gigapdf:documents-changed"));
+    });
+
+    await waitFor(() => expect(listDocumentsMock).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("document-explorer")).toBe(explorer);
+  });
+
+  it("ignore la réponse d'un rafraîchissement devenu plus ancien qu'un chargement manuel", async () => {
+    const pending: Array<(value: ReturnType<typeof documentsResponse>) => void> = [];
+    listDocumentsMock.mockImplementation(() => new Promise((resolve) => {
+      pending.push(resolve);
+    }));
+    render(<DocumentsPage />);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => {
+      pending[0]!(documentsResponse("initial.pdf"));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("initial.pdf")).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event("gigapdf:documents-changed"));
+    });
+    await waitFor(() => expect(pending).toHaveLength(2));
+    fireEvent.click(screen.getByTitle("explorer.refresh"));
+    await waitFor(() => expect(pending).toHaveLength(3));
+    await act(async () => {
+      pending[2]!(documentsResponse("plus-recent.pdf"));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("plus-recent.pdf")).toBeInTheDocument();
+
+    await act(async () => {
+      pending[1]!(documentsResponse("obsolete.pdf"));
+      await Promise.resolve();
+    });
+    expect(screen.getByText("plus-recent.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("obsolete.pdf")).toBeNull();
+  });
+
+  it("relâche le squelette quand un chargement de fond supplante un chargement manuel", async () => {
+    const pending: Array<(value: ReturnType<typeof documentsResponse>) => void> = [];
+    listDocumentsMock.mockImplementation(() => new Promise((resolve) => {
+      pending.push(resolve);
+    }));
+    render(<DocumentsPage />);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => {
+      pending[0]!(documentsResponse("initial.pdf"));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText("initial.pdf")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTitle("explorer.refresh"));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    act(() => {
+      window.dispatchEvent(new Event("gigapdf:documents-changed"));
+    });
+    await waitFor(() => expect(pending).toHaveLength(3));
+    await act(async () => {
+      pending[1]!(documentsResponse("obsolete.pdf"));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      pending[2]!(documentsResponse("background.pdf"));
+      await Promise.resolve();
+    });
+
+    expect(await screen.findByText("background.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("obsolete.pdf")).toBeNull();
+  });
+
   it("ferme l'overlay ET la modal sur succès complet", async () => {
     // Holder objet : TS ne narrow pas une variable assignée dans une closure.
     const saveGate: { resolve: (() => void) | null } = { resolve: null };

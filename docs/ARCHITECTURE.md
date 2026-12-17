@@ -71,8 +71,19 @@ documents/versions).
 - Web App: Main editor UI and user dashboard.
   The dashboard accepts direct multi-PDF drops through the same upload pipeline
   as its picker. Documents' selection bar supports bulk copy to an existing
-  folder or a newly created child of the current folder, with partial-failure
-  reporting and server-side destination ownership/name handling.
+  folder or a newly created child of the current folder, with server-side
+  destination ownership/name handling. Copy, move, delete and drag-to-move use
+  the module-level `bulk-jobs` manager (three workers per batch), close their
+  dialogs immediately and continue after individual failures. `BulkJobCenter`,
+  mounted in the authenticated app layout, shows non-modal progress, failure,
+  completion and cancellation notifications across client-side navigation.
+  `gigapdf:documents-changed` silently refreshes an open Documents listing
+  without unmounting the explorer. Sequence-scoped writes prevent an older
+  background response from overwriting a newer folder navigation or refresh.
+  The folder/document mutation APIs accept an optional `AbortSignal`, so
+  cancellation aborts in-flight fetch requests as well as preventing queued
+  items. Jobs are memory-only and do not survive a full reload or closing the
+  browser tab.
 - Admin App: Tenant and user administration.
 - Mobile App: Expo-based client for viewing and simple workflows.
 
