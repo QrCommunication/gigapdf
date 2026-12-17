@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.130] - 2026-12-17
+
+### Added
+
+- **Office category tick-mark intervals are preserved.** Library 0.126.54 honours
+  explicit `c:majorTickMark val="out"` and positive `c:tickMarkSkip` on native
+  single-axis 2D bars, columns, lines and areas. Every selected category boundary
+  receives an outward tick without changing labels or other geometry. Explicit
+  `none`, deleted axes, multi-axis and combination charts remain unchanged; no
+  UI change is required.
+
 ## [1.28.129] - 2026-12-17
 
 ### Added

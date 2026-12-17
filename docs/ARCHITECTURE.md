@@ -75,7 +75,11 @@ documents/versions).
   axis strokes, titles, grid lines and data. Valid `c:lblOffset` percentages scale
   category-label distance on single-axis bars, columns, lines and areas in both
   bar orientations without moving value labels or vector geometry; invalid,
-  multi-axis and combination charts retain the default placement.
+  multi-axis and combination charts retain the default placement. Explicit
+  `c:majorTickMark val="out"` and positive `c:tickMarkSkip` draw outward ticks at
+  every selected category boundary on the same native plot types, preserving
+  labels and all other geometry; explicit `none`, deleted axes, multi-axis and
+  combination charts remain unchanged.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.130",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native single-axis 2D bars, columns, lines and areas now honour explicit Office outward category tick marks and their intervals. Selected boundaries receive ticks without changing labels or other geometry, while deleted, multi-axis and combination charts retain their previous rendering.",
+      },
+    ],
+  },
+  {
     version: "1.28.129",
     date: "2026-12-17",
     type: "patch",
