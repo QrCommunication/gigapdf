@@ -68,7 +68,9 @@ documents/versions).
   Single-axis 2D plots honour value-axis `c:delete`, suppressing only its labels,
   stroke and title while retaining grid lines, categories and plotted data.
   Bars, columns and lines apply the same rule to category-axis `c:delete` while
-  retaining value ticks, grid lines and plotted data.
+  retaining value ticks, grid lines and plotted data. Positive `c:tickLblSkip`
+  draws every Nth category label from the first on bars, columns, lines and areas
+  without moving category slots or geometry.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

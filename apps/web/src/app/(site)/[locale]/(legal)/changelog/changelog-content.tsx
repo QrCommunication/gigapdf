@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.127",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native 2D bars, columns, lines and areas now honour Office category-label intervals. Every Nth label is drawn from the first without changing category slots or vector geometry, while invalid, multi-axis and combination charts retain every label.",
+      },
+    ],
+  },
+  {
     version: "1.28.126",
     date: "2026-12-17",
     type: "patch",

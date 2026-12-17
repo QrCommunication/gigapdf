@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.127] - 2026-12-17
+
+### Added
+
+- **Office category-label intervals.** Library 0.126.51 honours positive
+  `c:tickLblSkip` values on native 2D bars, columns, lines and areas, drawing
+  every Nth label from the first without moving data or geometry. Invalid,
+  multi-axis and combination charts retain every label; no UI change is needed.
+
 ## [1.28.126] - 2026-12-17
 
 ### Added
