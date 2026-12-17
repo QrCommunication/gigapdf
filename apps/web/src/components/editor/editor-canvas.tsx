@@ -1763,9 +1763,20 @@ export function EditorCanvas({
     if (suppressSelectionEventsRef.current) return;
     if (!fabricRef.current) return;
     const activeObjects = fabricRef.current.getActiveObjects();
-    const ids = activeObjects
-      .map((obj) => (obj as FabricObjectWithData).data?.elementId)
-      .filter(Boolean) as string[];
+    const ids = Array.from(
+      new Set(
+        activeObjects.flatMap((obj) => {
+          const data = (obj as FabricObjectWithData).data;
+          if (data?.isParagraphSession === true && Array.isArray(data.paragraphRuns)) {
+            return data.paragraphRuns.flatMap((run) => {
+              const elementId = (run as { elementId?: unknown }).elementId;
+              return typeof elementId === "string" ? [elementId] : [];
+            });
+          }
+          return typeof data?.elementId === "string" ? [data.elementId] : [];
+        }),
+      ),
+    );
     onSelectionChangedRef.current?.(ids);
   }, []);
 
@@ -3611,14 +3622,45 @@ export function EditorCanvas({
           onHyperlinkClickRef.current?.(data.linkUrl as string | null, data.linkPage as number | null);
           return;
         }
-        // BLOCK-SELECTION UX: with single-click block selection, the first
-        // click of this double-click promoted the block (and the second one
-        // drilled down to the run), so Fabric's native "second click on an
-        // already-selected IText enters editing" never fired. Kick the
-        // member's inline editing here — text:editing:entered then routes it:
-        // Textbox SESSION for a sessionable group, plain inline edit for a
-        // gate-rejected one. Segment fragments (editable:false) keep today's
-        // behaviour (no inline editing), as does an already-editing member.
+        // Open a coherent paragraph directly from its block selection. This
+        // avoids the former single-run drill-down/microtask hop, so the canvas,
+        // properties panel and editing surface all keep the same whole phrase.
+        if (
+          (obj as FabricObject & { type?: string }).type === "activeselection" &&
+          toolRef.current === "select" &&
+          !fillSignActiveRef.current
+        ) {
+          const canvas = fabricRef.current;
+          const fabricModule = fabricModuleRef.current;
+          if (canvas && fabricModule) {
+            let session: FabricObject | null = null;
+            beginProgrammaticApply();
+            try {
+              session = beginParagraphEditSession(
+                canvas,
+                fabricModule,
+                obj,
+                getFontFaceNameRef.current
+                  ? { getFontFaceName: getFontFaceNameRef.current }
+                  : {},
+              );
+            } finally {
+              endProgrammaticApply();
+            }
+            if (session) {
+              if (e.e) {
+                (session as FabricObject & {
+                  setCursorByClick?: (event: Event) => void;
+                }).setCursorByClick?.(e.e as Event);
+              }
+              canvas.requestRenderAll();
+              return;
+            }
+          }
+        }
+        // EXPLICIT RUN EDIT: Alt+click targets an individual member. Kick its
+        // inline editing here — text:editing:entered routes a sessionable group
+        // to the complete Textbox and a gate-rejected one to the single run.
         if (
           toolRef.current === "select" &&
           !fillSignActiveRef.current &&

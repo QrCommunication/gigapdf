@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.134",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Series and chart-group data labels now honour custom Office separators with their original whitespace. Omitted separators retain the comma-space default, while point overrides and number formats remain unchanged.",
+      },
+      {
+        type: "fix",
+        description:
+          "Text blocks now keep the same complete selection on canvas and in Properties. Double-click opens the full paragraph editor directly without a fragment intermediate; Alt+click remains available for deliberate run-level editing.",
+      },
+    ],
+  },
+  {
     version: "1.28.133",
     date: "2026-12-17",
     type: "patch",

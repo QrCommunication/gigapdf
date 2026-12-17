@@ -33,6 +33,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.134] - 2026-12-17
+
+### Added
+
+- **Office data-label separators are preserved.** Library 0.126.58 honours custom
+  `c:dLbls/c:separator` text at series and chart-group level, including its
+  whitespace, between every enabled label part. Omitted separators retain the
+  comma-space default, while point overrides and number formats are unchanged.
+  No UI change is required.
+
+### Fixed
+
+- **Text-block selection and editing stay in sync.** A single click keeps the
+  complete paragraph selected on the canvas and in Properties. Double-clicking
+  its Fabric selection now opens the complete Textbox directly, without the
+  former single-run drill-down/microtask intermediate. Alt+click remains the
+  explicit fragment-editing path, and paragraph sessions report every source run
+  to the properties panel.
+
 ## [1.28.133] - 2026-12-17
 
 ### Added

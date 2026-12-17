@@ -87,7 +87,10 @@ documents/versions).
   tick-free. Value axes apply the same `in`, `out` and `cross` modes at every
   numeric tick on the same native plot types in both bar orientations without
   changing grids, labels or data; hidden, omitted and unsupported contexts retain
-  their previous rendering.
+  their previous rendering. Series-level and chart-group data labels preserve
+  custom `c:dLbls/c:separator` text and whitespace between all enabled parts;
+  omitted separators retain `", "`, while point overrides and number formats are
+  unchanged.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

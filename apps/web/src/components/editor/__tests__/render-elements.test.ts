@@ -156,7 +156,7 @@ function makeCanvas() {
   const objects: FakeObj[] = [];
   const handlers: Record<string, Array<(e: unknown) => void>> = {};
   // Track the active object like real Fabric so mouse:down:before snapshots
-  // (block selection drill-down state) read the same thing they would live.
+  // (block selection / explicit-run state) read the same thing they would live.
   let active: FakeObj | null = null;
   return {
     add: (o: FakeObj) => objects.push(o),
@@ -3081,21 +3081,34 @@ describe("renderElementsOverlay — single click selects the paragraph BLOCK (c1
     expect(members.every((m) => active.getObjects().includes(m))).toBe(true);
   });
 
-  it("DRILLS DOWN to the run under the pointer when the block is already selected", async () => {
+  it("KEEPS the whole block selected on a repeated click instead of exposing a fragment", async () => {
     const { canvas, members } = await renderedParagraph();
     simulateClick(canvas, members[1]!); // 1st click → block
     const block = canvas.getActiveObject() as unknown as FakeObj;
     expect(block).toBeInstanceOf(ActiveSelection);
-    // 2nd click lands ON the live selection (Fabric targets it, no re-select
-    // at mousedown), pointer over member "b" (baseline 128.64, bbox top 116.64).
     simulateClick(canvas, block, {
       fabricSelectsTarget: false,
       scenePoint: { x: 50, y: 120 },
     });
-    expect(canvas.getActiveObject()).toBe(members[1]);
+    expect(canvas.getActiveObject()).toBe(block);
+    expect((block as unknown as ActiveSelection).getObjects()).toEqual(members);
   });
 
-  it("keeps the block selected when the drill-down click misses every member (padding)", async () => {
+  it("opens the whole block edit session directly from its ActiveSelection", async () => {
+    const { canvas, members } = await renderedParagraph();
+    simulateClick(canvas, members[0]!);
+    const block = canvas.getActiveObject() as unknown as FakeObj;
+    expect(block).toBeInstanceOf(ActiveSelection);
+    const session = beginParagraphEditSession(canvas, fabricMock, block as never);
+    expect(session).not.toBeNull();
+    expect((session as unknown as Textbox).text).toBe(
+      "First line\nSecond line\nThird line",
+    );
+    expect(canvas.getActiveObject()).toBe(session);
+    expect(textMembersOf(canvas)).toHaveLength(0);
+  });
+
+  it("keeps the block selected when a repeated click lands between member boxes", async () => {
     const { canvas, members } = await renderedParagraph();
     simulateClick(canvas, members[0]!);
     const block = canvas.getActiveObject() as unknown as FakeObj;
@@ -3106,14 +3119,14 @@ describe("renderElementsOverlay — single click selects the paragraph BLOCK (c1
     expect(canvas.getActiveObject()).toBe(block);
   });
 
-  it("keeps native single-run behaviour once drilled in (click on the run / a sibling)", async () => {
+  it("keeps native behaviour for an explicitly selected run and its siblings", async () => {
     const { canvas, members } = await renderedParagraph();
-    // Drilled-in: member b is the active object. Clicking it again must NOT
-    // re-promote (this is what lets the next click enter inline editing).
+    // Explicit run selection: clicking it again must NOT re-promote (this is
+    // what lets Alt+click retain fragment inline editing).
     canvas.setActiveObject(members[1] as never);
     simulateClick(canvas, members[1]!);
     expect(canvas.getActiveObject()).toBe(members[1]);
-    // Clicking a SIBLING while drilled in selects that run natively too.
+    // Clicking a SIBLING while a run is explicit selects that run natively too.
     simulateClick(canvas, members[2]!);
     expect(canvas.getActiveObject()).toBe(members[2]);
   });
@@ -3171,7 +3184,7 @@ describe("renderElementsOverlay — single click selects the paragraph BLOCK (c1
     simulateClick(canvas, members[1]!);
     expect(canvas.getActiveObject()).toBe(members[1]);
     // Back to the plain select tool → the promotion works again (selection
-    // cleared first: a same-group previous active reads as "drilled in").
+    // cleared first: a same-group previous active reads as an explicit run).
     meta._gigaFillSignMode = false;
     canvas.discardActiveObject();
     simulateClick(canvas, members[2]!);

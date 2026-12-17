@@ -2926,8 +2926,8 @@ export async function renderElementsOverlay(
     attachShapeStyleReveal(canvas);
     // Toggle checkbox/radio fields on click (fill them in directly on the page).
     attachFormFieldToggle(canvas, onElementSelected);
-    // Paragraph blocks: a single click selects the WHOLE block (re-click drills
-    // down to the run, Alt+click targets the run directly) + a light outline is
+    // Paragraph blocks: a single click selects the WHOLE block (repeated clicks
+    // keep it, Alt+click targets the run directly) + a light outline is
     // drawn around the block while a member is hovered. Both are idempotent per
     // canvas and read the live tool/Fill&Sign flags stamped by the surface.
     attachParagraphBlockSelection(canvas, fabricModule);
@@ -3030,6 +3030,26 @@ export function beginParagraphEditSession(
     getFontFaceName?: RenderElementsOptions["getFontFaceName"];
   } = {},
 ): FabricObject | null {
+  const fromBlockSelection = isLiveActiveSelection(memberObj);
+  if (fromBlockSelection) {
+    const selection = memberObj as FabricObjectWithData & {
+      getObjects: () => FabricObject[];
+    };
+    const children = selection.getObjects();
+    const first = children[0] as FabricObjectWithData | undefined;
+    const groupId = first?.data?.paragraphGroupId;
+    if (
+      !first ||
+      typeof groupId !== "string" ||
+      children.some(
+        (child) =>
+          (child as FabricObjectWithData).data?.paragraphGroupId !== groupId,
+      )
+    ) {
+      return null;
+    }
+    memberObj = first;
+  }
   const descriptor = memberObj.data?.paragraphGroup as
     | RegisteredParagraphGroup
     | undefined;
@@ -3131,6 +3151,9 @@ export function beginParagraphEditSession(
     }
   });
 
+  // Discard a block selection before lifting its children so Fabric restores
+  // their absolute scene coordinates for a possible zero-write restore.
+  if (fromBlockSelection) canvas.discardActiveObject();
   // Lift the members off the canvas (kept intact for the zero-write restore).
   for (const m of members) canvas.remove(m.obj);
 
@@ -3668,15 +3691,15 @@ function attachFormFieldToggle(
 }
 
 // ---------------------------------------------------------------------------
-// Paragraph BLOCK selection (click = block, re-click = run, Alt+click = run)
-// + hover affordance (light outline around the hovered block)
+// Paragraph BLOCK selection (click = block, double-click = edit block,
+// Alt+click = run) + hover affordance (light outline around the hovered block)
 //
 // The EDIT-INTENT tagging above gives every engine block's members a shared
 // `data.paragraphGroupId`. These two attachments turn that identity into the
 // Word/Illustrator selection model the user expects: one click selects the
 // WHOLE block as a Fabric ActiveSelection (move/delete/restyle then flow
-// per-run through the standard pipeline), a second click drills down to the
-// run under the pointer, Alt+click targets the run directly, and hovering a
+// per-run through the standard pipeline), a double-click opens its complete
+// Textbox session directly, Alt+click targets the run directly, and hovering a
 // member draws a discreet outline around the block so the affordance is
 // visible BEFORE the click. Both are presentation-only: no scene-graph change,
 // no operation queued, nothing serialised.
@@ -3705,29 +3728,6 @@ function isLiveActiveSelection(
     typeName === "activeselection" &&
     typeof (obj as { getObjects?: unknown }).getObjects === "function"
   );
-}
-
-/**
- * The single paragraph group id shared by ALL members of a live selection, or
- * `null` when the selection is empty/mixed (marquee across blocks, block +
- * image, …) — mixed selections keep Fabric's native click behaviour.
- */
-function blockGroupIdOfSelection(sel: {
-  getObjects: () => FabricObject[];
-}): string | null {
-  const children = sel.getObjects();
-  if (children.length < 2) return null;
-  let groupId: string | null = null;
-  for (const child of children) {
-    const data = (child as FabricObjectWithData).data;
-    const id = data?.paragraphGroupId;
-    if (typeof id !== "string" || data?.isParagraphSession === true) {
-      return null;
-    }
-    if (groupId === null) groupId = id;
-    else if (groupId !== id) return null;
-  }
-  return groupId;
 }
 
 /**
@@ -3761,14 +3761,13 @@ function absBoundingRectOf(
  *   - click on a member run → the WHOLE block becomes the active selection
  *     (Fabric `ActiveSelection` of every live member — move/scale/delete then
  *     flow per-run through the existing object:modified/removed pipeline);
- *   - click while the block IS the active selection → DRILL-DOWN to the run
- *     under the pointer (hit-tested with `containsPoint`, which is absolute
- *     even inside a selection);
- *   - once drilled in (a member run is the active object), further clicks keep
- *     Fabric's native single-run behaviour — including the second-click
- *     inline-edit path;
- *   - Alt+click targets the run directly; Shift/Ctrl/Meta keep Fabric's native
- *     multi-selection; drags (marquee, move) are untouched (`isClick` guard).
+ *   - click while the block IS the active selection → keep the complete block,
+ *     so its visual contour and the properties panel never diverge;
+ *   - double-click the block → open its complete Textbox session directly;
+ *   - Alt+click targets the run directly for deliberate fragment editing;
+ *     further clicks then keep Fabric's native single-run behaviour;
+ *   - Shift/Ctrl/Meta keep Fabric's native multi-selection; drags (marquee,
+ *     move) are untouched (`isClick` guard).
  *
  * Promotion happens on mouse:up so Fabric's own mousedown selection/transform
  * setup has fully settled (same reasoning as the Fill & Sign caret placement):
@@ -3796,7 +3795,7 @@ function attachParagraphBlockSelection(
   // Active object BEFORE Fabric's own mousedown selection. Fabric selects the
   // clicked run DURING __onMouseDown (activeOn 'down'), so by mouse:up the run
   // is always active — only this snapshot distinguishes a first click on a
-  // block (→ promote) from a click while already drilled into it (→ native).
+  // block (→ promote) from an explicitly targeted run (→ native fragment edit).
   let prevActiveAtDown: FabricObject | null = null;
   canvas.on("mouse:down:before", () => {
     prevActiveAtDown =
@@ -3825,30 +3824,10 @@ function attachParagraphBlockSelection(
       const target = opt.target as FabricObjectWithData | null | undefined;
       if (!target) return;
 
-      // DRILL-DOWN: the click landed on the live block selection (Fabric
-      // targets the ActiveSelection when the pointer is inside it) → select
-      // the individual run under the pointer. containsPoint composes the
-      // group transform, so it hit-tests correctly despite the members'
-      // relative coordinates. A click on the selection padding (between
-      // lines) keeps the block selected.
-      if (isLiveActiveSelection(target)) {
-        if (!blockGroupIdOfSelection(target)) return;
-        const point = opt.scenePoint;
-        if (!point) return;
-        const member = target.getObjects().find((o) => {
-          const hitTestable = o as FabricObject & {
-            containsPoint?: (p: { x: number; y: number }) => boolean;
-          };
-          return (
-            typeof hitTestable.containsPoint === "function" &&
-            hitTestable.containsPoint(point)
-          );
-        });
-        if (!member) return;
-        canvas.setActiveObject(member);
-        canvas.requestRenderAll();
-        return;
-      }
+      // Repeated plain clicks keep the whole block selected. Fragment targeting
+      // remains available explicitly through Alt+click; ordinary double-click
+      // opens the block edit session directly without a single-run interim.
+      if (isLiveActiveSelection(target)) return;
 
       // PROMOTION: a plain click on a member run selects the WHOLE block.
       const data = target.data;
@@ -3862,9 +3841,9 @@ function attachParagraphBlockSelection(
       ) {
         return;
       }
-      // Drilled-in state: the previous active object was this very run (or a
-      // same-group sibling) → keep Fabric's native single-run behaviour (this
-      // is also what lets the second click enter inline editing).
+      // Explicit run state: the previous active object was this very run (or a
+      // same-group sibling) → keep Fabric's native single-run behaviour for
+      // deliberate Alt+click fragment selection and inline editing.
       if (prevActiveAtDown === (target as FabricObject)) return;
       const prevData = (prevActiveAtDown as FabricObjectWithData | null)?.data;
       if (
