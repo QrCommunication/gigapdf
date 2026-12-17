@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.137",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Scatter charts now render native data labels above point markers, with shared Office label composition, separators, number formats and de-collision. Unlabeled charts, markers and axes remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.136",
     date: "2026-12-17",
     type: "patch",
