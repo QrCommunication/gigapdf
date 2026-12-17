@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.132",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Category axes now follow Office when majorTickMark is present without a value, drawing outer ticks instead of using the schema's cross default. An omitted element remains tick-free and explicit modes are unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.131",
     date: "2026-12-17",
     type: "patch",

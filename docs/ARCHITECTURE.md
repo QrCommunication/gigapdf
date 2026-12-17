@@ -82,7 +82,9 @@ documents/versions).
   combination charts remain unchanged. Explicit `in` and `cross` draw 3 pt inward
   or 6 pt axis-crossing ticks with the same intervals in both bar orientations,
   while existing outer, hidden, omitted and unsupported-context behavior remains
-  stable.
+  stable. A present `majorTickMark` without `val` follows Office and uses `out`
+  rather than the XML schema's `cross` default; an omitted element remains
+  tick-free.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

@@ -1,6 +1,6 @@
 {
   "name": "giga-pdf",
-  "version": "1.28.131",
+  "version": "1.28.132",
   "private": true,
   "packageManager": "pnpm@10.28.0",
   "description": "Giga-PDF - WYSIWYG PDF Editing Platform",

@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.132] - 2026-12-17
+
+### Fixed
+
+- **Office's default major tick-mark mode is honoured.** Library 0.126.56 uses
+  outer ticks when `c:majorTickMark` is present without `val`, rather than the
+  XML schema's `cross` default. Omitting the element remains tick-free and all
+  explicit modes are unchanged. No UI change is required.
+
 ## [1.28.131] - 2026-12-17
 
 ### Added
