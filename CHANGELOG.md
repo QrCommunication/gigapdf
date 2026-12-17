@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.119] - 2026-12-17
+
+### Added
+
+- **Explicit value-axis bounds for 2D bars.** Library 0.126.44 honours finite
+  OOXML `c:min`/`c:max` scaling for native bar and column charts, including
+  stacked plots, and clips out-of-range geometry and grid lines to the plot.
+  Invalid, multi-axis and combination charts retain automatic scaling; existing
+  automatic tick margins, other chart types and the UI remain unchanged.
+
 ## [1.28.118] - 2026-12-17
 
 ### Fixed

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.119",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native 2D bar and column charts now honour explicit Office value-axis minimum and maximum bounds, including stacked plots and edge clipping. Invalid, multi-axis and combination charts retain automatic scaling, while existing automatic ticks, other chart types and the UI remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.118",
     date: "2026-12-17",
     type: "patch",

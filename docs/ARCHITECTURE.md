@@ -59,6 +59,9 @@ documents/versions).
   doughnut hole sizes and of-pie split options apply the same finite-value guard.
   Non-finite chart `gapWidth`/`gapDepth` values retain their documented defaults,
   matching omitted-option geometry for 3D bars, stock candles and volume columns.
+  Native 2D bars honour valid finite value-axis `c:min`/`c:max` bounds with
+  plot-edge clipping; invalid, multi-axis and combination charts keep automatic
+  scaling and existing automatic tick margins.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.
