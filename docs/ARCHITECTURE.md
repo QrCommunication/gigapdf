@@ -72,7 +72,10 @@ documents/versions).
   draws every Nth category label from the first on bars, columns, lines and areas
   without moving category slots or geometry. `c:tickLblPos val="none"` hides only
   value or category tick labels on single-axis bars, columns and lines, retaining
-  axis strokes, titles, grid lines and data.
+  axis strokes, titles, grid lines and data. Valid `c:lblOffset` percentages scale
+  category-label distance on single-axis bars, columns, lines and areas in both
+  bar orientations without moving value labels or vector geometry; invalid,
+  multi-axis and combination charts retain the default placement.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

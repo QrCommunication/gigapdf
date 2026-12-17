@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.129] - 2026-12-17
+
+### Added
+
+- **Office category-label distance follows the source chart.** Library 0.126.53
+  honours valid `c:catAx/c:lblOffset` percentages on native single-axis 2D bars,
+  columns, lines and areas, in both bar orientations. Value labels and vector
+  geometry remain unchanged; invalid, multi-axis and combination charts retain
+  the default placement. No UI change is required.
+
 ## [1.28.128] - 2026-12-17
 
 ### Added

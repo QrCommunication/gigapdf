@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.129",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native single-axis 2D bars, columns, lines and areas now honour Office category-label offsets in both bar orientations. Only label distance changes, preserving value labels and vector geometry, while invalid, multi-axis and combination charts retain the default placement.",
+      },
+    ],
+  },
+  {
     version: "1.28.128",
     date: "2026-12-17",
     type: "patch",
