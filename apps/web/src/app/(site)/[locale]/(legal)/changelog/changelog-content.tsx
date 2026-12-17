@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.138",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Radar charts now render native data labels above series vertices and in front of polygons, with shared Office label composition, separators, number formats and de-collision. Unlabeled charts, polygons and grids remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.137",
     date: "2026-12-17",
     type: "patch",

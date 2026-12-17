@@ -98,6 +98,9 @@ documents/versions).
   previous output and bubble geometry remains unchanged. Native scatter charts
   render data labels above point markers with shared composition, separators,
   number formats and de-collision; unlabeled charts, markers and axes are stable.
+  Native radar charts render data labels above series vertices and in front of
+  polygons with shared composition, separators, number formats and de-collision;
+  unlabeled charts, polygons, spokes and grid rings remain unchanged.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

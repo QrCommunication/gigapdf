@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.138] - 2026-12-17
+
+### Added
+
+- **Native radar-chart data labels are rendered.** Library 0.126.62 places
+  `c:dLbls` labels above series vertices and in front of polygons, with shared
+  composition, separators, number formats and de-collision. Radar geometry,
+  grids, unlabeled charts and the UI remain unchanged.
+
 ## [1.28.137] - 2026-12-17
 
 ### Added
