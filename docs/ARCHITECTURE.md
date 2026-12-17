@@ -104,6 +104,8 @@ documents/versions).
   and area charts honour `c:dLblPos` values `t`, `b`, `l`, `r` and `ctr` at group
   and point level. Omitted/top placement stays stable, point overrides leave their
   neighbours unchanged, and other chart types retain their existing behavior.
+  Native scatter charts use the same coordinate calculation for `t`, `b`, `l`,
+  `r` and `ctr`; omitted/top placement, markers, axes and data tables stay stable.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

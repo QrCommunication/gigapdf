@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.140",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Scatter charts now honour Office data-label positions above, below, left, right and centred through the same coordinate calculation as line and area charts. Existing default/top placement, markers and axes remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.139",
     date: "2026-12-18",
     type: "patch",
