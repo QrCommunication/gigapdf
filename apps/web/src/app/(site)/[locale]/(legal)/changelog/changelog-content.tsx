@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.136",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Bubble charts now render native data labels above their bubbles and honour Office showBubbleSize. Values and sizes compose with custom separators and number formats, while unlabeled charts and bubble geometry remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.135",
     date: "2026-12-17",
     type: "patch",

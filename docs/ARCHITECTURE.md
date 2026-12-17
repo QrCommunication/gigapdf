@@ -92,6 +92,10 @@ documents/versions).
   omitted separators retain `", "`. A per-point `c:dLbl/c:separator` overrides
   its group separator for that point only, while other points keep inheriting
   the group setting. Visibility, flags and number formats remain unchanged.
+  Native bubble charts render data labels above their bubbles with the shared
+  de-collision pass. `c:showVal` and `c:showBubbleSize` compose values and sizes
+  using effective separators and number formats; unlabeled charts retain their
+  previous output and bubble geometry remains unchanged.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one
