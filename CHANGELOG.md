@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.135] - 2026-12-17
+
+### Added
+
+- **Per-point Office data-label separators are preserved.** Library 0.126.59
+  honours `c:dLbl/c:separator` overrides for individual points while neighbouring
+  points retain their series or chart-group separator. Omitted separators keep
+  the existing fallbacks; visibility, flags, number formats and UI are unchanged.
+
 ## [1.28.134] - 2026-12-17
 
 ### Added

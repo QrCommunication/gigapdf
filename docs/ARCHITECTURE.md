@@ -89,8 +89,9 @@ documents/versions).
   changing grids, labels or data; hidden, omitted and unsupported contexts retain
   their previous rendering. Series-level and chart-group data labels preserve
   custom `c:dLbls/c:separator` text and whitespace between all enabled parts;
-  omitted separators retain `", "`, while point overrides and number formats are
-  unchanged.
+  omitted separators retain `", "`. A per-point `c:dLbl/c:separator` overrides
+  its group separator for that point only, while other points keep inheriting
+  the group setting. Visibility, flags and number formats remain unchanged.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

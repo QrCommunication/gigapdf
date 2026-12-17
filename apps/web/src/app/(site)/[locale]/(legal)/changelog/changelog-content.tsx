@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.135",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Individual Office data points can now override their label separator without affecting neighbouring points. Other points retain their series or chart-group separator, and omitted separators keep the existing defaults.",
+      },
+    ],
+  },
+  {
     version: "1.28.134",
     date: "2026-12-17",
     type: "patch",
