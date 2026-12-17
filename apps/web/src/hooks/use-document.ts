@@ -310,6 +310,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   const loadGenRef = useRef(0);
   const pendingPagesRef = useRef<Set<number>>(new Set());
   const hydratingPagesRef = useRef<Set<number>>(new Set());
+  const hydrationQueueRef = useRef<Promise<void>>(Promise.resolve());
   // Retry borné de l'hydratation des pages en coquille : compteur de
   // tentatives par page + timers de backoff armés (un par page max). Les deux
   // gardent hydratePage d'empiler des fetches à chaque publication de
@@ -663,7 +664,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   // tentative manuelle : évite les closures périmées sans recréer l'effet.
   const hydratePageRef = useRef<(pageNumber: number) => Promise<void>>(async () => {});
 
-  const hydratePage = useCallback(
+  const performHydration = useCallback(
     async (pageNumber: number) => {
       if (!documentId || !pendingPagesRef.current.has(pageNumber)) return;
       if (hydratingPagesRef.current.has(pageNumber)) return;
@@ -765,6 +766,19 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
       }
     },
     [documentId, flatten]
+  );
+
+  const hydratePage = useCallback(
+    (pageNumber: number): Promise<void> => {
+      const generation = loadGenRef.current;
+      const queued = hydrationQueueRef.current.then(async () => {
+        if (generation !== loadGenRef.current) return;
+        await performHydration(pageNumber);
+      });
+      hydrationQueueRef.current = queued;
+      return queued;
+    },
+    [performHydration]
   );
 
   // Maintenir hydratePageRef à jour (les timers de backoff appellent toujours

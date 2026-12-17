@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.123",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Lazy page hydration now runs through one generation-aware queue for visible pages, automatic retries and manual retries. Only one PDF download and WASM page parse runs at a time, preventing concurrent image-heavy requests from overloading the editor server.",
+      },
+    ],
+  },
+  {
     version: "1.28.122",
     date: "2026-12-17",
     type: "patch",

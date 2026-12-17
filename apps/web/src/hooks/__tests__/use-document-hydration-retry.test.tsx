@@ -13,14 +13,16 @@
  *  - succès après un échec transitoire → récupération propre (page remplacée,
  *    pas d'état d'erreur résiduel) ;
  *  - changement de document (reload) → état d'erreur par page effacé ;
- *  - `retryPageHydration` permet une nouvelle tentative manuelle après abandon.
+ *  - `retryPageHydration` permet une nouvelle tentative manuelle après abandon ;
+ *  - plusieurs pages visibles sont hydratées par une file strictement
+ *    séquentielle (timers réels pour mesurer la concurrence effective).
  *
- * Les timers sont fakés : le backoff est avancé manuellement, ce qui rend le
- * comptage des tentatives déterministe.
+ * Les tests de retry utilisent des timers fakés : le backoff est avancé
+ * manuellement, ce qui rend le comptage des tentatives déterministe.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Mock } from "vitest";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 
 // ---------------------------------------------------------------------------
 // Mock @/lib/api — `api` (top-level import) ET `getAuthToken` (dynamic import).
@@ -219,6 +221,60 @@ describe("useDocument hydratePage — retry borné", () => {
     });
     await flushUntil(() => !result.current.loading);
 
+    expect(result.current.pageHydrationErrors).toEqual({});
+  });
+
+  it("hydrates multiple visible pages sequentially", async () => {
+    vi.useRealTimers();
+    let releasePage2!: () => void;
+    const page2Blocked = new Promise<void>((resolve) => { releasePage2 = resolve; });
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let call = 0;
+    global.fetch = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      if (call++ === 0) {
+        return okResponse({
+          pages: [page(1), { ...page(2), pageId: "shell-2" }, { ...page(3), pageId: "shell-3" }],
+          pendingPages: [2, 3],
+        });
+      }
+      const pageNumber = JSON.parse(String(init?.body)).pages[0] as number;
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        if (pageNumber === 2) await page2Blocked;
+        return okResponse({ pages: [{ ...page(pageNumber), pageId: `full-${pageNumber}` }] });
+      } finally {
+        inFlight -= 1;
+      }
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      useDocument({ storedDocumentId: "s1", visiblePages: new Set([1, 2]) })
+    );
+
+    const parseRequests = () =>
+      (global.fetch as Mock).mock.calls.filter((call) => call[0] === "/api/pdf/parse-from-s3");
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(inFlight).toBeGreaterThan(0));
+    try {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      expect(maxInFlight).toBe(1);
+      expect(parseRequests()).toHaveLength(2);
+    } finally {
+      releasePage2();
+    }
+    await waitFor(() => expect(result.current.document?.pages[2]?.pageId).toBe("full-3"));
+
+    const requestedPages = parseRequests().map((call) =>
+      JSON.parse(String((call[1] as RequestInit).body)).pages
+    );
+    expect(requestedPages).toEqual([[1], [2], [3]]);
+    expect(maxInFlight).toBe(1);
+    expect(result.current.document?.pages[1]?.pageId).toBe("full-2");
     expect(result.current.pageHydrationErrors).toEqual({});
   });
 

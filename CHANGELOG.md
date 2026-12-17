@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.123] - 2026-12-17
+
+### Fixed
+
+- **Lazy page hydration is strictly sequential.** Visible pages, automatic
+  backoff retries and manual retries now share one generation-aware promise
+  queue. Only one PDF download/WASM page parse runs at a time, preventing
+  concurrent image-heavy hydrations from overloading the Next.js server and
+  producing transient 502 responses. Initial loading and full-document parsing
+  are unchanged.
+
 ## [1.28.122] - 2026-12-17
 
 ### Fixed

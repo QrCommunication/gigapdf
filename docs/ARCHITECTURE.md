@@ -68,6 +68,9 @@ documents/versions).
   stroke and title while retaining grid lines, categories and plotted data.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
+  Visible-page hydration, automatic retries and manual retries share one
+  generation-aware queue, keeping PDF downloads and synchronous WASM parses
+  strictly sequential instead of overloading the Next.js server.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.
