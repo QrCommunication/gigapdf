@@ -70,7 +70,9 @@ documents/versions).
   Bars, columns and lines apply the same rule to category-axis `c:delete` while
   retaining value ticks, grid lines and plotted data. Positive `c:tickLblSkip`
   draws every Nth category label from the first on bars, columns, lines and areas
-  without moving category slots or geometry.
+  without moving category slots or geometry. `c:tickLblPos val="none"` hides only
+  value or category tick labels on single-axis bars, columns and lines, retaining
+  axis strokes, titles, grid lines and data.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

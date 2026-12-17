@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.128] - 2026-12-17
+
+### Added
+
+- **Office tick labels can be hidden without deleting axes.** Library 0.126.52
+  honours `c:tickLblPos val="none"` on value and category axes of native
+  single-axis 2D bars, columns and lines while preserving strokes, titles, grid
+  lines and data. Multi-axis and combination charts are unchanged; no UI change
+  is required.
+
 ## [1.28.127] - 2026-12-17
 
 ### Added

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.128",
+    date: "2026-12-17",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native single-axis 2D bars, columns and lines now honour Office hidden tick labels on value and category axes. Only the labels are suppressed, while axis strokes, titles, grid lines and plotted data remain visible.",
+      },
+    ],
+  },
+  {
     version: "1.28.127",
     date: "2026-12-17",
     type: "patch",
