@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.133] - 2026-12-17
+
+### Added
+
+- **Office value-axis tick marks are preserved.** Library 0.126.57 honours
+  `c:valAx/c:majorTickMark` values `in`, `out` and `cross` on native single-axis
+  2D bars, columns, lines and areas. Numeric ticks gain inward, outward or
+  crossing marks in both bar orientations without changing grids, labels or data.
+  Hidden, omitted and unsupported contexts retain their previous behavior; no UI
+  change is required.
+
 ## [1.28.132] - 2026-12-17
 
 ### Fixed

@@ -84,7 +84,10 @@ documents/versions).
   while existing outer, hidden, omitted and unsupported-context behavior remains
   stable. A present `majorTickMark` without `val` follows Office and uses `out`
   rather than the XML schema's `cross` default; an omitted element remains
-  tick-free.
+  tick-free. Value axes apply the same `in`, `out` and `cross` modes at every
+  numeric tick on the same native plot types in both bar orientations without
+  changing grids, labels or data; hidden, omitted and unsupported contexts retain
+  their previous rendering.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one
