@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.131] - 2026-12-17
+
+### Added
+
+- **Office inward and crossing category ticks are preserved.** Library 0.126.55
+  honours explicit `c:majorTickMark val="in"` and `cross` on native single-axis
+  2D bars, columns, lines and areas. The selected `tickMarkSkip` boundaries draw
+  3 pt inward or 6 pt crossing ticks in both bar orientations. Existing outer,
+  hidden, omitted and unsupported-context behavior is unchanged; no UI change is
+  required.
+
 ## [1.28.130] - 2026-12-17
 
 ### Added

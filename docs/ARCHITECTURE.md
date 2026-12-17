@@ -79,7 +79,10 @@ documents/versions).
   `c:majorTickMark val="out"` and positive `c:tickMarkSkip` draw outward ticks at
   every selected category boundary on the same native plot types, preserving
   labels and all other geometry; explicit `none`, deleted axes, multi-axis and
-  combination charts remain unchanged.
+  combination charts remain unchanged. Explicit `in` and `cross` draw 3 pt inward
+  or 6 pt axis-crossing ticks with the same intervals in both bar orientations,
+  while existing outer, hidden, omitted and unsupported-context behavior remains
+  stable.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one
