@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.146] - 2026-12-18
+
+### Added
+
+- **Office radar label centring is preserved.** Library 0.126.70 honours `ctr` on
+  plotted points while omitted and unsupported positions retain the above-point
+  default. Radar geometry and UI remain unchanged.
+
 ## [1.28.145] - 2026-12-18
 
 ### Added

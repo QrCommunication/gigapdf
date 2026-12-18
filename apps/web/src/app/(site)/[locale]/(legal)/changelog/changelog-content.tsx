@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.146",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native radar charts now honour Office centred data labels on plotted points. Omitted and unsupported positions retain the existing above-point default, with unchanged geometry and UI.",
+      },
+    ],
+  },
+  {
     version: "1.28.145",
     date: "2026-12-18",
     type: "patch",

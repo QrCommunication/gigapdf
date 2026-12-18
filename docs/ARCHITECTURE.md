@@ -119,6 +119,8 @@ documents/versions).
   and doughnut labels remain centred in their ring. With `c:showLeaderLines`,
   outside-end pie labels receive a native connector from the slice rim to their
   final de-collided frame; disabled, interior and doughnut labels stay line-free.
+  Native radar charts honour `c:dLblPos val="ctr"` on plotted points; omitted and
+  unsupported positions retain the previous above-point default.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one
