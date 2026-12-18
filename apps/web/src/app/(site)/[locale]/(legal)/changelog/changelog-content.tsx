@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.148",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native line-chart data labels now preserve Office series-colour legend keys beside their final frames after collision handling. Disabled, omitted and text-free settings remain key-free.",
+      },
+    ],
+  },
+  {
     version: "1.28.147",
     date: "2026-12-18",
     type: "patch",

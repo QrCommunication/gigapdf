@@ -632,8 +632,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       '@qrcommunication/gigapdf-lib':
-        specifier: 0.126.71
-        version: 0.126.71
+        specifier: 0.126.72
+        version: 0.126.72
       fabric:
         specifier: ^7.4.0
         version: 7.4.0
@@ -806,8 +806,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       '@qrcommunication/gigapdf-lib':
-        specifier: 0.126.71
-        version: 0.126.71
+        specifier: 0.126.72
+        version: 0.126.72
     devDependencies:
       '@giga-pdf/eslint-config':
         specifier: workspace:*
@@ -2821,8 +2821,8 @@ packages:
       react: 19.3.1
       react-dom: 19.3.1
 
-  '@qrcommunication/gigapdf-lib@0.126.71':
-    resolution: {integrity: sha512-mmg2Bl6g6ut+cV+vpEbwy6QGpk7T3OTgIOp/7SGahpQbJKBRadf0rVHrp47Hgz+n3iXpRZh1emRCjec1ZETe4A==}
+  '@qrcommunication/gigapdf-lib@0.126.72':
+    resolution: {integrity: sha512-saWJWgnK29irRrdFHfugC+Ak4skvz7eo3SrST0cQO/g8ohAzYAtnGEuxnZcClILzlnz2EBK9VfJERwuICVZuWQ==}
     engines: {node: '>=18.17.0'}
 
   '@radix-ui/number@1.1.3':
@@ -11037,7 +11037,7 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react-dom'
 
-  '@qrcommunication/gigapdf-lib@0.126.71': {}
+  '@qrcommunication/gigapdf-lib@0.126.72': {}
 
   '@radix-ui/number@1.1.3': {}
 

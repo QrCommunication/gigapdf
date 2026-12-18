@@ -105,6 +105,9 @@ documents/versions).
   level. Omitted/top placement stays stable, point overrides leave their neighbours
   unchanged. Native area charts accept only `ctr`; omitted and unsupported positions
   retain the above-point fallback instead of inheriting line-only placements.
+  Native line labels honour `c:showLegendKey` with a 5 pt series-colour square
+  beside the final de-collided frame; disabled/omitted and text-free settings emit
+  no key, and other chart types remain unchanged.
   Native scatter charts use the same coordinate calculation for `t`, `b`, `l`,
   `r` and `ctr`; omitted/top placement, markers, axes and data tables stay stable.
   Native bubble charts use radius-aware exterior spacing: top, bottom, left and

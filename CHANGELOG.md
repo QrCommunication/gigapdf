@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.148] - 2026-12-18
+
+### Added
+
+- **Office line-chart legend keys are preserved.** Library 0.126.72 draws a
+  series-colour swatch beside data labels after collision handling. Disabled,
+  omitted and text-free settings stay key-free; other chart types and UI are stable.
+
 ## [1.28.147] - 2026-12-18
 
 ### Fixed
