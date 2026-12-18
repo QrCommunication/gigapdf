@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.149",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native scatter data labels now preserve Office series-colour legend keys through the same shared renderer as line charts. Point markers, key-free defaults and other chart types remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.148",
     date: "2026-12-18",
     type: "patch",
