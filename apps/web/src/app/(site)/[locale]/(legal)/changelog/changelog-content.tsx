@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.145",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native 2D pie charts now preserve Office leader lines from slice rims to outside-end labels, including after collision handling. Disabled, omitted, interior and doughnut labels remain line-free.",
+      },
+    ],
+  },
+  {
     version: "1.28.144",
     date: "2026-12-18",
     type: "patch",

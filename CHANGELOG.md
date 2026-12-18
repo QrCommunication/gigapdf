@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.145] - 2026-12-18
+
+### Added
+
+- **Office pie leader lines are preserved.** Library 0.126.69 connects outside-end
+  labels to their slice rims after collision handling. Disabled, omitted, interior
+  and doughnut labels remain line-free; geometry and UI are otherwise stable.
+
 ## [1.28.144] - 2026-12-18
 
 ### Added
