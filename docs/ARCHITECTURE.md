@@ -110,8 +110,10 @@ documents/versions).
   right clear the actual bubble plus 4 pt, while centre labels stay centred and
   default/top output remains unchanged. Native unstacked 2D bars and columns
   honour `outEnd`, `inEnd`, `inBase` and `ctr` in both orientations; explicit or
-  omitted outside-end placement keeps its previous clamp, while stacked segment
-  labels remain centred and other chart types retain their existing behavior.
+  omitted outside-end placement keeps its previous clamp, while other chart
+  types retain their existing behavior.
+  Stacked segments now honour `inEnd`, `inBase` and `ctr` in both orientations;
+  omitted, centred and outside-end values retain the previous centred fallback.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.143] - 2026-12-18
+
+### Added
+
+- **Office stacked bar/column label positions are preserved.** Library 0.126.67
+  honours `inEnd`, `inBase` and `ctr` in both orientations. Omitted, centred and
+  outside-end values retain the segment-centred default; geometry and UI are stable.
+
 ## [1.28.142] - 2026-12-18
 
 ### Added
