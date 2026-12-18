@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.141] - 2026-12-18
+
+### Added
+
+- **Office bubble data-label positions are radius-aware.** Library 0.126.65 places
+  top, bottom, left and right labels outside the actual bubble plus a 4 pt gap,
+  while centre labels stay centred. Default/top output, geometry and UI are stable.
+
 ## [1.28.140] - 2026-12-18
 
 ### Added

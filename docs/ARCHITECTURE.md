@@ -106,6 +106,9 @@ documents/versions).
   neighbours unchanged, and other chart types retain their existing behavior.
   Native scatter charts use the same coordinate calculation for `t`, `b`, `l`,
   `r` and `ctr`; omitted/top placement, markers, axes and data tables stay stable.
+  Native bubble charts use radius-aware exterior spacing: top, bottom, left and
+  right clear the actual bubble plus 4 pt, while centre labels stay centred and
+  default/top output remains unchanged.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

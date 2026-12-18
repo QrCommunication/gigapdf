@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.141",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Bubble charts now honour Office data-label positions with radius-aware spacing. Exterior labels clear the actual bubble, centre labels stay centred, and existing default/top placement remains unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.140",
     date: "2026-12-18",
     type: "patch",
