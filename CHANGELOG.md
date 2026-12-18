@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.144] - 2026-12-18
+
+### Added
+
+- **Office pie data-label positions are preserved.** Library 0.126.68 honours
+  best-fit, inside-end, outside-end and centred placement on native 2D pie charts.
+  Doughnut labels remain centred in their ring; chart geometry and UI are stable.
+
 ## [1.28.143] - 2026-12-18
 
 ### Added

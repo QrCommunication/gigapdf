@@ -114,6 +114,9 @@ documents/versions).
   types retain their existing behavior.
   Stacked segments now honour `inEnd`, `inBase` and `ctr` in both orientations;
   omitted, centred and outside-end values retain the previous centred fallback.
+  Native 2D pie charts honour `bestFit`, `inEnd`, `outEnd` and `ctr`; best-fit and
+  inside-end labels sit just inside the rim, outside-end labels clear the circle,
+  and doughnut labels remain centred in their ring.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.144",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Native 2D pie charts now honour Office best-fit, inside-end, outside-end and centred data-label positions. Doughnut labels remain centred in their ring, while existing defaults and chart geometry are preserved.",
+      },
+    ],
+  },
+  {
     version: "1.28.143",
     date: "2026-12-18",
     type: "patch",
