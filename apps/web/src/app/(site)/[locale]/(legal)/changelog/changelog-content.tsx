@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.142",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Unstacked 2D bars and columns now honour Office outside-end, inside-end, inside-base and centred label positions in both orientations. Existing defaults, stacked labels and all other chart types remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.141",
     date: "2026-12-18",
     type: "patch",

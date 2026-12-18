@@ -108,7 +108,10 @@ documents/versions).
   `r` and `ctr`; omitted/top placement, markers, axes and data tables stay stable.
   Native bubble charts use radius-aware exterior spacing: top, bottom, left and
   right clear the actual bubble plus 4 pt, while centre labels stay centred and
-  default/top output remains unchanged.
+  default/top output remains unchanged. Native unstacked 2D bars and columns
+  honour `outEnd`, `inEnd`, `inBase` and `ctr` in both orientations; explicit or
+  omitted outside-end placement keeps its previous clamp, while stacked segment
+  labels remain centred and other chart types retain their existing behavior.
   Lazy parsing propagates the selected page list to every content extractor, so
   opening page 1 never performs hidden image/text/vector extraction on all pages.
   Visible-page hydration, automatic retries and manual retries share one
