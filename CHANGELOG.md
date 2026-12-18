@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.147] - 2026-12-18
+
+### Fixed
+
+- **Office area-chart label positions follow their supported set.** Library
+  0.126.71 honours `ctr` and falls back above the point for omitted or unsupported
+  values. Line-chart positions, geometry and UI remain unchanged.
+
 ## [1.28.146] - 2026-12-18
 
 ### Added

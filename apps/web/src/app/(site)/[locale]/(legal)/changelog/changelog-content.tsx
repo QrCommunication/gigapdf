@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.147",
+    date: "2026-12-18",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Native area charts now follow Office's supported centred data-label position, with the above-point fallback for omitted and unsupported values. Line-chart positions, geometry and UI remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.146",
     date: "2026-12-18",
     type: "patch",

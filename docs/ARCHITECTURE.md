@@ -101,9 +101,10 @@ documents/versions).
   Native radar charts render data labels above series vertices and in front of
   polygons with shared composition, separators, number formats and de-collision;
   unlabeled charts, polygons, spokes and grid rings remain unchanged. Native line
-  and area charts honour `c:dLblPos` values `t`, `b`, `l`, `r` and `ctr` at group
-  and point level. Omitted/top placement stays stable, point overrides leave their
-  neighbours unchanged, and other chart types retain their existing behavior.
+  charts honour `c:dLblPos` values `t`, `b`, `l`, `r` and `ctr` at group and point
+  level. Omitted/top placement stays stable, point overrides leave their neighbours
+  unchanged. Native area charts accept only `ctr`; omitted and unsupported positions
+  retain the above-point fallback instead of inheriting line-only placements.
   Native scatter charts use the same coordinate calculation for `t`, `b`, `l`,
   `r` and `ctr`; omitted/top placement, markers, axes and data tables stay stable.
   Native bubble charts use radius-aware exterior spacing: top, bottom, left and
