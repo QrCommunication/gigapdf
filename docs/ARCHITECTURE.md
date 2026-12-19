@@ -264,6 +264,11 @@ documents/versions).
   applied **in place** (`transformElement`/`removeElement`) — lossless, no image
   re-compression or shape re-draw. Geometry/rotation changes that can't be
   expressed as a pure affine fall back to redact + re-add.
+- Canvas deletion marks its targets before `Canvas.remove`, because Fabric
+  deselects an active text object before emitting `object:removed`. Paragraph and
+  OCR edit sessions are sealed instead of restoring their source runs; the OCR
+  preview mask is removed and each source element is forwarded exactly once.
+  This keeps the live canvas, scene graph and subsequent PDF bake in sync.
 - **Vector restyle** (fill/stroke/width/dash **and opacity**) is baked in place
   via `setPathStyle`; image/element opacity via `setElementOpacity` (both use a
   page `/ExtGState`). Shapes are excluded from the background raster

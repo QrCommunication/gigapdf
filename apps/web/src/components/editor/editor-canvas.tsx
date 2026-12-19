@@ -725,6 +725,23 @@ function removeFieldHitTwin(canvas: FabricCanvas, elementId: string): void {
   if (twin) canvas.remove(twin);
 }
 
+function removedElementIds(obj: FabricObjectWithData): string[] {
+  const data = obj.data;
+  const runs =
+    data?.isOcrLineEditSession === true && Array.isArray(data.ocrLineRuns)
+      ? data.ocrLineRuns
+      : data?.isParagraph === true && Array.isArray(data.paragraphRuns)
+        ? data.paragraphRuns
+        : null;
+  if (runs && runs.length > 0) {
+    return runs.flatMap((run) => {
+      const elementId = (run as { elementId?: unknown }).elementId;
+      return typeof elementId === "string" ? [elementId] : [];
+    });
+  }
+  return typeof data?.elementId === "string" ? [data.elementId] : [];
+}
+
 // ─── Cache borné des documents PDF (fond de page) ───────────────────────────
 // Avant ce cache, CHAQUE loadPage (chaque activation de page) refaisait
 // GET /documents/{id}/download + arrayBuffer + new PDFRenderer + loadDocument :
@@ -1252,6 +1269,7 @@ export function EditorCanvas({
   const historyIndexRef = useRef(-1);
   useEffect(() => { historyIndexRef.current = historyIndex; }, [historyIndex]);
   const isUpdatingHistoryRef = useRef(false);
+  const deletingObjectsRef = useRef(new WeakSet<FabricObject>());
   // Compteur de mutations programmatiques en vol (loadPage, undo/redo,
   // application d'événements de collaboration distants). isUpdatingHistoryRef
   // reste actif tant qu'AU MOINS une mutation est en cours : avec un booléen
@@ -2322,6 +2340,16 @@ export function EditorCanvas({
     if (editingTextRef.current === obj) editingTextRef.current = null;
     onTextSelectionStyleChangedRef.current?.(null);
 
+    if (deletingObjectsRef.current.has(obj)) {
+      if (obj.data?.isParagraphSession === true) {
+        sealParagraphEditSession(obj as unknown as FabricObject);
+      }
+      if (obj.data?.isOcrLineEditSession === true) {
+        sealOcrLineEditSession(obj as unknown as FabricObject);
+      }
+      return;
+    }
+
     if (obj.data?.isOcrLineEditSession === true) {
       const session = getOcrLineEditSessionData(obj as FabricObject);
       const sessionCanvas = fabricRef.current;
@@ -2704,6 +2732,7 @@ export function EditorCanvas({
         onRedactionMarksChangedRef.current?.(count);
         return;
       }
+      if (deletingObjectsRef.current.has(e.target)) return;
       const removedData = (e.target as FabricObjectWithData).data;
       // A coalesced paragraph holds several source runs; deleting the block must
       // remove EVERY run (each by its own elementId), not just the first.
@@ -4419,32 +4448,42 @@ export function EditorCanvas({
       canUndo: () => historyIndex > 0,
       canRedo: () => historyIndex < historyStack.length - 1,
       deleteSelected: () => {
-        if (!fabricRef.current) return;
-        const activeObjects = fabricRef.current.getActiveObjects();
-        // Capture elementIds BEFORE remove() — Fabric drops .data on
-        // removed objects in some paths and the object:removed listener
-        // can miss them, leaving the scene graph + Redis with stale
-        // entries (and the doc never marked dirty).
-        const removedIds = activeObjects
-          .map((obj) => (obj as FabricObjectWithData).data?.elementId)
-          .filter((id): id is string => Boolean(id));
-        activeObjects.forEach((obj) => {
-          fabricRef.current?.remove(obj);
-        });
-        // Retirer aussi les hit-targets plein rect appariés aux champs de
-        // formulaire supprimés (sinon un Rect orphelin reste cliquable).
-        for (const id of removedIds) {
-          if (fabricRef.current) removeFieldHitTwin(fabricRef.current, id);
-        }
-        fabricRef.current.discardActiveObject();
-        fabricRef.current.renderAll();
-        saveHistory(fabricRef.current);
-        // Defense-in-depth: explicitly forward each elementId to the
-        // React side. The Fabric object:removed event also fires, but
-        // the parent handler is idempotent (it deselects + queues a
-        // delete; running twice is a no-op for already-removed ids).
-        for (const id of removedIds) {
-          onElementRemovedRef.current?.(id);
+        const canvas = fabricRef.current;
+        if (!canvas) return;
+        const activeObjects = canvas.getActiveObjects();
+        const removedIds = Array.from(
+          new Set(
+            activeObjects.flatMap((obj) =>
+              removedElementIds(obj as FabricObjectWithData),
+            ),
+          ),
+        );
+        for (const obj of activeObjects) deletingObjectsRef.current.add(obj);
+        try {
+          for (const obj of activeObjects) {
+            const data = (obj as FabricObjectWithData).data;
+            if (data?.isOcrLineEditSession === true) {
+              const masks = canvas
+                .getObjects()
+                .filter(
+                  (candidate) =>
+                    (candidate as FabricObjectWithData).data?.isOcrLineEditMask === true,
+                );
+              if (masks.length > 0) canvas.remove(...masks);
+            }
+            canvas.remove(obj);
+          }
+          for (const id of removedIds) {
+            removeFieldHitTwin(canvas, id);
+          }
+          canvas.discardActiveObject();
+          canvas.renderAll();
+          saveHistory(canvas);
+          for (const id of removedIds) {
+            onElementRemovedRef.current?.(id);
+          }
+        } finally {
+          for (const obj of activeObjects) deletingObjectsRef.current.delete(obj);
         }
       },
       duplicateSelected: () => {

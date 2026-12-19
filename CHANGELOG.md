@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.150] - 2026-12-20
+
+### Fixed
+
+- **Canvas deletions no longer restore edited text.** Deleting a paragraph or
+  OCR line edit session seals its restore snapshot before Fabric deselects it,
+  removes the OCR preview mask and emits each source element exactly once.
+  Neighbouring objects keep their coordinates and the canvas matches the PDF bake.
+
 ## [1.28.149] - 2026-12-18
 
 ### Added

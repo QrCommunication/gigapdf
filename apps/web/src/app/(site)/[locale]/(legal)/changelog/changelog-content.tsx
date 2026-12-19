@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.150",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Deleting paragraph and OCR edit sessions no longer restores stale text on the canvas. Source elements are deleted exactly once, OCR masks are removed and neighbouring content stays in place.",
+      },
+    ],
+  },
+  {
     version: "1.28.149",
     date: "2026-12-18",
     type: "patch",
