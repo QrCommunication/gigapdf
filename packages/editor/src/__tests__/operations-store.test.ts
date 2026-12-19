@@ -141,6 +141,23 @@ describe("useOperationsStore", () => {
     expect((op?.element as { index?: number }).index).toBe(7);
   });
 
+  it("coalesces duplicate deletes without merging different elements or pages", () => {
+    const store = useOperationsStore.getState();
+    const source = makeTextElement("same");
+    store.queueDelete(1, "same" as UUID, BOUNDS, 7, source);
+    store.queueDelete(1, "same" as UUID, BOUNDS, 7, source);
+    store.queueDelete(1, "other" as UUID, BOUNDS, 8);
+    store.queueDelete(2, "same" as UUID, BOUNDS, 7, source);
+
+    const ops = useOperationsStore.getState().peek();
+    expect(ops).toHaveLength(3);
+    expect(ops.map((op) => [op.pageNumber, (op.element as Element).elementId])).toEqual([
+      [1, "same"],
+      [1, "other"],
+      [2, "same"],
+    ]);
+  });
+
   it("queueDelete preserves invisible OCR metadata from the source element", () => {
     const store = useOperationsStore.getState();
     const source = {

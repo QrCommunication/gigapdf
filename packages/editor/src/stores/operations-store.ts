@@ -131,6 +131,13 @@ export const useOperationsStore: UseBoundStore<StoreApi<OperationsStore>> =
 
       queueDelete: (pageNumber, elementId, bounds, index, source) =>
         set((state) => {
+          const existing = state.operations.some(
+            (op) =>
+              op.action === "delete" &&
+              op.pageNumber === pageNumber &&
+              (op.element as Element).elementId === elementId,
+          );
+          if (existing) return;
           state.operations.push({
             action: "delete",
             pageNumber,

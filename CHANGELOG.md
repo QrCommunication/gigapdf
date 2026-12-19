@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.151] - 2026-12-20
+
+### Fixed
+
+- **Duplicate delete operations cannot remove neighbouring content.** The editor
+  queue coalesces repeated deletes for the same page element, and the PDF engine
+  executes only one remove per captured unified index. Repeated Fabric callbacks
+  therefore cannot delete the element that shifts into an already-removed index.
+
 ## [1.28.150] - 2026-12-20
 
 ### Fixed

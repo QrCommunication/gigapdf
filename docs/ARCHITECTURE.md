@@ -268,7 +268,10 @@ documents/versions).
   deselects an active text object before emitting `object:removed`. Paragraph and
   OCR edit sessions are sealed instead of restoring their source runs; the OCR
   preview mask is removed and each source element is forwarded exactly once.
-  This keeps the live canvas, scene graph and subsequent PDF bake in sync.
+  The operations queue and engine also deduplicate repeated deletes by page
+  element and captured unified index, preventing index shifts from removing a
+  neighbouring element. This keeps the live canvas, scene graph and subsequent
+  PDF bake in sync.
 - **Vector restyle** (fill/stroke/width/dash **and opacity**) is baked in place
   via `setPathStyle`; image/element opacity via `setElementOpacity` (both use a
   page `/ExtGState`). Shapes are excluded from the background raster

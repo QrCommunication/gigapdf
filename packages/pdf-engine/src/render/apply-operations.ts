@@ -1022,8 +1022,17 @@ export async function applyOperations(
       // image, shape) carries the unified index `removeElement` accepts; a remove
       // only invalidates HIGHER unified indexes, which have already been processed,
       // so a lower (not-yet-removed) index is never disturbed.
-      removeOps.sort((a, b) => b.index - a.index); // descending unified
-      for (const ip of removeOps) {
+      // A repeated remove for one captured index must run only once. Applying it
+      // twice would remove the element that shifts INTO that index after the
+      // first deletion (the caller bug is still reported by the warning above).
+      const seenRemoveIndexes = new Set<number>();
+      const uniqueRemoveOps = removeOps.filter((ip) => {
+        if (seenRemoveIndexes.has(ip.index)) return false;
+        seenRemoveIndexes.add(ip.index);
+        return true;
+      });
+      uniqueRemoveOps.sort((a, b) => b.index - a.index); // descending unified
+      for (const ip of uniqueRemoveOps) {
         try {
           if (inPlaceHandle._doc.removeElement(page, ip.index)) inPlaceRemoved++;
         } catch (err) {

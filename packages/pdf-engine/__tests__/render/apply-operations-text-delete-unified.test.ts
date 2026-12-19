@@ -149,6 +149,22 @@ describe('applyOperations — text delete maps text-relative index to unified', 
     expect(after.paths.length).toBe(1); // one shape gone, one remains
   }, 120_000);
 
+  it('deduplicates repeated deletes so the next run is not removed after index shifting', async () => {
+    const bytes = await buildMixed(['image', 'Alpha', 'Beta', 'Delta']);
+    const { text } = await readIndexes(bytes);
+    const beta = text.find((t) => t.content === 'Beta')!;
+
+    const res = await applyOperations(bytes, [
+      textDelete(beta.textIndex),
+      textDelete(beta.textIndex),
+    ]);
+    expect(res.inPlaceRemoved).toBe(1);
+
+    const after = await readIndexes(res.bytes);
+    expect(after.text.map((t) => t.content)).toEqual(['Alpha', 'Delta']);
+    expect(after.images.length).toBe(1);
+  }, 120_000);
+
   it('stable replace + delete on a mixed page: replace hits the right run, delete the right run', async () => {
     const bytes = await buildMixed(['image', 'shape', 'Alpha', 'Beta', 'Delta']);
     const { text } = await readIndexes(bytes);

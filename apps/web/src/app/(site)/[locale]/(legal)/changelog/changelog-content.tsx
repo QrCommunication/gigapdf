@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.151",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Repeated delete operations can no longer remove neighbouring text after engine indexes shift. The editor queue and PDF engine now deduplicate deletes for the same source element.",
+      },
+    ],
+  },
+  {
     version: "1.28.150",
     date: "2026-12-20",
     type: "patch",
