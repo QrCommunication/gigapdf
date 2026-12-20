@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.170",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint double strike now survives editable-model and PPTX/DOCX round-trips as dstrike with a single-strike fallback. Direct PDF output retains its existing single-line visual fallback.",
+      },
+    ],
+  },
+  {
     version: "1.28.169",
     date: "2026-12-20",
     type: "patch",

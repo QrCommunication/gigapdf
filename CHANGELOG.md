@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.170] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint double strike survives editable round-trips.** Library 0.126.91
+  preserves `dblStrike` as `CharStyle.dstrike` with a single-strike fallback, so
+  model-based PPTX/DOCX exports re-emit it. Direct PDF retains its single-line
+  visual fallback for this style.
+
 ## [1.28.169] - 2026-12-20
 
 ### Fixed
