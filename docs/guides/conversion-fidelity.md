@@ -138,6 +138,8 @@ editor, dashboard tools and server routes.
   glyph shrink, and numeric ODF positions re-import as point displacements.
   Model HTML/PDF output applies the same offset or its categorical fallback;
   HTML point and percentage `vertical-align` values survive editable re-import.
+  Non-finite PPTX run-size overrides retain the inherited size and finite
+  baseline/autofit geometry in both editable and direct-PDF conversion.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

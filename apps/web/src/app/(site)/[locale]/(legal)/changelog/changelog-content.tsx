@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.176",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed PowerPoint font sizes no longer poison conversion geometry. Non-finite run-size overrides now retain inherited font sizes and finite baseline/autofit geometry in editable and direct-PDF conversion.",
+      },
+    ],
+  },
+  {
     version: "1.28.175",
     date: "2026-12-20",
     type: "patch",
