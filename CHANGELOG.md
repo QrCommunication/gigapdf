@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.175] - 2026-12-20
+
+### Fixed
+
+- **HTML and PDF preserve exact model baseline offsets.** Library 0.126.96
+  applies `baseline_shift_pt` through semantic HTML and PDF output, retaining
+  categorical super/subscript fallbacks when needed. HTML-to-model import now
+  preserves point and percentage `vertical-align` declarations as signed point
+  displacements, closing the editable HTML round-trip.
+
 ## [1.28.174] - 2026-12-20
 
 ### Fixed

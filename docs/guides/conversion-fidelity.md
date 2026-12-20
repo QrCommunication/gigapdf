@@ -136,6 +136,8 @@ editor, dashboard tools and server routes.
   inherited font sizes and autofit; direct PDF and PPTX/DOCX exports keep it.
   ODT/ODP exports also re-emit the exact numeric `style:text-position` with no
   glyph shrink, and numeric ODF positions re-import as point displacements.
+  Model HTML/PDF output applies the same offset or its categorical fallback;
+  HTML point and percentage `vertical-align` values survive editable re-import.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

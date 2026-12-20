@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.175",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Model-to-HTML and model-to-PDF conversion now preserves exact baseline offsets, while HTML-to-model import retains point and percentage vertical-align values through editable round-trips.",
+      },
+    ],
+  },
+  {
     version: "1.28.174",
     date: "2026-12-20",
     type: "patch",
