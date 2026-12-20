@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.162",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint ordered lists now preserve their starting number in the editable model and direct PDF output, including decimal, alphabetic and Roman numbering, inherited starts and explicit restarts.",
+      },
+    ],
+  },
+  {
     version: "1.28.161",
     date: "2026-12-20",
     type: "patch",

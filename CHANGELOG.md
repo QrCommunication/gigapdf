@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.162] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint ordered lists keep their authored starting number.** Library
+  0.126.83 carries `buAutoNum@startAt` into editable `List.start` values and
+  direct PDF decimal/alpha/roman counters, including inherited declarations and
+  explicit restarts. Omitted values continue numbering; accepted starts are
+  bounded to 1…1,000,000 for bounded marker generation.
+
 ## [1.28.161] - 2026-12-20
 
 ### Fixed
