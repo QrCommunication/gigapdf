@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.166",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint placeholders now inherit paragraph alignment, indentation, spacing, line-height and right-to-left direction from slide layouts and masters in editable and direct-PDF conversion. Direct and shape-level declarations remain authoritative.",
+      },
+    ],
+  },
+  {
     version: "1.28.165",
     date: "2026-12-20",
     type: "patch",

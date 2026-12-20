@@ -125,6 +125,7 @@ editor, dashboard tools and server routes.
   point spacing, proportional or fixed leading and RTL direction; authored and
   bullet-marker indents are combined. The shape's own `a:lstStyle` also supplies
   missing paragraph formatting in both paths, with field-level direct overrides.
+  Layout/master placeholders and master text styles provide the remaining defaults.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.
