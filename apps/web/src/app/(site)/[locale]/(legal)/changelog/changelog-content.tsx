@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.161",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint shape-level list styles now override inherited layout and master bullets in both editable and direct-PDF conversion. Explicit paragraph settings and no-bullet declarations remain authoritative.",
+      },
+    ],
+  },
+  {
     version: "1.28.160",
     date: "2026-12-20",
     type: "patch",

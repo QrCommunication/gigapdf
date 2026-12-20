@@ -114,8 +114,8 @@ editor, dashboard tools and server routes.
   including XOR and MicroType Express compression, retain the same resources;
   malformed input fails closed and run-length expansion is bounded to 256 MiB.
   PPTX selects the closest available faces for its four regular/bold/italic slots.
-- PPTX placeholder paragraphs inherit missing bullet declarations through the
-  layout/master chain for all nine levels. Layout entries win per level, master
+- PPTX placeholder paragraphs resolve missing bullet declarations through the
+  shape's own list style, then the layout/master chain for all nine levels. Layout entries win per level, master
   title/body/other text styles provide fallbacks, and direct bullet declarations
   or `buNone` remain authoritative. Direct PDF rendering applies the same
   inherited placeholder box when the slide shape has no usable transform.
