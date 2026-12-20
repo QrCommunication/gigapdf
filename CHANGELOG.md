@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.171] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint double strike is painted correctly in direct PDF.** Library
+  0.126.92 emits two separated vector rules instead of the single-line fallback.
+  HTML double line-through declarations are also supported and imported back as
+  `CharStyle.dstrike`.
+
 ## [1.28.170] - 2026-12-20
 
 ### Fixed

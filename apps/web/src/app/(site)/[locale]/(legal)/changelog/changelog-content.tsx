@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.171",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint double strike now renders as two actual vector rules in direct PDF output instead of a single-line fallback. HTML double line-through declarations are also supported and recovered as dstrike.",
+      },
+    ],
+  },
+  {
     version: "1.28.170",
     date: "2026-12-20",
     type: "patch",
