@@ -113,7 +113,7 @@ mkdir -p /var/lib/gigapdf/documents
 mkdir -p /var/lib/gigapdf/fastembed-cache
 # Host-side OCR engine (gigapdf-ocr-rten): the prebuilt `ocr_serve` binary lives in
 # /opt/gigapdf/bin and the ~250 MB .rten model set in /var/lib/gigapdf/rten-models;
-# both are fetched from the lib's "ocr-rten-v1" release asset by deploy/redeploy.sh.
+# both are fetched from the lib's "ocr-rten-v2" release asset by deploy/redeploy.sh.
 mkdir -p /opt/gigapdf/bin
 mkdir -p /var/lib/gigapdf/rten-models
 mkdir -p /var/log/gigapdf

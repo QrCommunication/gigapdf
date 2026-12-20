@@ -161,6 +161,15 @@ sleep 5
 systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr
 ```
 
+### Mise à jour du moteur OCR natif
+
+Les scripts `deploy/deploy.sh`, `deploy/server-deploy.sh` et
+`deploy/ploi/install-ocr-engine.sh` consomment `ocr-rten-v2`. Ils comparent
+l’empreinte du manifeste SHA-256 complet (binaire + modèles), donc une release qui
+ne change que le binaire est bien installée. Sur la page DIETRICH dense de 151
+lignes, le modèle Latin produit exactement le même NDJSON en 6,66 s au lieu de
+177,53 s.
+
 ---
 
 ## Versions affichées dans l’application

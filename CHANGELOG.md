@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.152] - 2026-12-20
+
+### Performance
+
+- **Native OCR is 26.6× faster on the dense DIETRICH scan.** Release
+  `ocr-rten-v2` uses speed-optimized RTen code, reducing the 151-line Latin page
+  from 177.53 s to 6.66 s with identical NDJSON output. Deployment manifests now
+  fingerprint both binary and models so binary-only releases are never skipped.
+
 ## [1.28.151] - 2026-12-20
 
 ### Fixed

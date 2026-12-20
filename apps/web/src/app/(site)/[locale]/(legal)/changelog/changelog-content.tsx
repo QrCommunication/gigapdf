@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.152",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Native OCR now processes the dense 151-line DIETRICH page in 6.66 seconds instead of 177.53 seconds with identical recognition output. Deployments also detect binary-only OCR updates reliably.",
+      },
+    ],
+  },
+  {
     version: "1.28.151",
     date: "2026-12-20",
     type: "patch",

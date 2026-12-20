@@ -254,14 +254,14 @@ run_migrations() { # $1=release dir — BEFORE the switch (schema must be forwar
 OCR_CHANGED=0
 fetch_ocr() {
   section "Fetching OCR engine (gigapdf-ocr-rten) into shared/bin"
-  local rel_url="https://github.com/QrCommunication/gigapdf-lib/releases/download/ocr-rten-v1"
+  local rel_url="https://github.com/QrCommunication/gigapdf-lib/releases/download/ocr-rten-v2"
   local ocr_bin="$SHARED/bin/ocr_serve"
   local models_root="/var/lib/gigapdf/rten-models"
   sudo mkdir -p "$models_root"
   local tmp; tmp=$(mktemp -d)
   if curl -fsSL -o "$tmp/gigapdf-ocr.sha256" "$rel_url/gigapdf-ocr.sha256"; then
     local newsha marker
-    newsha=$(grep "gigapdf-ocr-models.tar.gz" "$tmp/gigapdf-ocr.sha256" | awk '{print $1}')
+    newsha=$(sha256sum "$tmp/gigapdf-ocr.sha256" | awk '{print $1}')
     marker="$models_root/.asset-sha"
     if [ ! -x "$ocr_bin" ] || [ ! -d "$models_root/models" ] || [ "$(cat "$marker" 2>/dev/null)" != "$newsha" ]; then
       echo "  fetching OCR binary + models (~250MB) …"

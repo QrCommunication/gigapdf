@@ -216,14 +216,15 @@ done
 # STEP 11 — Fetch host-side OCR engine (idempotent)
 # ===========================================================================
 log_step "11/14 Checking OCR engine..."
-OCR_REL="https://github.com/QrCommunication/gigapdf-lib/releases/download/ocr-rten-v1"
+OCR_REL="https://github.com/QrCommunication/gigapdf-lib/releases/download/ocr-rten-v2"
 OCR_BIN="$APP_DIR/bin/ocr_serve"
 OCR_MODELS_ROOT="/var/lib/gigapdf/rten-models"
 sudo mkdir -p "$APP_DIR/bin" "$OCR_MODELS_ROOT"
 
 OCR_TMP="$(mktemp -d)"
+OCR_CHANGED=0
 if curl -fsSL -o "$OCR_TMP/gigapdf-ocr.sha256" "$OCR_REL/gigapdf-ocr.sha256" 2>/dev/null; then
-  OCR_NEWSHA="$(grep "gigapdf-ocr-models.tar.gz" "$OCR_TMP/gigapdf-ocr.sha256" | awk '{print $1}')"
+  OCR_NEWSHA="$(sha256sum "$OCR_TMP/gigapdf-ocr.sha256" | awk '{print $1}')"
   OCR_MARKER="$OCR_MODELS_ROOT/.asset-sha"
   if [ ! -x "$OCR_BIN" ] || [ ! -d "$OCR_MODELS_ROOT/models" ] || [ "$(cat "$OCR_MARKER" 2>/dev/null)" != "$OCR_NEWSHA" ]; then
     log_info "  Downloading OCR binary + models (~250MB)..."
@@ -235,6 +236,7 @@ if curl -fsSL -o "$OCR_TMP/gigapdf-ocr.sha256" "$OCR_REL/gigapdf-ocr.sha256" 2>/
     sudo tar xzf "$OCR_TMP/gigapdf-ocr-models.tar.gz" -C "$OCR_MODELS_ROOT"
     sudo chown -R "$DEPLOY_USER:$DEPLOY_USER" "$OCR_MODELS_ROOT"
     echo "$OCR_NEWSHA" | sudo tee "$OCR_MARKER" >/dev/null
+    OCR_CHANGED=1
     log_info "  OCR engine updated."
   else
     log_info "  OCR engine up-to-date."
@@ -291,7 +293,7 @@ if ! $WEB_ONLY; then
 fi
 
 # --- 13b-bis. OCR engine ---
-if ! $WEB_ONLY; then
+if ! $WEB_ONLY || [ "$OCR_CHANGED" -eq 1 ]; then
   sudo systemctl restart gigapdf-ocr
   log_info "gigapdf-ocr restarted."
 fi

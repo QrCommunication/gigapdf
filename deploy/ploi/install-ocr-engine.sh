@@ -15,7 +15,7 @@
 # Échoue (code ≠ 0) si l'empreinte ne correspond pas ou si /health ne répond pas.
 set -euo pipefail
 
-RELEASE_URL="https://github.com/QrCommunication/gigapdf-lib/releases/download/ocr-rten-v1"
+RELEASE_URL="https://github.com/QrCommunication/gigapdf-lib/releases/download/ocr-rten-v2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 ENV_FILE="$APP_DIR/.env"

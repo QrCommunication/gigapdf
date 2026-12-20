@@ -141,7 +141,11 @@ documents/versions).
   completed patch back into it so overlapping lines cannot restore old glyphs. The
   manual-edit preview samples the actual ink and uses the same bundled font family,
   weight, italic style and colour as the final PDF; typeface selection is user-adjustable
-  because scans carry no reliable font metadata.
+  because scans carry no reliable font metadata. The speed-optimized `ocr-rten-v2`
+  native server processes the dense 151-line DIETRICH page in 6.66 seconds instead
+  of 177.53 seconds, with identical NDJSON text, boxes, confidences and ordering.
+  Deployment tracks the full checksum manifest so binary-only releases cannot be
+  hidden behind an unchanged model archive.
 
 ### Frontend (Next.js)
 - Web App: Main editor UI and user dashboard.
