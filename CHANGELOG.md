@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.163] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint paragraph layout survives direct PDF conversion.** Library
+  0.126.84 retains `a:pPr` alignment, left/first-line indents, point spacing,
+  proportional or fixed leading and right-to-left direction in the direct HTML/PDF
+  renderer, matching the editable model. Authored indents and bullet-marker
+  indents are combined instead of one silently replacing the other.
+
 ## [1.28.162] - 2026-12-20
 
 ### Fixed

@@ -120,7 +120,10 @@ editor, dashboard tools and server routes.
   or `buNone` remain authoritative. Ordered `startAt` values survive in
   `List.start` and direct PDF counters, including explicit restarts (bounded to
   1…1,000,000). Direct PDF rendering applies the same
-  inherited placeholder box when the slide shape has no usable transform.
+  inherited placeholder box when the slide shape has no usable transform. Direct
+  HTML/PDF paragraphs also retain `a:pPr` alignment, left/first-line indents,
+  point spacing, proportional or fixed leading and RTL direction; authored and
+  bullet-marker indents are combined.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

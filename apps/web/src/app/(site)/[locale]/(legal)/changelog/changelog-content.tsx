@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.163",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Direct PowerPoint PDF conversion now preserves paragraph alignment, indentation, spacing, line-height and right-to-left direction. Authored indents and bullet-marker indents are combined to match the editable document model.",
+      },
+    ],
+  },
+  {
     version: "1.28.162",
     date: "2026-12-20",
     type: "patch",
