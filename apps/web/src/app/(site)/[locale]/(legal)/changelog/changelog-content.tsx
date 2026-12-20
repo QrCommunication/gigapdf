@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.167",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Sparse PowerPoint layout overrides no longer erase master paragraph formatting. Layout, master and master text-style properties now merge field by field, including self-closing level entries, in editable and direct-PDF conversion.",
+      },
+    ],
+  },
+  {
     version: "1.28.166",
     date: "2026-12-20",
     type: "patch",
