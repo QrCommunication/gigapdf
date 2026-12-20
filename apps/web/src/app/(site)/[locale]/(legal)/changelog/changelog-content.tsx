@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.177",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed PowerPoint spacing, kerning and autofit no longer collapse text. Non-finite values now retain inherited spacing/kerning and finite size/baseline geometry in editable and direct-PDF conversion.",
+      },
+    ],
+  },
+  {
     version: "1.28.176",
     date: "2026-12-20",
     type: "patch",

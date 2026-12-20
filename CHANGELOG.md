@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.177] - 2026-12-20
+
+### Fixed
+
+- **Malformed PowerPoint spacing, kerning and autofit no longer collapse text.**
+  Library 0.126.98 rejects non-finite `a:rPr@spc`, `a:rPr@kern` and
+  `a:normAutofit@fontScale` values, retaining inherited spacing/kerning and
+  finite size/baseline geometry in editable-model and direct-PDF imports.
+
 ## [1.28.176] - 2026-12-20
 
 ### Fixed
