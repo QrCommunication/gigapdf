@@ -134,6 +134,8 @@ editor, dashboard tools and server routes.
   through editable round-trips and character-default cascades. PPTX
   `a:rPr@baseline` preserves its magnitude as `baseline_shift_pt`, rescaled by
   inherited font sizes and autofit; direct PDF and PPTX/DOCX exports keep it.
+  ODT/ODP exports also re-emit the exact numeric `style:text-position` with no
+  glyph shrink, and numeric ODF positions re-import as point displacements.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

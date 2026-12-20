@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.174",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "OpenDocument text and presentations now preserve exact numeric baseline positions through ODT/ODP export and editable re-import, without shrinking the authored glyphs or falling back to categorical offsets.",
+      },
+    ],
+  },
+  {
     version: "1.28.173",
     date: "2026-12-20",
     type: "patch",

@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.174] - 2026-12-20
+
+### Fixed
+
+- **OpenDocument baseline offsets keep their exact magnitude.** Library 0.126.95
+  emits precise numeric `style:text-position` percentages in ODT/ODP instead of
+  collapsing positioned runs to `super 58%` or `sub 58%`, preserves the authored
+  glyph scale, and resolves numeric ODF positions back to `baseline_shift_pt`
+  during editable re-import.
+
 ## [1.28.173] - 2026-12-20
 
 ### Fixed
