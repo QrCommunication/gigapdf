@@ -114,6 +114,10 @@ editor, dashboard tools and server routes.
   including XOR and MicroType Express compression, retain the same resources;
   malformed input fails closed and run-length expansion is bounded to 256 MiB.
   PPTX selects the closest available faces for its four regular/bold/italic slots.
+- PPTX placeholder paragraphs inherit missing bullet declarations through the
+  layout/master chain for all nine levels. Layout entries win per level, master
+  title/body/other text styles provide fallbacks, and direct bullet declarations
+  or `buNone` remain authoritative.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

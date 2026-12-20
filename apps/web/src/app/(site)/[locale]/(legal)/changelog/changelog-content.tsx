@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.159",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint bullets inherited from slide layouts and masters now survive conversion across all nine levels. Custom markers and continuous numbering appear in both the editable model and direct PDF output, while explicit no-bullet paragraphs stay plain.",
+      },
+    ],
+  },
+  {
     version: "1.28.158",
     date: "2026-12-20",
     type: "patch",

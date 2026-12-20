@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.159] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint bullets survive placeholder inheritance.** Library 0.126.80
+  resolves missing declarations through layout/master placeholders and master
+  text styles across all nine levels, with layout priority and explicit `buNone`
+  overrides. The editable model and direct PDF conversion now retain the same
+  custom bullets and continuous numbering instead of flattening every paragraph.
+
 ## [1.28.158] - 2026-12-20
 
 ### Security
