@@ -141,7 +141,9 @@ editor, dashboard tools and server routes.
   Non-finite PPTX run-size overrides retain the inherited size and finite
   baseline/autofit geometry in both editable and direct-PDF conversion.
   Non-finite spacing, kerning and autofit-scale values likewise retain inherited
-  spacing/kerning and finite size/baseline geometry.
+  spacing/kerning and finite size/baseline geometry. Non-finite paragraph
+  indents, point/percentage spacing and line heights retain inherited
+  shape/layout/master properties and finite PDF geometry.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

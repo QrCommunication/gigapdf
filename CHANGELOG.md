@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.178] - 2026-12-20
+
+### Fixed
+
+- **Malformed PowerPoint paragraph properties no longer displace or drop text.**
+  Library 0.126.99 rejects non-finite indents, point/percentage spacing and line
+  heights, retaining inherited shape/layout/master properties and finite
+  editable-model/direct-PDF geometry.
+
 ## [1.28.177] - 2026-12-20
 
 ### Fixed

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.178",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed PowerPoint paragraph properties no longer displace or drop text. Non-finite indents, spacing and line heights now retain inherited shape/layout/master properties and finite geometry in editable and direct-PDF conversion.",
+      },
+    ],
+  },
+  {
     version: "1.28.177",
     date: "2026-12-20",
     type: "patch",
