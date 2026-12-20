@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.153] - 2026-12-20
+
+### Performance
+
+- **OCR-generated documents no longer trigger quadratic alt reconstruction.**
+  Library 0.126.74 returns null alts directly for untagged images without authored
+  descriptions. DIETRICH editable page-1 extraction drops from 4.54 s to 0.161 s;
+  all 13 pages extract in 1.095 s with identical image bytes and metadata.
+
 ## [1.28.152] - 2026-12-20
 
 ### Performance

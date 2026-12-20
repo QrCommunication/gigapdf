@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.153",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "OCR-generated documents now skip unnecessary alternate-text reconstruction. DIETRICH editable image extraction drops from 4.54 seconds to 0.161 seconds on page 1 and completes all 13 pages in 1.095 seconds with identical image data.",
+      },
+    ],
+  },
+  {
     version: "1.28.152",
     date: "2026-12-20",
     type: "patch",

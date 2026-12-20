@@ -132,7 +132,11 @@ documents/versions).
   generation-aware queue, keeping PDF downloads and synchronous WASM parses
   strictly sequential instead of overloading the Next.js server.
   Image-element alternate texts are resolved in one batch per page, avoiding a
-  whole-document block reconstruction for every returned placement.
+  whole-document block reconstruction for every returned placement. Untagged
+  documents with no session-authored descriptions skip that reconstruction and
+  return null alts directly. Library 0.126.74 extracts DIETRICH editable page 1
+  in 0.161 seconds instead of 4.54 seconds and all 13 pages in 1.095 seconds,
+  with identical image bytes, geometry and metadata.
   Initial editable OCR reconstructs line
   backgrounds from four robust median half-profile colours, restoring long uniform
   form rules directly so glyph pixels cannot become opaque rectangles or streaks.
