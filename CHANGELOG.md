@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.154] - 2026-12-20
+
+### Fixed
+
+- **PDF → PPTX → PDF preserves source paint order.** Fully keyed reconstructed
+  pages emit backgrounds, text and vectors in their original z-order. Masked
+  titles and duplicate card labels return to the intended appearance; on the
+  14-page pitch deck, page 4's changed pixel area drops from 28.69% to 4.33%.
+- **Inter punctuation and Material trend arrows survive conversion and canvas
+  rendering.** Documented private-use case glyphs and single arrows decode to base
+  Unicode, preventing tofu in Office exports. Material trending icons fall back
+  to `↘`, `→` and `↗`. Rebuilt Web fonts expose both the original private-use
+  slot and its normalized alias so existing canvas sessions remain compatible.
+
 ## [1.28.153] - 2026-12-20
 
 ### Performance

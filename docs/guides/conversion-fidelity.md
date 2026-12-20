@@ -100,7 +100,16 @@ editor, dashboard tools and server routes.
   subsets still only provide their recovered glyphs; this does not by itself make
   reflow or pagination pixel-perfect.
 - Positioned PDF text retains its source line breaks without automatic rewrapping.
-  Baseline multi-page TIFF input produces one model/PDF page per IFD with distinct
+- PDF-to-PPTX page fallback preserves source paint order when every positioned
+  block has a `paint_order` key. Reading order stays unchanged; full-slide
+  backgrounds no longer cover later titles. Mixed-key and authored slides retain
+  their model order.
+- Inter's documented private-use case punctuation and single arrows decode to
+  their base Unicode characters for extraction and Office conversion. Rebuilt Web
+  fonts retain both the original private-use slots and the normalized aliases.
+  Material trending icons use `↘`, `→` and `↗` fallbacks without losing the
+  original icon mappings in Web fonts.
+- Baseline multi-page TIFF input produces one model/PDF page per IFD with distinct
   PNG resources and per-page dimensions, bounded checked decoding and cycle guards.
   Identical images share one PDF object, and opaque JPEG images retain their
   original compressed bytes rather than being expanded into raw rasters. Direct

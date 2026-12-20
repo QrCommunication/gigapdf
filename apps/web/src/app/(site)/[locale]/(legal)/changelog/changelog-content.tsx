@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.154",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PDF to PowerPoint round-trips now preserve source paint order. Full-slide backgrounds no longer hide later titles, and previously duplicated card labels render once.",
+      },
+      {
+        type: "fix",
+        description:
+          "Inter case-sensitive punctuation and Material trending arrows now survive text extraction and Office conversion without tofu. Canvas fonts retain legacy private-use glyphs alongside their normalized Unicode aliases.",
+      },
+    ],
+  },
+  {
     version: "1.28.153",
     date: "2026-12-20",
     type: "patch",
