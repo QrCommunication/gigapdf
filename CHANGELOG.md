@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.158] - 2026-12-20
+
+### Security
+
+- **Dependency audits are clean in both repositories.** Vite 8.3.7 closes the
+  network-exposed development-server RCE. Patched semver 6.3.2/7.8.6 releases
+  remove range-parsing ReDoS, while react-native-svg 15.16.2 with css-select
+  7.0.0/css-what 8.1.0 fixes selector injection and stack exhaustion. Library
+  0.126.79 carries the same Vite fix; Node 20.19.0 is now the documented minimum.
+  Application and SDK audits report zero vulnerabilities, and the real Android
+  Expo bundle validates the upgraded mobile selector path.
+
 ## [1.28.157] - 2026-12-20
 
 ### Fixed

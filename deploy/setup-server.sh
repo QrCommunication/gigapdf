@@ -54,9 +54,9 @@ apt install -y \
     logrotate
 
 # =============================================================================
-# 3. Install Node.js 20 LTS
+# 3. Install Node.js 20 LTS (20.19+ required)
 # =============================================================================
-log_info "Installing Node.js 20..."
+log_info "Installing Node.js 20.19+..."
 if ! command -v node &> /dev/null; then
     curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
     apt install -y nodejs

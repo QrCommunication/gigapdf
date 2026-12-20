@@ -16,7 +16,7 @@ The main Next.js 16 web application for GigaPDF - a professional PDF editor SaaS
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 20.19+
 - pnpm 9+
 - PostgreSQL database
 

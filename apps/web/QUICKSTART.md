@@ -4,7 +4,7 @@ Get the GigaPDF web application up and running in 5 minutes.
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 20.19+
 - pnpm 9+
 - PostgreSQL running locally or remotely
 

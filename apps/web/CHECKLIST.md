@@ -4,7 +4,7 @@ Use this checklist to ensure everything is properly set up.
 
 ## Pre-Setup
 
-- [ ] Node.js 20+ installed (`node --version`)
+- [ ] Node.js 20.19+ installed (`node --version`)
 - [ ] pnpm 9+ installed (`pnpm --version`)
 - [ ] PostgreSQL installed and running
 - [ ] Git installed

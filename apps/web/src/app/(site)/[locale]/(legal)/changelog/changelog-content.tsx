@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.158",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "Development tooling now uses Vite 8.3.7 with the patched resolver, closing remote code execution when a Vite server is exposed to the network. Node 20.19 or newer is required.",
+      },
+      {
+        type: "security",
+        description:
+          "Patched semver and mobile SVG selector dependencies remove denial-of-service and CSS-injection risks. Both dependency audits now report zero vulnerabilities.",
+      },
+    ],
+  },
+  {
     version: "1.28.157",
     date: "2026-12-20",
     type: "patch",
