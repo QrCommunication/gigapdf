@@ -123,7 +123,8 @@ editor, dashboard tools and server routes.
   inherited placeholder box when the slide shape has no usable transform. Direct
   HTML/PDF paragraphs also retain `a:pPr` alignment, left/right/first-line indents,
   point spacing, proportional or fixed leading and RTL direction; authored and
-  bullet-marker indents are combined.
+  bullet-marker indents are combined. The shape's own `a:lstStyle` also supplies
+  missing paragraph formatting in both paths, with field-level direct overrides.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

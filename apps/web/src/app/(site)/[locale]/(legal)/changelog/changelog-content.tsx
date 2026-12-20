@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.165",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint shape-level list styles now preserve paragraph alignment, indentation, spacing, line-height and right-to-left direction in editable and direct-PDF conversion. Direct paragraph properties override only the fields they declare.",
+      },
+    ],
+  },
+  {
     version: "1.28.164",
     date: "2026-12-20",
     type: "patch",

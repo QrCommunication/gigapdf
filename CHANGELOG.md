@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.165] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint shape-level paragraph formatting survives conversion.** Library
+  0.126.86 inherits alignment, indents, spacing, leading and RTL direction from
+  `p:txBody/a:lstStyle` in editable and direct-PDF imports. Direct paragraph
+  properties override individual fields, and self-closing level entries are read.
+
 ## [1.28.164] - 2026-12-20
 
 ### Fixed
