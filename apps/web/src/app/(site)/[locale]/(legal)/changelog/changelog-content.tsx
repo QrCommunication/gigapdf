@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.169",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint shape-level default character properties now survive editable and direct-PDF conversion. The shape, paragraph and run cascade preserves field-level overrides, theme colours, highlights and typefaces.",
+      },
+    ],
+  },
+  {
     version: "1.28.168",
     date: "2026-12-20",
     type: "patch",

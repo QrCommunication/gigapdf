@@ -128,6 +128,7 @@ editor, dashboard tools and server routes.
   Layout/master placeholders and master text styles provide the remaining defaults.
   Sparse layout entries merge field by field instead of replacing the master entry.
   Paragraph `a:defRPr` supplies character defaults with field-level run overrides.
+  Shape level styles provide the next-lower defaults in the same cascade.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.
