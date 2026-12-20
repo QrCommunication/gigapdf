@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.168",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint paragraph default character properties now survive editable and direct-PDF conversion. Runs inherit defRPr formatting with field-level overrides, and runs without rPr no longer reuse stale formatting from previous runs.",
+      },
+    ],
+  },
+  {
     version: "1.28.167",
     date: "2026-12-20",
     type: "patch",

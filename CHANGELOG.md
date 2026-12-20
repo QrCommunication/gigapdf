@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.168] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint paragraph character defaults survive conversion.** Library
+  0.126.89 applies `a:defRPr` in editable and direct-PDF imports with field-level
+  `a:rPr` overrides. Runs without explicit properties start from the paragraph
+  defaults instead of reusing stale formatting from a previous run.
+
 ## [1.28.167] - 2026-12-20
 
 ### Fixed
