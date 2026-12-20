@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.172",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint kerning thresholds now survive editable-model and PPTX/DOCX round-trips as kern_min_pt, including inherited run, paragraph and shape defaults.",
+      },
+    ],
+  },
+  {
     version: "1.28.171",
     date: "2026-12-20",
     type: "patch",

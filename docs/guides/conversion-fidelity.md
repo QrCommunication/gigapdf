@@ -130,7 +130,8 @@ editor, dashboard tools and server routes.
   Paragraph `a:defRPr` supplies character defaults with field-level run overrides.
   Shape level styles provide the next-lower defaults in the same cascade.
   `dblStrike` survives as `dstrike` for model-based re-export; direct PDF paints
-  two separated vector rules.
+  two separated vector rules. PPTX `a:rPr@kern` survives as `kern_min_pt`
+  through editable round-trips and character-default cascades.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

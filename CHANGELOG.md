@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.172] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint kerning thresholds survive editable round-trips.** Library
+  0.126.93 preserves `a:rPr@kern` as `CharStyle.kern_min_pt` through run,
+  paragraph and shape cascades, and model-based PPTX/DOCX exports re-emit it.
+
 ## [1.28.171] - 2026-12-20
 
 ### Fixed
