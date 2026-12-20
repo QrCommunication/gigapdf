@@ -104,6 +104,10 @@ editor, dashboard tools and server routes.
   block has a `paint_order` key. Reading order stays unchanged; full-slide
   backgrounds no longer cover later titles. Mixed-key and authored slides retain
   their model order.
+- Angle-only DrawingML gradients derive an SVG axis centred on the physical
+  source rectangle and extended to its projected corner bounds. This preserves
+  the requested angle and full stop range; explicit DrawingML axes remain
+  authoritative.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

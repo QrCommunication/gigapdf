@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.155] - 2026-12-20
+
+### Fixed
+
+- **Angle-only DrawingML gradients cover the full source rectangle.** Library
+  0.126.76 extends their SVG axis to the projected corner bounds while retaining
+  explicit axes and the requested angle. On pitch-deck page 8, the JB and SD
+  gradient-region differences drop from 50.92% to 41.03% and from 13.56% to
+  8.51%; the purple card remains unchanged.
+
 ## [1.28.154] - 2026-12-20
 
 ### Fixed

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.155",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint gradients defined only by an angle now retain their full colour range across the source shape. Explicit gradient axes and all other conversion behaviour remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.154",
     date: "2026-12-20",
     type: "patch",
