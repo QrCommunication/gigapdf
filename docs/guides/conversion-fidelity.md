@@ -110,8 +110,9 @@ editor, dashboard tools and server routes.
   authoritative.
 - Embedded PDF font programs are carried into PPTX as standard PresentationML
   `.fntdata` parts and read back for model/PDF export, preserving original glyph
-  shapes and metrics offline. Supported raw Office-to-model imports retain the
-  same resources; PowerPoint EOT/MicroType Express compression remains unsupported.
+  shapes and metrics offline. Raw Office imports and PowerPoint EOT containers,
+  including XOR and MicroType Express compression, retain the same resources;
+  malformed input fails closed and run-length expansion is bounded to 256 MiB.
   PPTX selects the closest available faces for its four regular/bold/italic slots.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web

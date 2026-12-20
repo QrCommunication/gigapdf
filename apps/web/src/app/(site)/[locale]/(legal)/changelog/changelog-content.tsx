@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.157",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint presentations now retain fonts embedded as EOT with XOR obfuscation or MicroType Express compression. Original regular, bold and italic glyphs render offline instead of falling back to a substitute font.",
+      },
+      {
+        type: "security",
+        description:
+          "Malformed embedded-font containers fail closed, and decoded run-length expansion is capped at 256 MiB to protect conversion workers.",
+      },
+    ],
+  },
+  {
     version: "1.28.156",
     date: "2026-12-20",
     type: "patch",
