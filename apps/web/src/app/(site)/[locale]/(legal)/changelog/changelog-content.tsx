@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.160",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Direct PowerPoint PDF conversion now places placeholders at their inherited layout or master position and size when the slide has no explicit transform. Editable-model and direct-rendered geometry now agree.",
+      },
+    ],
+  },
+  {
     version: "1.28.159",
     date: "2026-12-20",
     type: "patch",

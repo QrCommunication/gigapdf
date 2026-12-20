@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.160] - 2026-12-20
+
+### Fixed
+
+- **Direct PowerPoint PDF output inherits placeholder geometry.** Library
+  0.126.81 applies the layout/master box when a slide placeholder has no usable
+  transform, matching the editable model. Explicit slide geometry stays
+  authoritative, so inherited bullets and text land at their authored position.
+
 ## [1.28.159] - 2026-12-20
 
 ### Fixed

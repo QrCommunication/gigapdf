@@ -117,7 +117,8 @@ editor, dashboard tools and server routes.
 - PPTX placeholder paragraphs inherit missing bullet declarations through the
   layout/master chain for all nine levels. Layout entries win per level, master
   title/body/other text styles provide fallbacks, and direct bullet declarations
-  or `buNone` remain authoritative.
+  or `buNone` remain authoritative. Direct PDF rendering applies the same
+  inherited placeholder box when the slide shape has no usable transform.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.
