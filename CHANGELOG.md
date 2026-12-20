@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.173] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint baseline offsets keep their exact magnitude.** Library 0.126.94
+  preserves `a:rPr@baseline` as both `vertical_align` and `baseline_shift_pt`,
+  rescales it with inherited font sizes and autofit, paints the exact direct-PDF
+  displacement, and re-emits it through PPTX/DOCX exports without stacking
+  categorical and precise DOCX offsets.
+
 ## [1.28.172] - 2026-12-20
 
 ### Fixed

@@ -131,7 +131,9 @@ editor, dashboard tools and server routes.
   Shape level styles provide the next-lower defaults in the same cascade.
   `dblStrike` survives as `dstrike` for model-based re-export; direct PDF paints
   two separated vector rules. PPTX `a:rPr@kern` survives as `kern_min_pt`
-  through editable round-trips and character-default cascades.
+  through editable round-trips and character-default cascades. PPTX
+  `a:rPr@baseline` preserves its magnitude as `baseline_shift_pt`, rescaled by
+  inherited font sizes and autofit; direct PDF and PPTX/DOCX exports keep it.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.

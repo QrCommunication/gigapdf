@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.173",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint baseline percentages now survive as exact baseline_shift_pt values through inherited sizes, autofit and PPTX/DOCX round-trips, with matching direct-PDF displacement.",
+      },
+    ],
+  },
+  {
     version: "1.28.172",
     date: "2026-12-20",
     type: "patch",
