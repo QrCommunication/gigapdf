@@ -121,7 +121,7 @@ editor, dashboard tools and server routes.
   `List.start` and direct PDF counters, including explicit restarts (bounded to
   1…1,000,000). Direct PDF rendering applies the same
   inherited placeholder box when the slide shape has no usable transform. Direct
-  HTML/PDF paragraphs also retain `a:pPr` alignment, left/first-line indents,
+  HTML/PDF paragraphs also retain `a:pPr` alignment, left/right/first-line indents,
   point spacing, proportional or fixed leading and RTL direction; authored and
   bullet-marker indents are combined.
 - Inter's documented private-use case punctuation and single arrows decode to

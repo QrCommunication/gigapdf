@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.164",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PowerPoint right paragraph indentation now survives both editable-model import and direct PDF conversion. The authored marR value is retained instead of being reset to zero.",
+      },
+    ],
+  },
+  {
     version: "1.28.163",
     date: "2026-12-20",
     type: "patch",

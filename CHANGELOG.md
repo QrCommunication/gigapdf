@@ -33,6 +33,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.164] - 2026-12-20
+
+### Fixed
+
+- **PowerPoint right indentation is preserved.** Library 0.126.85 reads
+  `a:pPr@marR` into editable `ParagraphStyle.indent_right_pt` and applies the
+  same value as `margin-right` in direct HTML/PDF output instead of resetting it
+  to zero.
+
 ## [1.28.163] - 2026-12-20
 
 ### Fixed
