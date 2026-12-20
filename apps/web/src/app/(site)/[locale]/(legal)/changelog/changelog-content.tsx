@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.156",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "PDF to PowerPoint conversion now carries the document's embedded font programs through model and PDF round-trips, preserving original glyphs and metrics offline.",
+      },
+      {
+        type: "fix",
+        description:
+          "Large titles reconstructed from PDFs keep their authored line breaks after font restoration. Smaller labels and body paragraphs retain normal PowerPoint wrapping.",
+      },
+    ],
+  },
+  {
     version: "1.28.155",
     date: "2026-12-20",
     type: "patch",

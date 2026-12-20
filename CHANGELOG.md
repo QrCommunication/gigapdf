@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.156] - 2026-12-20
+
+### Fixed
+
+- **PDF → PPTX preserves embedded fonts and large-title line breaks.** Library
+  0.126.77 carries raw PresentationML font programs through Office/model/PDF
+  round-trips and prevents restored metrics from rewrapping PDF-sourced headings
+  at 20 pt or larger. The 14-page pitch deck keeps its cover title on one line;
+  page 4 improves from 4.78% to 4.45% changed pixels and page 6 from 10.17% to
+  9.75%. PowerPoint-authored EOT/MicroType Express compression remains documented
+  as unsupported.
+
 ## [1.28.155] - 2026-12-20
 
 ### Fixed

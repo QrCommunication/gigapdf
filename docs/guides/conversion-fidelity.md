@@ -108,6 +108,11 @@ editor, dashboard tools and server routes.
   source rectangle and extended to its projected corner bounds. This preserves
   the requested angle and full stop range; explicit DrawingML axes remain
   authoritative.
+- Embedded PDF font programs are carried into PPTX as standard PresentationML
+  `.fntdata` parts and read back for model/PDF export, preserving original glyph
+  shapes and metrics offline. Supported raw Office-to-model imports retain the
+  same resources; PowerPoint EOT/MicroType Express compression remains unsupported.
+  PPTX selects the closest available faces for its four regular/bold/italic slots.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.
