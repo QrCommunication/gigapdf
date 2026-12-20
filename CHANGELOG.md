@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.179] - 2026-12-20
+
+### Fixed
+
+- **Malformed Office geometry no longer drops PowerPoint content.** Library
+  0.127.0 rejects non-finite EMU positions/extents and PPTX simple/group
+  rotations, using finite fallbacks while preserving valid frames and rotations.
+
 ## [1.28.178] - 2026-12-20
 
 ### Fixed

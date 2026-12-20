@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.179",
+    date: "2026-12-20",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed Office geometry no longer drops PowerPoint content. Non-finite EMU positions, extents and rotations now use finite fallbacks while valid shape frames and rotations remain unchanged.",
+      },
+    ],
+  },
+  {
     version: "1.28.178",
     date: "2026-12-20",
     type: "patch",
