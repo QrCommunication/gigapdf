@@ -388,13 +388,16 @@ Two gaps remain, both measured:
   leaves the text illegible, and the intermediate HTML is **correct** (`ÉLÈVE`
   with `font-family:'Times New Roman'`, no garbled text anywhere in the body).
   A fourth variant — coverage evaluated against the font program **embedded in
-  the document** (`Document::embedded_font_covers`, exposing the private
-  `embedded_truetype`) — is refuted too: the embedded program does carry the
-  glyphs, so the garbling is not a coverage problem at all. All four changes were
-  reverted rather than shipped, since they alter font selection without evidence
-  of benefit. The remaining suspects are the transformation between the layout
-  fragments and `add_text`, and the possibility that the garbled glyphs come from
-  a different element than the `<a:t>` runs inspected.
+  the document** — is refuted too: the embedded program does carry the glyphs.
+  All four changes were reverted rather than shipped.
+  **The cause is now isolated**: rendering the very same slide HTML **without**
+  the 21 embedded font programs produces legible text (`NOM ET PRENOM DE L'ELÉVE`),
+  while rendering it **with** them produces the mojibake. So the fault is in the
+  embedded font programs themselves — their cmap returns a glyph id that does not
+  match the glyph actually drawn (the coverage checks pass because a glyph id is
+  returned). The fix belongs in the font path: either the PPTX export that writes
+  `ppt/fonts/*.fntdata`, or the import that decodes it (`decode_pptx_font_program`
+  / `embed_font_exact`) — the cmap and the glyph order disagree.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
