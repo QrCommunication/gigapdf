@@ -33,6 +33,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.180] - 2026-12-21
+
+### Fixed
+
+- **Malformed Word measurements no longer crash direct-PDF conversion.**
+  Library 0.127.1 rejects non-finite TWIP values, retaining finite page,
+  paragraph, tab and table defaults.
+
 ## [1.28.179] - 2026-12-20
 
 ### Fixed

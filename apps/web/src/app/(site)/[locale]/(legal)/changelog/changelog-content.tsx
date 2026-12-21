@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.180",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed Word measurements no longer crash direct-PDF conversion. Non-finite TWIP values now retain finite page, paragraph, tab and table defaults.",
+      },
+    ],
+  },
+  {
     version: "1.28.179",
     date: "2026-12-20",
     type: "patch",
