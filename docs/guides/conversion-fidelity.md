@@ -398,6 +398,12 @@ Two gaps remain, both measured:
   returned). The fix belongs in the font path: either the PPTX export that writes
   `ppt/fonts/*.fntdata`, or the import that decodes it (`decode_pptx_font_program`
   / `embed_font_exact`) — the cmap and the glyph order disagree.
+  Two suspects are already ruled out by reading the code: `decode_pptx_font_program`
+  only treats a part as EOT when its first four bytes equal its own length (a plain
+  sfnt passes through untouched), and `TrueTypeFont::subset` preserves glyph ids
+  (it truncates the glyph table rather than renumbering). What is left is how
+  `embed_font_exact` builds the PDF font object from the program, and what the PPTX
+  export actually writes into each `.fntdata` part.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
