@@ -319,6 +319,31 @@ succeed; closing the editor aborts the in-flight request.
   the WASM instance can hold. Rendering it would need a chunked/streamed sheet
   layout in the engine.
 
+### Round-trip text fidelity (measured 2026-12-21, library 0.127.7)
+
+PDF → DOCX → PDF on the real fixtures, word-level preservation (occurrences of
+the original words found in the round-tripped text):
+
+| Fixture | Before the fix | After |
+|---|---|---|
+| rib-statement | 12.7 % | **100 %** |
+| permis-rejet | 29.1 % | **99.7 %** |
+| pitch-deck | 42.1 % | **96.3 %** |
+| 2018-11-04 Guide LBPC | 37.6 % | **95.8 %** |
+| s3705_puma | 21.4 % | **95.2 %** |
+| DOSSIER INSCRIPTION | 15.7 % | **94.6 %** |
+| s1106 | 13.5 % | **92.8 %** |
+
+Two gaps remain, both measured:
+
+- **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
+  content is fully preserved (character multiset 100 %) but the round trip
+  **reverses the word order inside a line** and still loses some separators
+  (`מדינת ישראל / האוצר` → `האוצר/ ישראלמדינת`). Bidi round-trip ordering is not
+  implemented end to end.
+- **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
+  in, 2 651 464 out — so the produced PDF repeats blocks. Not yet diagnosed.
+
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the
 change affects layout, compare original and produced page images at identical size
