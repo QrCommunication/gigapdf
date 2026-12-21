@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.190] - 2026-12-21
+
+### Fixed
+
+- **Right-to-left documents keep their reading order.** A Hebrew or Arabic
+  document read back mirrored — `מדינת ישראל` came out as `לארשי תנידמ` — both
+  when extracting a source PDF and when re-importing a converted one. Library
+  0.127.10 emits a right-to-left run in visual order (what producers write and
+  bidi-aware extractors expect) and un-mirrors a line whose strong characters are
+  all right-to-left; 0.127.11 applies the same convention to the plain text path
+  a PowerPoint-backed render takes. Measured on the reference Hebrew form: word
+  fidelity **19.8 % → 93.8 % (Word), 94.2 % (PowerPoint), 93.8 % (ODT)**,
+  rendering unchanged.
+
 ## [1.28.189] - 2026-12-21
 
 ### Fixed

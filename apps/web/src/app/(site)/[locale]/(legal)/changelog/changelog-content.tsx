@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.190",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Right-to-left documents keep their reading order: a Hebrew or Arabic file no longer reads back mirrored after a conversion. Word fidelity on the reference form rises from 19.8 % to 93.8 %.",
+      },
+    ],
+  },
+  {
     version: "1.28.189",
     date: "2026-12-21",
     type: "patch",

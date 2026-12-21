@@ -400,23 +400,26 @@ The remaining gaps, both measured:
   Routing the conversion through the model (`officeToModel` + `modelToPdf`) is
   **not** a workaround: both paths garble the same slide, because both end up
   using the embedded programs.
-- **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
-  content is fully preserved (character multiset 100 %) but the round trip
-  **reverses the word order inside a line** and still loses some separators
-  (`מדינת ישראל / האוצר` → `האוצר/ ישראלמדינת`). Stage measurement locates it in
-  the **export**: the DOCX runs already come out in visual (left-to-right) order
-  — the source line `טופס מס' 1` is written as the runs `1` then `טופס מס'`, and the
-  block order itself differs from the source — so the re-import faithfully
-  reproduces a wrong order. The reconstruction orders runs by x position
-  (`group_into_lines` sorts each line left→right), which is correct for LTR and
-  inverted for RTL.
-  A naive reversal is **not** a valid fix: `ReconLine::text()` synthesises the
-  inter-word spaces from the gap between *consecutive runs in visual order*
-  (`runs_join(prev_right, run.x, …)`), so reversing the runs would make every gap
-  negative and break space synthesis. A correct fix has to keep the visual order
-  for the gap decisions and emit the **word sequence** in logical order for RTL
-  lines (pure-RTL first; mixed lines need real bidi), i.e. a bidi-aware line
-  assembly — a feature, not a patch.
+- **Right-to-left documents** (fixed 2026-12-21, lib 0.127.10 + 0.127.11;
+  `teum-mass.pdf` 9 % → 94 %, `Bulletin_de_paie` 46 %): two defects combined. The renderer
+  emitted a right-to-left run in **logical** order — the shaper's own output,
+  with negative pen advances — so every bidi-aware extractor read it mirrored;
+  and text extraction never un-mirrored a line, so a source PDF read back as
+  `לארשי תנידמ` instead of `מדינת ישראל`.
+  A baseline RTL run is now emitted in **visual** order with positive advances
+  (the convention producers write), and `ReconLine::text()` — plus the tagged
+  marked-content spans — un-mirrors a line whose strong characters are all RTL.
+  The gap decisions still run on the visual order, so `runs_join` keeps
+  synthesising inter-word spaces from real horizontal gaps. A run carrying placed
+  marks keeps the logical emission: its offsets are relative to the logical pen
+  and cannot be mirrored without re-anchoring every mark.
+  The **plain** (unshaped) path — the one a PPTX-backed render takes — draws the
+  run in visual order too (0.127.11); without it a PPTX round trip emitted
+  logical letters inside visually ordered words and stayed at 19.8 %.
+  Measured on `teum-mass.pdf` through the engine's own extraction: word fidelity
+  **19.8 % → 93.8 % (DOCX), 94.2 % (PPTX), 93.8 % (ODT)**, with the rendering
+  unchanged; poppler reads the DOCX round trip at 72 % (18 % before). A mixed-direction line is still left in
+  visual order: it needs a full bidi pass over the assembled line, not a mirror.
 - **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
   in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the
   production WASM narrows it to the **DOCX → PDF path**, and rules out the
