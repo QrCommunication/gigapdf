@@ -280,6 +280,37 @@ two document entries are retained and idle renderers are disposed after 60 secon
 20 pages, reports pages actually completed and indexes only after all windows
 succeed; closing the editor aborts the in-flight request.
 
+### Editor rendering and load behaviour (1.28.182 → 1.28.187)
+
+- **Raster-truth elements** (parsed images, vector shapes, invisible OCR runs)
+  are transparent Fabric hit-targets whose pixels come from the page raster.
+  Deleting one paints an opaque tombstone over its original raster bounds
+  (sampled *around* the box, never inside), and moving/resizing/restyling one
+  masks its original zone and promotes the overlay to the visible truth until
+  the next bake. Tombstones are never selectable, exported or baked, survive
+  page reloads of the same raster revision, stay just above the background
+  after every overlay re-render, and are dropped once the baked binary replaces
+  the raster.
+- **OCR line edits measure the real ink.** OCR word boxes are approximations and
+  scanned ink spills outside them, so the mask (preview and bake) is grown to
+  the measured ink extent — capped at 6 pt and stopped at the middle of the
+  interline gap so a neighbouring line is never touched.
+- **The binary download is a visible stage.** The PDF binary that feeds the page
+  raster is streamed and its progress (received / total MB) is shown over the
+  page; a failed download shows an explicit error instead of a blank canvas.
+- **Huge documents open without downloading the binary.** Above 100 MB
+  (`NEXT_PUBLIC_REMOTE_RASTER_THRESHOLD_BYTES`), the single-page editor asks
+  `POST /api/pdf/session-page-raster` for each page's text-free raster and only
+  fetches the binary on the first save. The parse response reports `sizeBytes`
+  so the decision is taken before any download. The continuous view keeps the
+  local binary, so the remote raster applies to the single-page editor only.
+- **Conversion limits are reported, never opaque.** When the WASM engine traps
+  during Office → PDF (stack/memory exhausted — e.g. a legacy XLS whose single
+  sheet holds 30 745 rows: the model import succeeds, the model → PDF render
+  cannot complete in WASM), `convertOfficeToPdf` raises a typed
+  `OfficeConversionError` carrying the engine cause and the upload route answers
+  422 instead of an opaque 500.
+
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the
 change affects layout, compare original and produced page images at identical size
