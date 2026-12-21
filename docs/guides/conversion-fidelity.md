@@ -435,6 +435,14 @@ The remaining gaps, both measured:
   leading, which a single-line paragraph never has: a few percent of extra
   leading on a dense page is exactly what pushes it over. The next fix is to
   carry the measured leading into the export.
+  0.127.14 fixed the two export-side causes: `LineHeight::Normal` (the font's
+  own single spacing, 1.0×) was exported as nothing, so the engine applied its
+  1.2× CSS default to every line, and a page-scale gap before a paragraph was
+  written verbatim as `w:before` — one paragraph of that book carried 544 pt,
+  a blank page on re-import. `Normal` now exports as `w:line="240"`
+  (`lineRule="auto"`), `w:before` is capped at 72 pt, and a single-line
+  paragraph takes its prose group's measured leading. **610 → 562 pages**
+  (source 359).
   0.127.13 also stopped stacking every `footerN.xml` part into the single
   running footer, and measures a `relativeFrom="page"` anchor from the page edge
   (it used to land one margin too low).

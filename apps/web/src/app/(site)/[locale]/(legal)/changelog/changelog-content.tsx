@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.193",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A converted document keeps its page density: a 359-page book converted to Word and back produced 701 pages, now 562.",
+      },
+    ],
+  },
+  {
     version: "1.28.192",
     date: "2026-12-21",
     type: "patch",

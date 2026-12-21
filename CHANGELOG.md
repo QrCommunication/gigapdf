@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.193] - 2026-12-21
+
+### Fixed
+
+- **A converted document keeps its page density.** Two export defects made every
+  re-imported line taller than the source: single spacing was left unwritten (the
+  engine then applied its 1.2× default) and a page-scale gap before a paragraph
+  was written as a 544 pt `w:before`, reserving a blank page. Library 0.127.14
+  writes single spacing explicitly and caps that gap: on a 359-page book the
+  round trip goes from **701 pages to 562**.
+
 ## [1.28.192] - 2026-12-21
 
 ### Fixed
