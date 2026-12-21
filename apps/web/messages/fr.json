@@ -1683,6 +1683,10 @@
       "selectPlaceholder": "Sélectionner…",
       "defaultOption": "Option",
       "renderingBackground": "Rendu de la page…",
+      "downloadingPdf": "Téléchargement du PDF pour l'affichage…",
+      "downloadingPdfProgress": "{loaded} Mo reçus sur {total} Mo",
+      "downloadingPdfUnknown": "{loaded} Mo reçus",
+      "downloadFailed": "Le PDF n'a pas pu être téléchargé : {reason}",
       "radioPrompt": {
         "title": "Nouveau groupe de boutons radio",
         "groupName": "Nom du groupe",

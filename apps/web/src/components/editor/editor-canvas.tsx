@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback, useMemo, useState } from "react";
+import React, {
+  useRef,
+  useEffect,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslations } from "next-intl";
 import type {
   PageObject,
@@ -77,6 +84,15 @@ import {
   findNeighbourBands,
   measureInkOverflow,
 } from "./lib/ocr-line-ink";
+import {
+  beginPdfDownload,
+  clearPdfDownloadProgress,
+  failPdfDownload,
+  finishPdfDownload,
+  getPdfDownloadProgress,
+  readResponseWithProgress,
+  subscribePdfDownloadProgress,
+} from "./lib/pdf-download-progress";
 // Real browser FontFace for the session preview — same bundled Liberation
 // Sans face the engine embeds at bake time (identical metrics, no serif
 // fallback drift between the on-screen width and the baked replacement).
@@ -983,23 +999,41 @@ function getPdfDocument(
       } else {
         const { getAuthToken } = await import("@/lib/api");
         const token = await getAuthToken();
-        const response = await fetch(
-          `/backend-api/api/v1/documents/${docId}/download`,
-          {
-            credentials: "include",
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          },
-        );
-        if (!response.ok) {
-          throw new Error(`PDF download failed (HTTP ${response.status})`);
+        // Le binaire d'un scan de plusieurs centaines de pages pèse lourd : on
+        // le lit en STREAMING et on publie l'avancement, sinon le canvas reste
+        // blanc sans aucune étape visible (ni aperçu).
+        beginPdfDownload(docId);
+        try {
+          const response = await fetch(
+            `/backend-api/api/v1/documents/${docId}/download`,
+            {
+              credentials: "include",
+              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            },
+          );
+          if (!response.ok) {
+            throw new Error(`PDF download failed (HTTP ${response.status})`);
+          }
+          arrayBuffer = await readResponseWithProgress(docId, response);
+          finishPdfDownload(docId);
+        } catch (downloadErr) {
+          failPdfDownload(
+            docId,
+            downloadErr instanceof Error
+              ? downloadErr.message
+              : "network error",
+          );
+          throw downloadErr;
         }
-        arrayBuffer = await response.arrayBuffer();
       }
       // Import dynamique pour éviter les problèmes SSR
       const { PDFRenderer } = await import("@giga-pdf/canvas");
       const renderer: SharedRenderer = new PDFRenderer();
       try {
         await renderer.loadDocument(arrayBuffer);
+        // Document ouvert : l'étape « téléchargement » est terminée, l'overlay
+        // n'a plus de raison d'être (le spinner de raster prend le relais).
+        clearPdfDownloadProgress(docId);
       } catch (loadErr) {
         // Ne jamais cacher un renderer dont le document n'a pas pu s'ouvrir.
         renderer.dispose();
@@ -1156,6 +1190,23 @@ export function EditorCanvas({
   // génération invalide les loadPage périmés (interrompus par un changement de
   // page) : seul le chargement actif peut masquer l'indicateur.
   const [isRenderingBackground, setIsRenderingBackground] = useState(false);
+  // Progression du téléchargement du binaire (seule étape du chargement absente
+  // des phases de useDocument) : sans elle, le canvas reste blanc sans explication.
+  // Store externe → useSyncExternalStore (aucun setState synchrone dans un effet).
+  const downloadProgress = useSyncExternalStore(
+    useCallback(
+      (onStoreChange: () => void) =>
+        documentId
+          ? subscribePdfDownloadProgress(documentId, onStoreChange)
+          : () => {},
+      [documentId],
+    ),
+    useCallback(
+      () => (documentId ? getPdfDownloadProgress(documentId) : null),
+      [documentId],
+    ),
+    () => null,
+  );
   const loadPageGenerationRef = useRef(0);
 
   // Refs for callbacks to avoid stale closures in Fabric.js event handlers
@@ -5858,6 +5909,44 @@ export function EditorCanvas({
               {t("renderingBackground")}
             </span>
           </div>
+        </div>
+      ) : null}
+
+      {/* Téléchargement du binaire PDF (étape absente des phases du hook de
+          chargement) : sans cet overlay, un gros scan laisse un canvas blanc
+          sans étape ni aperçu. */}
+      {downloadProgress && !downloadProgress.done && !downloadProgress.error ? (
+        <div
+          role="status"
+          className="absolute inset-0 z-30 flex items-center justify-center bg-white/80 pointer-events-none"
+        >
+          <div className="flex flex-col items-center gap-2">
+            <div className="h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-blue-500" />
+            <span className="text-xs text-gray-600">
+              {t("downloadingPdf")}
+            </span>
+            <span className="text-xs text-gray-500 tabular-nums">
+              {downloadProgress.total
+                ? t("downloadingPdfProgress", {
+                    loaded: (downloadProgress.loaded / 1_000_000).toFixed(1),
+                    total: (downloadProgress.total / 1_000_000).toFixed(1),
+                  })
+                : t("downloadingPdfUnknown", {
+                    loaded: (downloadProgress.loaded / 1_000_000).toFixed(1),
+                  })}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
+      {downloadProgress?.error ? (
+        <div
+          role="alert"
+          className="absolute inset-0 z-30 flex items-center justify-center bg-white/90 p-6"
+        >
+          <p className="max-w-md text-center text-xs text-red-600">
+            {t("downloadFailed", { reason: downloadProgress.error })}
+          </p>
         </div>
       ) : null}
 

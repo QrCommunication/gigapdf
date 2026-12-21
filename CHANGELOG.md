@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.184] - 2026-12-21
+
+### Changed
+
+- **The PDF binary download now reports its own stage instead of leaving a
+  blank canvas.** Downloading the binary that feeds the page raster is the only
+  load step that no phase of the loading hook covered: the editor was mounted,
+  the pages listed, and the canvas stayed white while a large scan streamed in —
+  with no stage and no preview. The download is now streamed and its progress
+  (received / total MB) is shown over the page, and a failed download shows an
+  explicit error instead of a blank sheet. Measured on synthetic image-only PDFs,
+  the server-side parse is not the bottleneck (≈150–190 ms for page 1 from 14 to
+  401 pages); the client-side binary download is.
+
 ## [1.28.183] - 2026-12-21
 
 ### Fixed

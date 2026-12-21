@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.184",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Opening a large scanned document now shows the download stage over the page (received / total MB) and an explicit error if the download fails, instead of a blank canvas with no explanation.",
+      },
+    ],
+  },
+  {
     version: "1.28.183",
     date: "2026-12-21",
     type: "patch",
