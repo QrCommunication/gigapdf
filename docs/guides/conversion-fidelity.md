@@ -380,12 +380,18 @@ Two gaps remain, both measured:
   the style at all. On that slide the Calibri 700 subset (24 704 bytes) does not
   carry the accented glyphs, so they are emitted through a wrong mapping, while
   the 4× larger Calibri 700-italic subset (103 404 bytes) does carry them and
-  renders correctly. A per-character coverage check was implemented and tested
-  against the real fixture: it does **not** fix the garbling (the text stays
-  illegible), so the missing-glyph hypothesis is refuted — the matched face does
-  carry the glyphs and the fault lies further down, in how the text-adding path
-  maps characters to glyphs for that face. The change was reverted rather than
-  shipped, since it alters font selection without evidence of benefit.
+  renders correctly.
+  Three hypotheses were implemented and tested against the real fixture, and all
+  three are refuted: a per-character coverage check against the **source** font —
+  loose, then strict (the strict variant excludes the symbol-cmap `0xF000 + cp`
+  fallback, which returns a glyph that exists but does not match the character) —
+  leaves the text illegible, and the intermediate HTML is **correct** (`ÉLÈVE`
+  with `font-family:'Times New Roman'`, no garbled text anywhere in the body).
+  What remains: at paint time `add_text` maps characters through the font program
+  **embedded in the document** (`Document::embedded_truetype`, currently private),
+  whose cmap may differ from the source program's — coverage and font selection
+  should be evaluated against that program. All three changes were reverted rather
+  than shipped, since they alter font selection without evidence of benefit.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
