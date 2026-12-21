@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.181",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Malformed OpenDocument lengths no longer crash direct-PDF conversion. Non-finite and overflowing lengths now retain finite paragraph, font, column and border defaults.",
+      },
+    ],
+  },
+  {
     version: "1.28.180",
     date: "2026-12-21",
     type: "patch",

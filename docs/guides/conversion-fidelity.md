@@ -147,7 +147,8 @@ editor, dashboard tools and server routes.
   positions/extents and PPTX simple/group rotations use finite fallbacks while
   valid shape frames and rotations remain unchanged. Non-finite DOCX TWIP
   measurements retain finite page, paragraph, tab and table defaults instead of
-  crashing direct-PDF conversion.
+  crashing direct-PDF conversion. Non-finite or overflowing ODF lengths retain
+  finite paragraph, font, column and border defaults.
 - Inter's documented private-use case punctuation and single arrows decode to
   their base Unicode characters for extraction and Office conversion. Rebuilt Web
   fonts retain both the original private-use slots and the normalized aliases.
