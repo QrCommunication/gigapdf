@@ -336,14 +336,18 @@ the original words found in the round-tripped text):
 
 Two gaps remain, both measured:
 
-- **PPTX import loses text on dense decks** (measured 2026-12-21): on
+- **PPTX import mangles accented text on dense decks** (measured 2026-12-21): on
   `2026-2027-DOSSIER INSCRIPTION OR AVIVATORAH.pdf` the round trip keeps 92.7 %
   of the words through ODT but only **22.1 %** through PPTX. Stage measurement
   isolates it to the **import**: the exported PPTX is faithful (21 slides,
   35 492 characters of `<a:t>` text against 34 991 in the PDF) while the PDF
-  rendered back from it holds only 27 629 characters — 58 % of the original
-  content survives. Text is dropped when the PPTX is read back and rendered, not
-  when it is written.
+  rendered back from it holds only 27 629 characters. Per-slide diff shows the
+  text is not dropped but **rendered with a wrong character mapping** — slide 21
+  turns `ÉLÈVE` into `$&E"#! DE LEL*E`, and 29 of its 36 text runs are affected;
+  the shapes carrying them are ordinary text boxes (`txBox="1"`, Calibri, in
+  bounds). The loss is therefore a font/encoding fault in the PPTX read-back
+  path, not a layout or clipping decision (out-of-bounds shapes do not correlate
+  with the loss: slide 7 has none and still loses 28 %).
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
