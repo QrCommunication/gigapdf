@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.186] - 2026-12-21
+
+### Changed
+
+- **Library 0.127.4.** A legacy XLS (Office 97-2003) defined name or area that
+  references the last sheet row (`0xFFFF`) no longer overflows the A1 row
+  increment: the model import of such a workbook succeeds instead of trapping.
+  One very large workbook that also exceeds the WASM render path still fails to
+  convert — that case is still under investigation.
+
 ## [1.28.185] - 2026-12-21
 
 ### Added

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.186",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Library update: legacy Excel (.xls) workbooks whose formulas reference the last sheet row now import instead of failing the conversion.",
+      },
+    ],
+  },
+  {
     version: "1.28.185",
     date: "2026-12-21",
     type: "patch",
