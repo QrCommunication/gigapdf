@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.192",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A converted Word document no longer stacks a footer on every page, and its anchored images land at their original position instead of one margin too low.",
+      },
+    ],
+  },
+  {
     version: "1.28.191",
     date: "2026-12-21",
     type: "patch",

@@ -426,11 +426,18 @@ The remaining gaps, both measured:
   reserved a line for nothing — 359 pages became 701. Lib 0.127.12 drops the
   in-flow box for such a paragraph (the anchor already rides out of flow, and
   this path renders no VML shape at all): **701 → 610 pages**, suite green.
-  What remains (610 vs 359) is still a re-flow, not a duplication: the 358 page
-  breaks are correct, the extra pages carry real content, and the median density
-  is 988 characters per page against 2 383 in the source. The remaining suspects
-  are the paragraph spacing the export writes and the height the importer gives
-  each line.
+  What remains (610 vs 359) is a re-flow, not a duplication, and it is now
+  bisected on a 20-page slice: removing the 358 page breaks leaves 24 pages, so
+  the breaks are correct and each group's flow content **overflows** its page —
+  35 pages with the breaks, 24 without. Header/footer and floats make no
+  difference (35 either way). The engine's default line height is 1.2 and the
+  exporter only writes `w:spacing w:line` when the reconstruction measured a
+  leading, which a single-line paragraph never has: a few percent of extra
+  leading on a dense page is exactly what pushes it over. The next fix is to
+  carry the measured leading into the export.
+  0.127.13 also stopped stacking every `footerN.xml` part into the single
+  running footer, and measures a `relativeFrom="page"` anchor from the page edge
+  (it used to land one margin too low).
 - **`DDD.pdf` (historical, superseded by the entry above)**: the round trip
   **multiplies** content — 757 527 characters
   in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the

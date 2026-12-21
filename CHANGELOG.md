@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.192] - 2026-12-21
+
+### Fixed
+
+- **A converted Word document no longer stacks a footer on every page, and its
+  images land where they were.** Library 0.127.13 uses only the footer part the
+  document's section references (a book exported with per-page footers drew five
+  footers on each page) and measures a page-relative anchor from the page edge
+  instead of the content box, so every anchored image and rule used to sit one
+  margin too low.
+
 ## [1.28.191] - 2026-12-21
 
 ### Fixed
