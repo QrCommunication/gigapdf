@@ -343,12 +343,17 @@ Two gaps remain, both measured:
   implemented end to end.
 - **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
   in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the
-  production WASM isolates the fault to the **HTML → PDF render**:
+  production WASM narrows it to the **DOCX → PDF path**, and rules out the
+  import, the model and the model-derived render:
   PDF 757 527 chars → model 741 163 → DOCX 739 908 → DOCX model 738 149 (359
-  pages, header/footer 12/48 chars) → HTML 740 655 → **PDF 2 651 464 chars, 701
-  pages**. Every stage up to the HTML is faithful; the renderer emits the content
-  roughly twice (the page count doubles), so the fault is in the HTML layout/paint
-  pagination, not in the import, the model or the DOCX export.
+  pages) → model HTML 740 655 → **`modelToPdf` 738 825** → `htmlToPdf` of that
+  HTML **738 572** (all faithful) — while `officeToPdf` of the same DOCX yields
+  **2 651 464 chars on 701 pages**. `officeToPdf` does not go through the model:
+  it lowers the DOCX to its own HTML (`docx_html_parts`) and renders that. That
+  lowering is structurally 1:1 (270 555 `<span>` for 270 555 DOCX runs, 20 512
+  `<p>`, 1 456 `<img>`), so the fault is in rendering **that** markup — 26 MB of
+  per-span styled HTML with 1 850 positioned `<div>` and 1 456 images — which the
+  5.3 MB model-derived HTML does not trigger.
 
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the
