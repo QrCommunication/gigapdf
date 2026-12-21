@@ -33,6 +33,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.194] - 2026-12-21
+
+### Fixed
+
+- **A converted Word document keeps its line spacing.** A paragraph that declares
+  no spacing used to inherit the engine's own defaults (8 pt above and below,
+  1.3× line height) instead of Word's (none, single). An export that writes one
+  paragraph per source line therefore gained 8 pt between every pair of lines.
+  Library 0.127.15 lowers an unspaced paragraph to Word's defaults: on a 359-page
+  book the round trip goes from **562 pages to 523**.
+
 ## [1.28.193] - 2026-12-21
 
 ### Fixed

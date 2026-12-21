@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.194",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A converted Word document keeps its line spacing: a 359-page book converted and back produced 562 pages, now 523.",
+      },
+    ],
+  },
+  {
     version: "1.28.193",
     date: "2026-12-21",
     type: "patch",

@@ -443,6 +443,11 @@ The remaining gaps, both measured:
   (`lineRule="auto"`), `w:before` is capped at 72 pt, and a single-line
   paragraph takes its prose group's measured leading. **610 → 562 pages**
   (source 359).
+  0.127.15 lowered an unspaced paragraph to **Word's** defaults (no extra space,
+  single spacing) instead of staying silent and letting the engine's UA stylesheet
+  apply `p { margin: 8pt 0 }` and `body { line-height: 1.3 }` — 8 pt between
+  every pair of lines of an export that writes one paragraph per source line.
+  **562 → 523 pages** (source 359).
   0.127.13 also stopped stacking every `footerN.xml` part into the single
   running footer, and measures a `relativeFrom="page"` anchor from the page edge
   (it used to land one margin too low).
