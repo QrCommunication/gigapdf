@@ -336,6 +336,14 @@ the original words found in the round-tripped text):
 
 Two gaps remain, both measured:
 
+- **PPTX import loses text on dense decks** (measured 2026-12-21): on
+  `2026-2027-DOSSIER INSCRIPTION OR AVIVATORAH.pdf` the round trip keeps 92.7 %
+  of the words through ODT but only **22.1 %** through PPTX. Stage measurement
+  isolates it to the **import**: the exported PPTX is faithful (21 slides,
+  35 492 characters of `<a:t>` text against 34 991 in the PDF) while the PDF
+  rendered back from it holds only 27 629 characters — 58 % of the original
+  content survives. Text is dropped when the PPTX is read back and rendered, not
+  when it is written.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
