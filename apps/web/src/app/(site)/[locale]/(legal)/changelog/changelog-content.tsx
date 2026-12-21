@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.188",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Converted documents keep their word spaces: text extracted from an Office → PDF conversion is no longer glued together (copy/paste, search and accessibility work again).",
+      },
+    ],
+  },
+  {
     version: "1.28.187",
     date: "2026-12-21",
     type: "patch",

@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.188] - 2026-12-21
+
+### Fixed
+
+- **Converted documents keep their word spaces.** Every Office → PDF (and model
+  → PDF) conversion used to glue words together in the extracted text —
+  `Titulaire du compte` came back as `Titulaireducompte`, `Une mémoire vivante`
+  as `Unemémoirevivante` — which broke copy/paste, search and accessibility on
+  every converted file. Library 0.127.6 emits the separator space in the text
+  runs (the layout is unchanged, the glyph is invisible) and 0.127.7 treats a
+  run's trailing space as an explicit word boundary during line assembly.
+  Measured on a real PPTX: the extracted text now reads
+  `Une mémoire vivantes au service de vos juristes.`
+
 ## [1.28.187] - 2026-12-21
 
 ### Fixed
