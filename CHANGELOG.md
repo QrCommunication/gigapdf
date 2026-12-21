@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.191] - 2026-12-21
+
+### Fixed
+
+- **A converted document no longer doubles its page count.** A Word export
+  carries one paragraph per anchored drawing or VML shape, and the importer
+  reserved an in-flow line for each — on a 359-page book that produced 701 pages.
+  Library 0.127.12 drops the in-flow box for such a paragraph: **701 → 610
+  pages**, content and page breaks unchanged.
+
 ## [1.28.190] - 2026-12-21
 
 ### Fixed

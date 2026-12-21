@@ -420,7 +420,19 @@ The remaining gaps, both measured:
   **19.8 % → 93.8 % (DOCX), 94.2 % (PPTX), 93.8 % (ODT)**, with the rendering
   unchanged; poppler reads the DOCX round trip at 72 % (18 % before). A mixed-direction line is still left in
   visual order: it needs a full bidi pass over the assembled line, not a mirror.
-- **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
+- **`DDD.pdf`**: the round trip no longer **doubles the page count**. The DOCX
+  export carries 15 665 paragraphs whose only payload is an anchored drawing or a
+  VML shape; the lowering emitted an empty in-flow `<p>` for each, and every one
+  reserved a line for nothing — 359 pages became 701. Lib 0.127.12 drops the
+  in-flow box for such a paragraph (the anchor already rides out of flow, and
+  this path renders no VML shape at all): **701 → 610 pages**, suite green.
+  What remains (610 vs 359) is still a re-flow, not a duplication: the 358 page
+  breaks are correct, the extra pages carry real content, and the median density
+  is 988 characters per page against 2 383 in the source. The remaining suspects
+  are the paragraph spacing the export writes and the height the importer gives
+  each line.
+- **`DDD.pdf` (historical, superseded by the entry above)**: the round trip
+  **multiplies** content — 757 527 characters
   in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the
   production WASM narrows it to the **DOCX → PDF path**, and rules out the
   import, the model and the model-derived render:
