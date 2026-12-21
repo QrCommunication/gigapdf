@@ -387,11 +387,14 @@ Two gaps remain, both measured:
   fallback, which returns a glyph that exists but does not match the character) —
   leaves the text illegible, and the intermediate HTML is **correct** (`ÉLÈVE`
   with `font-family:'Times New Roman'`, no garbled text anywhere in the body).
-  What remains: at paint time `add_text` maps characters through the font program
-  **embedded in the document** (`Document::embedded_truetype`, currently private),
-  whose cmap may differ from the source program's — coverage and font selection
-  should be evaluated against that program. All three changes were reverted rather
-  than shipped, since they alter font selection without evidence of benefit.
+  A fourth variant — coverage evaluated against the font program **embedded in
+  the document** (`Document::embedded_font_covers`, exposing the private
+  `embedded_truetype`) — is refuted too: the embedded program does carry the
+  glyphs, so the garbling is not a coverage problem at all. All four changes were
+  reverted rather than shipped, since they alter font selection without evidence
+  of benefit. The remaining suspects are the transformation between the layout
+  fragments and `add_text`, and the possibility that the garbled glyphs come from
+  a different element than the `<a:t>` runs inspected.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
