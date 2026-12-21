@@ -33,6 +33,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.189] - 2026-12-21
+
+### Fixed
+
+- **Converted documents no longer garble their text.** A PDF → PPTX → PDF round
+  trip used to paint the wrong letters: `NOM ET PRENOM DE L'ELÉVE` came back as
+  `#! ET $&E"#! DE LEL*E`, and accented characters vanished. The font served for
+  rendering was rebuilt from subset programs that carry no `cmap`, and that
+  rebuild invented glyph ids (`gid = code`) that collided with the real glyphs,
+  read Macintosh `cmap` subtables as if their codes were Unicode (`é` painted
+  `È`), and never consulted the program's `post` glyph names. Library 0.127.8
+  claims a mapping only on real evidence, reads Mac subtables as Mac OS Roman
+  bytes, resolves characters through `post` names, and never draws a run with a
+  face that lacks its glyphs. Measured on the DOSSIER deck: word fidelity
+  **22.1 % → 97.2 %**, accents intact (`prénom`, `École`, `D’INSCRIPTION`).
+
 ## [1.28.188] - 2026-12-21
 
 ### Fixed

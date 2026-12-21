@@ -354,50 +354,43 @@ the original words found in the round-tripped text):
 fixtures), the two right-to-left documents are low in every format, and `DDD.pdf`
 is low everywhere because of the render duplication described below.
 
-Two gaps remain, both measured:
+The remaining gaps, both measured:
 
-- **PPTX import mangles accented text on dense decks** (measured 2026-12-21): on
-  `2026-2027-DOSSIER INSCRIPTION OR AVIVATORAH.pdf` the round trip keeps 92.7 %
-  of the words through ODT but only **22.1 %** through PPTX. Stage measurement
-  isolates it to the **import**: the exported PPTX is faithful (21 slides,
-  35 492 characters of `<a:t>` text against 34 991 in the PDF) while the PDF
-  rendered back from it holds only 27 629 characters. Per-slide diff shows the
-  text is not dropped but **rendered with a wrong character mapping** — slide 21
-  turns `ÉLÈVE` into `$&E"#! DE LEL*E`, and 29 of its 36 text runs are affected;
-  the shapes carrying them are ordinary text boxes (`txBox="1"`, Calibri, in
-  bounds). The loss is therefore a font/encoding fault in the PPTX read-back
-  path, not a layout or clipping decision (out-of-bounds shapes do not correlate
-  with the loss: slide 7 has none and still loses 28 %).
-  **The garbling is visual, not just an extraction artefact**: rendering the
-  round-tripped page 21 to an image shows illegible text (`o2' 80(' 683(1'c1(...`)
-  where the source reads `ÉLÈVE`. It is not a missing font either — the package
-  embeds `ppt/fonts/font1..5.fntdata` and `officeNeededFonts` reports nothing —
-  but a **glyph-coverage** fault. The importer does read the variant — 21 embedded
-  faces, including `Calibri` 400, `Calibri` 700 and `Calibri` 700 italic — yet the
-  renderer picks a face **per style** (`resolve_provided` + `provided_match` on
-  family/weight/italic) and never checks that the chosen subset covers the run's
-  characters: the bundled fallback is only engaged when *no* provided face matches
-  the style at all. On that slide the Calibri 700 subset (24 704 bytes) does not
-  carry the accented glyphs, so they are emitted through a wrong mapping, while
-  the 4× larger Calibri 700-italic subset (103 404 bytes) does carry them and
-  renders correctly.
-  Three hypotheses were implemented and tested against the real fixture, and all
-  three are refuted: a per-character coverage check against the **source** font —
-  loose, then strict (the strict variant excludes the symbol-cmap `0xF000 + cp`
-  fallback, which returns a glyph that exists but does not match the character) —
-  leaves the text illegible, and the intermediate HTML is **correct** (`ÉLÈVE`
-  with `font-family:'Times New Roman'`, no garbled text anywhere in the body).
-  A fourth variant — coverage evaluated against the font program **embedded in
-  the document** — is refuted too: the embedded program does carry the glyphs.
-  All four changes were reverted rather than shipped.
-  **The cause is now isolated**: rendering the very same slide HTML **without**
-  the 21 embedded font programs produces legible text (`NOM ET PRENOM DE L'ELÉVE`),
-  while rendering it **with** them produces the mojibake. So the fault is in the
-  embedded font programs themselves — their cmap returns a glyph id that does not
-  match the glyph actually drawn (the coverage checks pass because a glyph id is
-  returned). The fix belongs in the font path: either the PPTX export that writes
-  `ppt/fonts/*.fntdata`, or the import that decodes it (`decode_pptx_font_program`
-  / `embed_font_exact`) — the cmap and the glyph order disagree.
+- **PPTX import no longer garbles accented text on dense decks** (fixed 2026-12-21,
+  lib 0.127.8). Measured before the fix on
+  `2026-2027-DOSSIER INSCRIPTION OR AVIVATORAH.pdf`: the round trip kept 92.7 %
+  of the words through ODT but only **22.1 %** through PPTX. The text was not
+  dropped but **drawn with a wrong character mapping** — slide 21 turned `ÉLÈVE`
+  into `$&E"#! DE LEL*E`, and the rendered page was visually illegible, not just
+  badly extracted.
+
+  Root cause, isolated on the source PDF's own font programs: a PDF producer's
+  subset font routinely ships **no `cmap` at all**, so the font served for
+  rendering rebuilds one from every wrapper's declared encoding plus the
+  program's own evidence. Three defects made that rebuilt map wrong:
+
+  1. when nothing resolved, the resolution fell back to `gid = code`. A subset
+     font's glyph order is arbitrary, so every character the font does **not**
+     carry claimed an arbitrary glyph — colliding with the real ones (`!` and
+     `O` both claimed gid 33 on `JKWDAK+TimesNewRomanPSMT`) and corrupting the
+     served `cmap`;
+  2. a Macintosh (platform 1) `cmap` subtable was read with raw Unicode scalars
+     instead of **Mac OS Roman bytes**, so `é` (U+00E9) resolved to the glyph of
+     Mac byte 0xE9 (`È`);
+  3. the program's `post` glyph names were never consulted, so a cmap-less
+     subset that still names its glyphs lost every accented character.
+
+  Fix (lib 0.127.8): a code with no evidence contributes **no claim**, Mac
+  subtables are read as Mac OS Roman bytes, `post` names resolve a character to
+  its glyph, and the painter refuses to draw a run with a face that lacks its
+  glyphs — it picks a covering face, else the bundled fallback — instead of
+  landing the characters on `.notdef`.
+
+  Measured after the fix, through the published package: word fidelity on that
+  fixture rises from **22.1 % to 97.2 %** (5 013 of 5 155 source words), the deck
+  reads back `prénom`, `PRÉNOM`, `École`, `D’INSCRIPTION`, `Marseille` with its
+  accents intact, and the collision count across every physical font of that
+  document drops to zero.
   Two suspects are already ruled out by reading the code: `decode_pptx_font_program`
   only treats a part as EOT when its first four bytes equal its own length (a plain
   sfnt passes through untouched), and `TrueTypeFont::subset` preserves glyph ids

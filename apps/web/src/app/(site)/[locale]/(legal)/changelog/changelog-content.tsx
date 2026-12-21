@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.189",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Converted documents no longer garble their text: a PDF → PowerPoint → PDF round trip used to paint the wrong letters and drop every accent. Word fidelity on the reference deck rises from 22.1 % to 97.2 %.",
+      },
+    ],
+  },
+  {
     version: "1.28.188",
     date: "2026-12-21",
     type: "patch",
