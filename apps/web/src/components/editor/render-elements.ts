@@ -2868,6 +2868,20 @@ export async function renderElementsOverlay(
     ordered.forEach((o, i) => moveObjectTo.call(canvas, o, baseIndex + i));
   }
 
+  // Les TOMBSTONES raster (rectangles opaques posés par editor-canvas pour
+  // masquer la zone d'origine d'un élément supprimé ou déplacé) doivent rester
+  // JUSTE AU-DESSUS du fond : sans `type` connu, le tri ci-dessus les
+  // enverrait en fin de pile et ils recouvriraient les overlays éditables.
+  const tombstones = allObjects.filter(
+    (o) => (o as FabricObjectWithData).data?.isRasterTombstone === true,
+  );
+  if (tombstones.length > 0 && typeof moveObjectTo === "function") {
+    const base = bgIndex >= 0 ? bgIndex + 1 : 0;
+    tombstones.forEach((tombstone, i) => {
+      moveObjectTo.call(canvas, tombstone, base + i);
+    });
+  }
+
   canvas.renderAll();
 
   // R4: Cache background colour under each text element WHILE the canvas is
@@ -2901,7 +2915,8 @@ export async function renderElementsOverlay(
           .find(
             (o) =>
               (o as FabricObjectWithData).data?.elementId === el.elementId &&
-              (o as FabricObjectWithData).data?.isHideMask !== true,
+              (o as FabricObjectWithData).data?.isHideMask !== true &&
+              (o as FabricObjectWithData).data?.isRasterTombstone !== true,
           ) as FabricObjectWithData | undefined;
         if (!obj) continue;
         await applyHideMask(canvas, obj);
@@ -3377,7 +3392,7 @@ function attachSelectionHandlers(
  * Idempotent per canvas (guarded by a meta flag), so re-renders never stack
  * listeners. (Kept the historical name; it now covers parsed images too.)
  */
-function attachShapeStyleReveal(canvas: FabricCanvas): void {
+export function attachShapeStyleReveal(canvas: FabricCanvas): void {
   const canvasWithMeta = canvas as unknown as {
     _shapeRevealHandlerAttached?: boolean;
     _shapeRevealed?: FabricObjectWithData[];
@@ -3387,6 +3402,10 @@ function attachShapeStyleReveal(canvas: FabricCanvas): void {
   canvasWithMeta._shapeRevealed = [];
 
   const restore = (obj: FabricObjectWithData) => {
+    // A PROMOTED overlay (element moved/restyled → its original raster zone was
+    // tombstoned and the overlay is now the visible truth) must NEVER be
+    // re-hidden on deselection: the raster no longer paints it anywhere.
+    if (obj.data?.promotedToOverlay === true) return;
     // A parsed image overlay re-hides to opacity 0 (the raster shows it); a
     // shape overlay re-masks to a transparent fill/stroke.
     if (obj.data?.type === "image") {

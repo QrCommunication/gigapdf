@@ -33,6 +33,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.182] - 2026-12-21
+
+### Fixed
+
+- **Deleting or moving a raster-backed element now shows on the canvas.**
+  Parsed images, shapes and scanned OCR runs are invisible hit-targets whose
+  visual comes from the page raster, so removing or moving one left the
+  original pixels on screen: the export was correct, but the canvas looked as
+  if the element had only moved. Deletion now paints an opaque tombstone
+  sampled *around* the original bounds, and a moved/resized/restyled element
+  masks its original raster zone and becomes the visible overlay until the next
+  bake. Tombstones survive page reloads of the same raster revision and are
+  dropped as soon as the baked binary replaces the raster.
+
 ## [1.28.181] - 2026-12-21
 
 ### Fixed

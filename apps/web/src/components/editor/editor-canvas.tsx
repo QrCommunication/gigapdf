@@ -51,6 +51,7 @@ import {
   fabricObjectToElement as fabricObjectToElementImpl,
   fabricObjectToElements as fabricObjectToElementsImpl,
   sampleBackgroundUnder as sampleBackgroundUnderImpl,
+  sampleBackgroundAround as sampleBackgroundAroundImpl,
   sampleInkUnder as sampleInkUnderImpl,
   parseColorToRgb,
   commitParagraphSession,
@@ -725,6 +726,49 @@ function removeFieldHitTwin(canvas: FabricCanvas, elementId: string): void {
   if (twin) canvas.remove(twin);
 }
 
+/**
+ * Un élément est « raster-truth » quand son VISUEL vient du raster de fond et
+ * non de son overlay Fabric : image parsée (hit-target invisible), forme (le
+ * raster garde les formes pour une fidélité pixel-exacte) et run OCR invisible
+ * (le texte scanné est peint par le raster). Supprimer un tel overlay ne retire
+ * RIEN de l'écran — d'où le tombstone peint par-dessus la bbox d'origine.
+ */
+function isRasterTruthData(
+  data: { [key: string]: unknown } | undefined,
+): boolean {
+  if (!data) return false;
+  // Une session d'édition OCR gère elle-même son masque.
+  if (data.isOcrLineEditSession === true) return false;
+  if (data.type === "shape") return true;
+  if (data.type === "image" && data.isTransparentImageOverlay === true) {
+    return true;
+  }
+  return data.isOcrInvisible === true;
+}
+
+/** Bbox scène (points PDF, origine haut-gauche) d'un objet Fabric. */
+function fabricObjectBounds(obj: FabricObject): Bounds {
+  const o = obj as unknown as {
+    left?: number;
+    top?: number;
+    width?: number;
+    height?: number;
+    scaleX?: number;
+    scaleY?: number;
+    originY?: string;
+  };
+  const width = (o.width ?? 0) * (o.scaleX ?? 1);
+  const height = (o.height ?? 0) * (o.scaleY ?? 1);
+  const top = o.top ?? 0;
+  return {
+    x: o.left ?? 0,
+    // Le texte est rendu avec originY='bottom' (top = baseline).
+    y: o.originY === "bottom" ? top - height : top,
+    width,
+    height,
+  };
+}
+
 function removedElementIds(obj: FabricObjectWithData): string[] {
   const data = obj.data;
   const runs =
@@ -1341,6 +1385,7 @@ export function EditorCanvas({
           data?.__collabLockBadgeFor ||
           data?.isPdfBackground ||
           data?.isHideMask ||
+          data?.isRasterTombstone ||
           data?.redactionMark
         ) {
           continue;
@@ -1633,6 +1678,19 @@ export function EditorCanvas({
   // on les passe au callback onElementModified pour qu'apply-elements
   // ait la bonne zone à effacer.
   const lastKnownBoundsRef = useRef<Map<string, Bounds>>(new Map());
+  // Bounds d'origine des éléments raster-truth, capturés au moment où le raster
+  // de fond a été rendu : c'est CETTE zone que le raster continue de peindre
+  // après une suppression (l'overlay Fabric, lui, n'est qu'un hit-target
+  // invisible). C'est donc la zone à couvrir par un tombstone.
+  const rasterBoundsRef = useRef<Map<string, Bounds>>(new Map());
+  // Tombstones posés (elementId → page + bounds + jeton de révision du raster).
+  // Ré-appliqués à chaque loadPage de la MÊME révision de raster (changement
+  // de page, remontage), et abandonnés dès que les bytes vivants changent
+  // (bake) : le raster ne contient alors plus l'élément supprimé.
+  const rasterTombstonesRef = useRef<
+    Map<string, { pageId: string; bounds: Bounds; token: File | Blob | null }>
+  >(new Map());
+  const loadedPageIdRef = useRef<string | null>(null);
   // The IText currently in inline-edit mode (set on text:editing:entered,
   // cleared on exit). Word-like partial formatting targets THIS object's live
   // character selection (`selectionStart`/`selectionEnd`) so the toolbar can
@@ -1755,19 +1813,6 @@ export function EditorCanvas({
   // single-element object this behaves exactly like the previous
   // `fabricObjectToElement` + forward. Returns the elements it forwarded (so the
   // caller can refresh per-element bounds tracking / dedupe).
-  const forwardElementModified = useCallback(
-    (obj: FabricObjectWithData): Element[] => {
-      const elements = fabricObjectToElementsImpl(obj);
-      for (const element of elements) {
-        const oldBounds = lastKnownBoundsRef.current.get(element.elementId);
-        lastKnownBoundsRef.current.set(element.elementId, element.bounds);
-        onElementModifiedRef.current?.(element, oldBounds);
-      }
-      return elements;
-    },
-    [],
-  );
-
   // Suppression des événements de sélection pendant applyLocalElementUpdate :
   // le retire/re-crée passe par discardActiveObject → selection:cleared puis
   // setActiveObject → selection:created. Forwarder ces transitions ferait
@@ -1914,6 +1959,188 @@ export function EditorCanvas({
       canvas.moveObjectTo(mask, bgIndex >= 0 ? bgIndex + 1 : 0);
     },
     [removeHideMask, sampleBackgroundUnder],
+  );
+
+  /**
+   * Peint un « tombstone » opaque sur la bbox d'origine d'un élément
+   * raster-truth supprimé.
+   *
+   * Pourquoi : le fond de page est un RASTER (images, formes et texte scanné
+   * inclus) et l'overlay Fabric d'un élément parsé est un hit-target INVISIBLE.
+   * Retirer l'overlay ne retire donc rien de l'écran — l'élément reste peint par
+   * le raster alors qu'il est bien supprimé à l'export. Ce rectangle opaque,
+   * échantillonné AUTOUR de la bbox (jamais dedans : pour un scan pleine page
+   * l'intérieur contient l'élément lui-même), rend la suppression visible
+   * immédiatement. Il n'est jamais sélectionnable, jamais exporté, jamais baké
+   * (le save passe par l'operations-store) et survit au re-render de la page
+   * tant que la révision du raster n'a pas changé.
+   */
+  const applyRasterTombstone = useCallback(
+    (
+      canvas: FabricCanvas,
+      pageId: string,
+      elementId: string,
+      bounds: Bounds,
+    ): void => {
+      const fabricModule = fabricModuleRef.current;
+      if (!fabricModule) return;
+      const existing = canvas.getObjects().find((o) => {
+        const data = (o as FabricObjectWithData).data;
+        return data?.isRasterTombstone === true && data?.elementId === elementId;
+      });
+      if (existing) canvas.remove(existing);
+
+      const fill =
+        sampleBackgroundAroundImpl(
+          canvas as unknown as {
+            lowerCanvasEl?: HTMLCanvasElement;
+            getZoom?: () => number;
+          },
+          bounds,
+        ) ?? "#ffffff";
+      const PAD = 1;
+      const mask = new fabricModule.Rect({
+        left: bounds.x - PAD,
+        top: bounds.y - PAD,
+        width: bounds.width + PAD * 2,
+        height: bounds.height + PAD * 2,
+        originX: "left",
+        originY: "top",
+        angle: 0,
+        fill,
+        stroke: undefined,
+        strokeWidth: 0,
+        selectable: false,
+        evented: false,
+        hasControls: false,
+        hasBorders: false,
+        excludeFromExport: true,
+      });
+      (mask as FabricObjectWithData).data = {
+        isRasterTombstone: true,
+        elementId,
+      };
+      canvas.add(mask);
+      // Juste au-dessus du fond PDF, sous les overlays éditables — même
+      // empilement que les masques de visibilité.
+      const bgIndex = canvas
+        .getObjects()
+        .findIndex((o) => (o as FabricObjectWithData).data?.isPdfBackground);
+      canvas.moveObjectTo(mask, bgIndex >= 0 ? bgIndex + 1 : 0);
+
+      rasterTombstonesRef.current.set(elementId, {
+        pageId,
+        bounds: { ...bounds },
+        token: pdfFileRef.current,
+      });
+    },
+    [],
+  );
+
+  /**
+   * Rend visible un élément raster-truth qui vient d'être DÉPLACÉ / redimensionné
+   * / restylé.
+   *
+   * Avant ce correctif, l'overlay (hit-target invisible) revenait à opacity 0 /
+   * fill transparent à la désélection alors que le raster continuait de peindre
+   * l'élément à sa position d'ORIGINE : l'élément semblait « revenir » au lieu
+   * d'être déplacé. On pose donc un tombstone sur la zone d'origine du raster et
+   * on promeut l'overlay comme vérité visible (`data.promotedToOverlay`, que
+   * `attachShapeStyleReveal` ne re-masque plus).
+   */
+  const promoteRasterTruthOverlay = useCallback(
+    (obj: FabricObjectWithData): void => {
+      const data = obj.data;
+      if (data?.type !== "image" && data?.type !== "shape") return;
+      if (!isRasterTruthData(data)) return;
+      if (data?.promotedToOverlay === true) return;
+      const canvas = fabricRef.current;
+      const elementId = data?.elementId;
+      if (!canvas || typeof elementId !== "string") return;
+
+      // 1. Couvrir la zone que le raster peint toujours (bounds de parse).
+      const original = rasterBoundsRef.current.get(elementId);
+      if (original) {
+        applyRasterTombstone(
+          canvas,
+          loadedPageIdRef.current ?? "",
+          elementId,
+          original,
+        );
+      }
+
+      // 2. L'overlay devient la vérité visible, à sa nouvelle position.
+      if (data?.type === "image") {
+        const opacity =
+          typeof data.originalOpacity === "number" ? data.originalOpacity : 1;
+        obj.set({ opacity });
+      } else if (data?.type === "shape") {
+        obj.set({
+          fill:
+            typeof data.originalFill === "string"
+              ? data.originalFill
+              : "transparent",
+          stroke:
+            typeof data.originalStroke === "string"
+              ? data.originalStroke
+              : "transparent",
+          strokeWidth:
+            typeof data.originalStrokeWidth === "number"
+              ? data.originalStrokeWidth
+              : 0,
+          ...(Array.isArray(data.originalStrokeDashArray)
+            ? { strokeDashArray: [...(data.originalStrokeDashArray as number[])] }
+            : {}),
+        });
+      } else {
+        // Run OCR invisible : son flux de session/masque gère déjà le visuel.
+        return;
+      }
+      (obj as FabricObjectWithData).data = {
+        ...data,
+        promotedToOverlay: true,
+      };
+    },
+    [applyRasterTombstone],
+  );
+
+  /**
+   * Promeut l'objet qui vient d'être re-créé par un update (panneau propriétés
+   * ou collaborateur distant) : `renderElementsOverlay` le recrée comme
+   * hit-target invisible, alors que le raster peint toujours l'élément à sa
+   * position d'origine — sans ceci, un déplacement au panneau ne se voit pas.
+   */
+  const promoteRecreatedElement = useCallback(
+    (canvas: FabricCanvas, elementId: string): void => {
+      const recreated = canvas
+        .getObjects()
+        .find((o) => {
+          const data = (o as FabricObjectWithData).data;
+          return (
+            data?.elementId === elementId &&
+            data?.isRasterTombstone !== true &&
+            data?.isHideMask !== true
+          );
+        }) as FabricObjectWithData | undefined;
+      if (recreated) promoteRasterTruthOverlay(recreated);
+    },
+    [promoteRasterTruthOverlay],
+  );
+
+  const forwardElementModified = useCallback(
+    (obj: FabricObjectWithData): Element[] => {
+      // Un élément raster-truth déplacé doit devenir visible (tombstone sur sa
+      // zone d'origine) AVANT d'être forwardé au bake.
+      promoteRasterTruthOverlay(obj);
+      const elements = fabricObjectToElementsImpl(obj);
+      for (const element of elements) {
+        const oldBounds = lastKnownBoundsRef.current.get(element.elementId);
+        lastKnownBoundsRef.current.set(element.elementId, element.bounds);
+        onElementModifiedRef.current?.(element, oldBounds);
+      }
+      return elements;
+    },
+    [promoteRasterTruthOverlay],
   );
 
   const openOcrLineEditSession = useCallback(
@@ -2685,6 +2912,8 @@ export function EditorCanvas({
       // ce ne sont pas des éléments du scene graph, ils ne doivent jamais être
       // queués/bakés ni remontés à page.tsx.
       if ((e.target as FabricObjectWithData).data?.isHideMask) return;
+      // Tombstone raster : décoration d'écran, jamais un élément du scene graph.
+      if ((e.target as FabricObjectWithData).data?.isRasterTombstone) return;
       // Ignorer les zones de rédaction (Rect semi-noirs posés par l'outil
       // « Rédaction ») : ce sont des marqueurs transitoires, jamais des
       // éléments du scene graph — ils ne doivent ni être queués/bakés ni
@@ -2733,6 +2962,9 @@ export function EditorCanvas({
         return;
       }
       if (deletingObjectsRef.current.has(e.target)) return;
+      // Un tombstone raster retiré (idempotence, undo/redo) n'est pas une
+      // suppression d'élément : aucun onElementRemoved ne doit remonter.
+      if ((e.target as FabricObjectWithData).data?.isRasterTombstone) return;
       const removedData = (e.target as FabricObjectWithData).data;
       // A coalesced paragraph holds several source runs; deleting the block must
       // remove EVERY run (each by its own elementId), not just the first.
@@ -3829,6 +4061,9 @@ export function EditorCanvas({
       if (!fabricRef.current) return;
       const canvas = fabricRef.current;
       const generation = ++loadPageGenerationRef.current;
+      loadedPageIdRef.current = pageData.pageId;
+      // Les bounds d'origine du raster valent pour LA page chargée.
+      rasterBoundsRef.current.clear();
 
       try {
         // Bloquer les événements object:added/removed pendant le chargement pour
@@ -3998,6 +4233,9 @@ export function EditorCanvas({
           for (const el of pageData.elements) {
             if (el.elementId && el.bounds) {
               lastKnownBoundsRef.current.set(el.elementId, el.bounds);
+              // Même capture pour le raster : c'est la zone que le fond
+              // continue de peindre si l'élément est supprimé.
+              rasterBoundsRef.current.set(el.elementId, { ...el.bounds });
             }
           }
           await renderElementsOverlayRef.current(
@@ -4008,6 +4246,26 @@ export function EditorCanvas({
           );
         } else {
           canvas.renderAll();
+        }
+
+        // Ré-appliquer les tombstones raster de CETTE page : le fond vient
+        // d'être re-rendu depuis les MÊMES bytes (changement de page, remontage),
+        // il repeint donc les éléments supprimés. On abandonne en revanche ceux
+        // dont la révision de raster a changé (bake : le binaire ne contient
+        // plus l'élément) ou dont l'élément est revenu dans le scene graph.
+        const rasterToken = pdfFileRef.current;
+        const presentIds = new Set(
+          (pageData.elements ?? []).map((el) => el.elementId),
+        );
+        for (const [elementId, entry] of [
+          ...rasterTombstonesRef.current.entries(),
+        ]) {
+          if (entry.token !== rasterToken || presentIds.has(elementId)) {
+            rasterTombstonesRef.current.delete(elementId);
+            continue;
+          }
+          if (entry.pageId !== pageData.pageId) continue;
+          applyRasterTombstone(canvas, entry.pageId, elementId, entry.bounds);
         }
 
         // Re-apply collaborative soft-locks onto the freshly-built objects: the
@@ -4072,11 +4330,15 @@ export function EditorCanvas({
     try {
       const overlay = canvas
         .getObjects()
-        .filter(
-          (o) =>
-            (o as { data?: { isPdfBackground?: boolean } }).data
-              ?.isPdfBackground !== true,
-        );
+        .filter((o) => {
+          const data = (o as FabricObjectWithData).data;
+          // Le fond PDF ET les tombstones raster restent en place : les
+          // tombstones masquent la zone d'origine d'un élément supprimé ou
+          // déplacé, les retirer ferait réapparaître le raster d'origine.
+          return (
+            data?.isPdfBackground !== true && data?.isRasterTombstone !== true
+          );
+        });
       for (const o of overlay) canvas.remove(o);
       if (page.elements && page.elements.length > 0) {
         await renderElementsOverlay(
@@ -4458,6 +4720,22 @@ export function EditorCanvas({
             ),
           ),
         );
+        // Éléments dont le VISUEL vient du raster de fond : leur suppression
+        // doit être peinte (tombstone), sinon l'écran continue de les montrer
+        // alors que l'export les retire bien.
+        const tombstoneTargets: Array<{ elementId: string; bounds: Bounds }> = [];
+        for (const obj of activeObjects) {
+          const data = (obj as FabricObjectWithData).data;
+          if (!isRasterTruthData(data)) continue;
+          const elementId = data?.elementId;
+          if (typeof elementId !== "string") continue;
+          tombstoneTargets.push({
+            elementId,
+            bounds:
+              rasterBoundsRef.current.get(elementId) ??
+              fabricObjectBounds(obj as FabricObject),
+          });
+        }
         for (const obj of activeObjects) deletingObjectsRef.current.add(obj);
         try {
           for (const obj of activeObjects) {
@@ -4475,6 +4753,15 @@ export function EditorCanvas({
           }
           for (const id of removedIds) {
             removeFieldHitTwin(canvas, id);
+          }
+          const tombstonePageId = loadedPageIdRef.current ?? "";
+          for (const target of tombstoneTargets) {
+            applyRasterTombstone(
+              canvas,
+              tombstonePageId,
+              target.elementId,
+              target.bounds,
+            );
           }
           canvas.discardActiveObject();
           canvas.renderAll();
@@ -4974,6 +5261,7 @@ export function EditorCanvas({
               );
             }
             await renderElementsOverlay(canvas, [element], fabricModule);
+            promoteRecreatedElement(canvas, element.elementId);
           } catch (err) {
             clientLogger.error(
               "[EditorCanvas] applyRemoteElementUpdate failed:",
@@ -5044,6 +5332,7 @@ export function EditorCanvas({
               );
             }
             await renderElementsOverlay(canvas, [element], fabricModule);
+            promoteRecreatedElement(canvas, element.elementId);
 
             // Restaurer la sélection sur l'objet re-créé (et les éventuels
             // autres membres d'une multi-sélection, intacts sur le canvas).
@@ -5093,6 +5382,11 @@ export function EditorCanvas({
             })
           | undefined;
         if (!target) return; // pas rendu sur la page affichée — rien à retirer
+        const targetData = (target as FabricObjectWithData).data;
+        const needsTombstone = isRasterTruthData(targetData);
+        const tombstoneBounds =
+          rasterBoundsRef.current.get(elementId) ??
+          fabricObjectBounds(target as FabricObject);
         beginProgrammaticApply();
         try {
           // Si le texte supprimé est en cours d'édition locale : sortir du
@@ -5115,6 +5409,16 @@ export function EditorCanvas({
           canvas.remove(target);
           // Retirer aussi le hit-target plein rect apparié (champ form).
           removeFieldHitTwin(canvas, elementId);
+          // Suppression distante d'un élément raster-truth : même exigence que
+          // pour une suppression locale, le raster continue de le peindre.
+          if (needsTombstone) {
+            applyRasterTombstone(
+              canvas,
+              loadedPageIdRef.current ?? "",
+              elementId,
+              tombstoneBounds,
+            );
+          }
           // Nettoyage des refs de tracking pour cet élément.
           lastKnownBoundsRef.current.delete(elementId);
           originalContentRef.current.delete(elementId);
@@ -5390,7 +5694,7 @@ export function EditorCanvas({
     };
 
     onCanvasReady(handle);
-  }, [historyIndex, historyStack, onCanvasReady, fabricObjectToElement, saveHistory, renderElementsOverlay, beginProgrammaticApply, endProgrammaticApply, applyHideMask, removeHideMask]);
+  }, [historyIndex, historyStack, onCanvasReady, fabricObjectToElement, saveHistory, renderElementsOverlay, beginProgrammaticApply, endProgrammaticApply, applyHideMask, removeHideMask, applyRasterTombstone, promoteRecreatedElement]);
 
   // Calculer les dimensions du canvas basées sur la page
   const canvasWidth = page?.dimensions?.width || width;

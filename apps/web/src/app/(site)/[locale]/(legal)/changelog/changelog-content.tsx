@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.182",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Deleting or moving an image, a shape or a scanned line now updates the canvas immediately: the original area is masked and the moved element stays visible where you put it (it used to look like the element had only moved, even though the export was correct).",
+      },
+    ],
+  },
+  {
     version: "1.28.181",
     date: "2026-12-21",
     type: "patch",

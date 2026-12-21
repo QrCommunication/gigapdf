@@ -1672,6 +1672,68 @@ export function sampleBackgroundUnder(
   return `rgb(${r}, ${g}, ${b})`;
 }
 
+/**
+ * Échantillonne la couleur de fond AUTOUR d'une bbox — jamais à l'intérieur.
+ *
+ * Utilisé pour peindre un « tombstone » opaque par-dessus un élément dont le
+ * visuel vient du raster de fond (image parsée, forme, run OCR invisible) au
+ * moment où on le SUPPRIME : le raster continue de peindre l'élément d'origine,
+ * donc seul un rectangle de la couleur du papier alentour le fait disparaître
+ * de l'écran. Sonder l'intérieur serait faux — pour une image scannée pleine
+ * page, l'intérieur contient l'élément lui-même.
+ *
+ * Retourne null si le canvas est illisible (CORS, zoom nul) ou si aucun pixel
+ * opaque n'est atteignable : l'appelant retombe alors sur le blanc papier.
+ */
+export function sampleBackgroundAround(
+  canvas:
+    | { lowerCanvasEl?: HTMLCanvasElement; getZoom?: () => number }
+    | null
+    | undefined,
+  bounds: { x: number; y: number; width: number; height: number },
+): string | null {
+  const lower = canvas?.lowerCanvasEl;
+  if (!lower) return null;
+  const ctx = lower.getContext("2d");
+  if (!ctx) return null;
+  const zoom = canvas?.getZoom?.() ?? 1;
+  const { x, y, width, height } = bounds;
+
+  const probes: Array<[number, number]> = [];
+  for (const offset of [2, 6]) {
+    for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+      probes.push([x + width * f, y - offset]);
+      probes.push([x + width * f, y + height + offset]);
+      probes.push([x - offset, y + height * f]);
+      probes.push([x + width + offset, y + height * f]);
+    }
+  }
+
+  const counts = new Map<string, number>();
+  for (const [cx, cy] of probes) {
+    const px = Math.round(cx * zoom);
+    const py = Math.round(cy * zoom);
+    if (px < 0 || py < 0 || px >= lower.width || py >= lower.height) continue;
+    let pixel: Uint8ClampedArray;
+    try {
+      pixel = ctx.getImageData(px, py, 1, 1).data;
+    } catch {
+      return null; // canvas tainted (CORS)
+    }
+    // Pixel transparent = hors page / canvas non peint : inexploitable.
+    if (pixel[3]! < 250) continue;
+    const qr = Math.min(255, Math.round(pixel[0]! / 8) * 8);
+    const qg = Math.min(255, Math.round(pixel[1]! / 8) * 8);
+    const qb = Math.min(255, Math.round(pixel[2]! / 8) * 8);
+    const key = `${qr},${qg},${qb}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  if (counts.size === 0) return null;
+  const [winner] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]!;
+  const [r, g, b] = winner.split(",").map((n) => Number(n));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
 export function sampleInkUnder(obj: FabricObject): string | null {
   const o = obj as unknown as {
     left?: number;
