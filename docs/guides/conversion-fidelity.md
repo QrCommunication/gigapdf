@@ -334,6 +334,26 @@ the original words found in the round-tripped text):
 | DOSSIER INSCRIPTION | 15.7 % | **94.6 %** |
 | s1106 | 13.5 % | **92.8 %** |
 
+**Complete sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF):
+
+| Fixture | DOCX | ODT | PPTX |
+|---|---|---|---|
+| rib-statement | 100 % | 100 % | 100 % |
+| COPIE INTEGRALE | 100 % | 100 % | 100 % |
+| permis-rejet | 99.7 % | 99.7 % | 91.2 % |
+| pitch-deck | 96.3 % | 96.5 % | 95.2 % |
+| Guide LBPC | 95.8 % | 92.6 % | 92.2 % |
+| s1106 | 92.8 % | 92.9 % | 74.3 % |
+| DOSSIER INSCRIPTION | 94.6 % | 92.7 % | **22.1 %** |
+| s3705_puma | 95.2 % | 80.7 % | 68.7 % |
+| Bulletin de paie (RTL) | 45.7 % | 64.5 % | 43.9 % |
+| DDD | 46.3 % | 41.5 % | 46.6 % |
+| teum-mass (RTL) | 9.1 % | 9.5 % | 12.3 % |
+
+**PPTX is systematically the weakest export path** (worse than ODT on 7 of the 11
+fixtures), the two right-to-left documents are low in every format, and `DDD.pdf`
+is low everywhere because of the render duplication described below.
+
 Two gaps remain, both measured:
 
 - **PPTX import mangles accented text on dense decks** (measured 2026-12-21): on
