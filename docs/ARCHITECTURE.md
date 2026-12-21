@@ -244,7 +244,12 @@ documents/versions).
   and are also checked against the engine snapshot, so stale indexes cannot
   trigger destructive redaction. Unsupported generic updates to invisible runs
   are ignored without blocking other queued edits; the dedicated line session
-  is the only supported way to replace OCR content. Adding a searchable OCR
+  is the only supported way to replace OCR content. Because OCR word boxes are
+  approximations and scanned ink spills outside them, the editor measures the
+  **real ink extent** on the page raster and grows the mask (preview and bake)
+  to cover it — capped at 6 pt and stopped at the middle of the interline gap so
+  a neighbouring line is never touched. Without that measurement the original
+  glyphs stayed visible around the replacement text. Adding a searchable OCR
   layer itself also starts from clean spacing, horizontal scale and text-rise
   parameters, so its invisible extraction bounds do not inherit earlier page
   text state. The browser loads the same
@@ -260,11 +265,29 @@ documents/versions).
 - Single-page and continuous (Word-like) views share the same `EditorCanvas`
   component, so editing behaves identically. In the continuous view the focused
   page is a full editor; other pages are fast, read-only page bitmaps.
+- **Raster-truth elements** (parsed images, vector shapes and invisible OCR
+  runs) are NOT painted by their Fabric overlay: the overlay is a transparent
+  hit-target and the pixels come from the page raster. Removing or moving such
+  an overlay therefore changed nothing on screen — the export was correct but
+  the canvas looked as if the element had only moved. Deletion now paints an
+  opaque **tombstone** over the element's original raster bounds, sampled
+  *around* the box (never inside: a full-page scan contains the element
+  itself), and a moved/resized/restyled element masks its original zone and
+  becomes the visible overlay until the next bake. Tombstones are never
+  selectable, exported or baked, survive page reloads of the same raster
+  revision, stay just above the background after every overlay re-render, and
+  are dropped once the baked binary replaces the raster.
 - **Lazy page loading**: the initial editor load parses the first page and
   returns geometry-only shells for all others; pages then hydrate in phases as
   they become visible (request deduplication, bounded retries), and thumbnails
   render only for visible, active and neighbouring pages. See
   `docs/guides/conversion-fidelity.md:178-195`.
+- **Binary download stage**: the PDF binary that feeds the page raster is the
+  only load step outside the hook's phases. It is streamed, its progress
+  (received / total MB) is shown over the page, and a failed download shows an
+  explicit error instead of a blank canvas. Measured on synthetic image-only
+  PDFs, the server-side parse is not the bottleneck (148 / 129 / 187 ms for
+  page 1 at 14 / 101 / 401 pages); the client-side binary download is.
 
 ### Editor element editing & layers
 - Every element parsed from the PDF — text, **images and vector shapes** — is
@@ -282,9 +305,10 @@ documents/versions).
   PDF bake in sync.
 - **Vector restyle** (fill/stroke/width/dash **and opacity**) is baked in place
   via `setPathStyle`; image/element opacity via `setElementOpacity` (both use a
-  page `/ExtGState`). Shapes are excluded from the background raster
-  (`renderPageExcluding`) and drawn as **live, visible Fabric overlays**, so
-  restyling is WYSIWYG with no stale preview (same model as text).
+  page `/ExtGState`). Shapes stay **in** the background raster (the engine
+  honours `renderPageExcluding` for only some vector paths, which used to blank
+  whole coloured backgrounds) and their overlays are transparent hit-targets
+  revealed on selection — see the raster-truth bullet above.
 - **Stacking order** is baked natively via `reorderElement` (op-range splice that
   re-emits the element's effective graphics state, so appearance is preserved).
 - **Layers** are an editor-side construct (not PDF OCGs): create/rename/reorder,
