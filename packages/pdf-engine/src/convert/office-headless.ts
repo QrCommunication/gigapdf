@@ -77,7 +77,19 @@ export async function convertOfficeToPdf(
   sourceFormat: OfficeImportFormat,
 ): Promise<Uint8Array> {
   const giga = await getEngine();
-  const pdf = giga.officeToPdf(buffer);
+  let pdf: Uint8Array;
+  try {
+    pdf = giga.officeToPdf(buffer);
+  } catch (err) {
+    // Un piège du moteur (`RuntimeError: unreachable` — pile/mémoire WASM
+    // épuisée sur un document gigantesque) doit rester une erreur MÉTIER
+    // exploitable (HTTP 422 côté route), pas une 500 opaque.
+    throw new OfficeConversionError(
+      `could not convert ${sourceFormat} document to PDF: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    );
+  }
   if (pdf.length === 0) {
     throw new OfficeConversionError(
       `could not convert ${sourceFormat} document to PDF (unrecognized or empty content)`,

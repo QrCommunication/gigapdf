@@ -282,6 +282,12 @@ documents/versions).
   they become visible (request deduplication, bounded retries), and thumbnails
   render only for visible, active and neighbouring pages. See
   `docs/guides/conversion-fidelity.md:178-195`.
+- **Conversion limits are reported, never opaque**: when the WASM engine traps
+  during Office → PDF (stack/memory exhausted — e.g. a legacy XLS whose single
+  sheet holds 30 745 rows, where the model import succeeds but the model → PDF
+  render cannot complete in WASM), `convertOfficeToPdf` raises a typed
+  `OfficeConversionError` carrying the engine cause and the upload route answers
+  422 instead of an opaque 500.
 - **Binary download stage**: the PDF binary that feeds the page raster is the
   only load step outside the hook's phases. It is streamed, its progress
   (received / total MB) is shown over the page, and a failed download shows an

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.187",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A document the engine cannot finish converting now returns a clear error instead of a generic server failure.",
+      },
+    ],
+  },
+  {
     version: "1.28.186",
     date: "2026-12-21",
     type: "patch",

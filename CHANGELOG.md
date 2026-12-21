@@ -33,6 +33,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.187] - 2026-12-21
+
+### Fixed
+
+- **A conversion that the engine cannot complete now fails honestly.** When the
+  WASM engine traps during Office → PDF (stack/memory exhausted — e.g. a legacy
+  XLS whose single sheet holds 30 745 rows), the conversion now raises a typed
+  `OfficeConversionError` carrying the engine cause, so the upload route answers
+  422 with an actionable message instead of an opaque 500.
+
 ## [1.28.186] - 2026-12-21
 
 ### Changed
