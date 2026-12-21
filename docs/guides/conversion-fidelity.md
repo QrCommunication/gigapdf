@@ -360,8 +360,12 @@ Two gaps remain, both measured:
   the style at all. On that slide the Calibri 700 subset (24 704 bytes) does not
   carry the accented glyphs, so they are emitted through a wrong mapping, while
   the 4× larger Calibri 700-italic subset (103 404 bytes) does carry them and
-  renders correctly. The fix is a per-character coverage check with fallback to a
-  face that covers the run.
+  renders correctly. A per-character coverage check was implemented and tested
+  against the real fixture: it does **not** fix the garbling (the text stays
+  illegible), so the missing-glyph hypothesis is refuted — the matched face does
+  carry the glyphs and the fault lies further down, in how the text-adding path
+  maps characters to glyphs for that face. The change was reverted rather than
+  shipped, since it alters font selection without evidence of benefit.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
