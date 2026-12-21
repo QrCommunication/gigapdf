@@ -342,7 +342,13 @@ Two gaps remain, both measured:
   (`מדינת ישראל / האוצר` → `האוצר/ ישראלמדינת`). Bidi round-trip ordering is not
   implemented end to end.
 - **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
-  in, 2 651 464 out — so the produced PDF repeats blocks. Not yet diagnosed.
+  in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the
+  production WASM isolates the fault to the **HTML → PDF render**:
+  PDF 757 527 chars → model 741 163 → DOCX 739 908 → DOCX model 738 149 (359
+  pages, header/footer 12/48 chars) → HTML 740 655 → **PDF 2 651 464 chars, 701
+  pages**. Every stage up to the HTML is faithful; the renderer emits the content
+  roughly twice (the page count doubles), so the fault is in the HTML layout/paint
+  pagination, not in the import, the model or the DOCX export.
 
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the
