@@ -352,10 +352,16 @@ Two gaps remain, both measured:
   round-tripped page 21 to an image shows illegible text (`o2' 80(' 683(1'c1(...`)
   where the source reads `ÉLÈVE`. It is not a missing font either — the package
   embeds `ppt/fonts/font1..5.fntdata` and `officeNeededFonts` reports nothing —
-  but a **variant resolution** fault: on the same slide, the Calibri run marked
-  `b="1" i="1"` renders perfectly while the Calibri runs marked `b="1"` alone are
-  garbled. A variant that fails to match its embedded face falls back to a mapping
-  that emits the character codes as wrong glyphs.
+  but a **glyph-coverage** fault. The importer does read the variant — 21 embedded
+  faces, including `Calibri` 400, `Calibri` 700 and `Calibri` 700 italic — yet the
+  renderer picks a face **per style** (`resolve_provided` + `provided_match` on
+  family/weight/italic) and never checks that the chosen subset covers the run's
+  characters: the bundled fallback is only engaged when *no* provided face matches
+  the style at all. On that slide the Calibri 700 subset (24 704 bytes) does not
+  carry the accented glyphs, so they are emitted through a wrong mapping, while
+  the 4× larger Calibri 700-italic subset (103 404 bytes) does carry them and
+  renders correctly. The fix is a per-character coverage check with fallback to a
+  face that covers the run.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
