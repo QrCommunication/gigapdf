@@ -389,8 +389,13 @@ Two gaps remain, both measured:
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
-  (`מדינת ישראל / האוצר` → `האוצר/ ישראלמדינת`). Bidi round-trip ordering is not
-  implemented end to end.
+  (`מדינת ישראל / האוצר` → `האוצר/ ישראלמדינת`). Stage measurement locates it in
+  the **export**: the DOCX runs already come out in visual (left-to-right) order
+  — the source line `טופס מס' 1` is written as the runs `1` then `טופס מס'`, and the
+  block order itself differs from the source — so the re-import faithfully
+  reproduces a wrong order. The reconstruction orders runs by x position, which
+  is correct for LTR and inverted for RTL; the fix is to emit RTL lines in
+  logical order (or to carry the direction so the consumer reorders).
 - **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
   in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the
   production WASM narrows it to the **DOCX → PDF path**, and rules out the
