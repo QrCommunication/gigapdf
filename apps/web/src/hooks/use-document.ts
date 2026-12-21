@@ -189,6 +189,12 @@ export interface UseDocumentReturn {
   replacePages: (pages: PageObject[]) => void;
   /** Mettre à jour le nom du document */
   setName: (name: string) => void;
+  /**
+   * Taille du binaire PDF (octets) annoncée par le parse. Permet à l'éditeur de
+   * décider AVANT de télécharger s'il doit charger le binaire pour le raster ou
+   * demander un raster page par page au serveur (scans de plusieurs centaines de Mo).
+   */
+  sizeBytes: number | null;
   /** Table des matières (signets) */
   outlines: BookmarkObject[];
   /**
@@ -290,6 +296,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   // Flattened PDF bytes (Form XObjects inlined) when `flatten` is active and at
   // least one form was inlined. Decoded once at load; consumed by the editor.
   const [flattenedPdfFile, setFlattenedPdfFile] = useState<File | null>(null);
+  const [sizeBytes, setSizeBytes] = useState<number | null>(null);
   // Editor-only user layers (Phase 2 "Layer Groups"). Kept separate from the
   // document's OCG `layers` (read-only). Reset on document (re)load.
   const [userLayers, setUserLayers] = useState<LayerObject[]>([]);
@@ -387,6 +394,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     setLoading(true);
     setError(null);
     setFlattenedPdfFile(null);
+    setSizeBytes(null);
     setUserLayers([]);
     // A — connecting : reset complet de la baseline monotone (pas advanceProgress).
     stopEstimator();
@@ -462,6 +470,11 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
         pendingPages?: number[];
       };
       pendingPagesRef.current = new Set(docData.pendingPages ?? []);
+      setSizeBytes(
+        typeof docData.sizeBytes === "number" && docData.sizeBytes > 0
+          ? docData.sizeBytes
+          : null,
+      );
 
       // Adopt the flattened binary when the route inlined Form XObjects. The
       // returned `elements` correspond to these bytes, so the editor must use
@@ -1274,6 +1287,7 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
     restoreLayers,
     embeddedFiles,
     flattenedPdfFile,
+    sizeBytes,
     pageHydrationErrors,
     retryPageHydration,
   };

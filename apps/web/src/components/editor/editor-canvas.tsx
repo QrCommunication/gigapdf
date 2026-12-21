@@ -398,6 +398,11 @@ export interface EditorCanvasProps {
    * fallback sur l'ancien téléchargement par documentId.
    */
   pdfFile?: File | Blob | null;
+  /**
+   * Raster serveur : ne jamais télécharger le binaire pour le fond de page
+   * (documents trop volumineux) — les pages sont rendues par le serveur.
+   */
+  remoteRaster?: boolean;
   /** Outil actif */
   tool: Tool;
   /** Niveau de zoom (1 = 100%) */
@@ -844,6 +849,8 @@ interface PdfDocumentBucket {
   idleTimer: ReturnType<typeof setTimeout> | null;
   /** Promesse partagée de chargement (fetch + parse dédupliqués). */
   entry: Promise<CachedPdfDocument> | null;
+  /** `true` quand `entry` est un rasteriseur DISTANT (aucun binaire local). */
+  remote?: boolean;
   /**
    * Identité des bytes vivants à l'origine de `entry` (File/Blob du parent), ou
    * `null` quand le document vient du téléchargement `/download`. Un changement
@@ -923,7 +930,13 @@ function pdfDocumentBucketFor(docId: string): PdfDocumentBucket {
     pdfDocumentBuckets.set(docId, existing);
     return existing;
   }
-  const bucket: PdfDocumentBucket = { refs: 0, idleTimer: null, entry: null, source: null };
+  const bucket: PdfDocumentBucket = {
+    refs: 0,
+    idleTimer: null,
+    entry: null,
+    source: null,
+    remote: false,
+  };
   pdfDocumentBuckets.set(docId, bucket);
   // Cap borné : évincer le plus ancien bucket sans consommateur monté.
   while (pdfDocumentBuckets.size > PDF_DOCUMENT_CACHE_MAX) {
@@ -979,12 +992,87 @@ function retirePdfDocumentEntry(entry: Promise<CachedPdfDocument>): void {
  * périmée est évincée (dispose différé) et le document est re-ouvert sur les
  * nouveaux bytes. Absent ⇒ fallback sur l'ancien GET /download.
  */
+/**
+ * Documents trop volumineux pour être téléchargés par le navigateur (scans de
+ * plusieurs centaines de Mo) : le fond de page est alors rendu page par page
+ * par le serveur (`/api/pdf/session-page-raster`, même raster SANS texte), et
+ * le binaire n'est chargé que plus tard (première édition / sauvegarde).
+ */
+const remoteRasterDocs = new Set<string>();
+
+/** Active/désactive le raster serveur pour un document (appelé par le composant). */
+export function setRemoteRasterDocument(docId: string, enabled: boolean): void {
+  if (enabled) remoteRasterDocs.add(docId);
+  else remoteRasterDocs.delete(docId);
+}
+
+/** Rasteriseur distant : même contrat que le renderer WASM, sans binaire local. */
+function createRemoteRenderer(docId: string): SharedRenderer {
+  return {
+    async loadDocument(): Promise<void> {
+      // Aucun binaire à charger : les pages sont demandées au serveur.
+    },
+    async renderPageToDataURL(
+      pageNumber: number,
+      options?: { scale?: number },
+    ): Promise<string> {
+      const { getAuthToken } = await import("@/lib/api");
+      const token = await getAuthToken();
+      const response = await fetch("/api/pdf/session-page-raster", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          documentId: docId,
+          page: pageNumber,
+          scale: options?.scale ?? 1,
+        }),
+      });
+      if (!response.ok) {
+        throw new Error(`Remote page raster failed (HTTP ${response.status})`);
+      }
+      const blob = await response.blob();
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+        reader.readAsDataURL(blob);
+      });
+    },
+    dispose(): void {
+      // Rien à disposer.
+    },
+  } as unknown as SharedRenderer;
+}
+
 function getPdfDocument(
   docId: string,
   liveBytes?: File | Blob | null,
 ): Promise<CachedPdfDocument> {
   const bucket = pdfDocumentBucketFor(docId);
   const source = liveBytes ?? null;
+  // Le mode distant a été désactivé (retour au raster local) : évincer l'entrée
+  // distante en cache, sinon le canvas continuerait de demander les pages au
+  // serveur sans jamais télécharger le binaire.
+  if (bucket.entry && bucket.remote && !remoteRasterDocs.has(docId)) {
+    bucket.entry = null;
+    bucket.remote = false;
+  }
+  if (!source && remoteRasterDocs.has(docId)) {
+    // Raster serveur : aucune promesse de téléchargement, aucun binaire en RAM.
+    if (!bucket.entry) {
+      bucket.source = null;
+      bucket.remote = true;
+      bucket.entry = Promise.resolve({
+        renderer: createRemoteRenderer(docId),
+        activeRenders: 0,
+      });
+    }
+    return bucket.entry;
+  }
   if (bucket.entry && bucket.source !== source) {
     // Les bytes vivants ont changé : le renderer en cache est périmé.
     retirePdfDocumentEntry(bucket.entry);
@@ -1084,6 +1172,7 @@ export function EditorCanvas({
   page,
   documentId,
   pdfFile = null,
+  remoteRaster = false,
   tool,
   zoom,
   width = 800,
@@ -1190,6 +1279,12 @@ export function EditorCanvas({
   // génération invalide les loadPage périmés (interrompus par un changement de
   // page) : seul le chargement actif peut masquer l'indicateur.
   const [isRenderingBackground, setIsRenderingBackground] = useState(false);
+  // Raster serveur (documents trop volumineux pour être téléchargés).
+  useEffect(() => {
+    if (!documentId) return;
+    setRemoteRasterDocument(documentId, remoteRaster === true);
+    return () => setRemoteRasterDocument(documentId, false);
+  }, [documentId, remoteRaster]);
   // Progression du téléchargement du binaire (seule étape du chargement absente
   // des phases de useDocument) : sans elle, le canvas reste blanc sans explication.
   // Store externe → useSyncExternalStore (aucun setState synchrone dans un effet).

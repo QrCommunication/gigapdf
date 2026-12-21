@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.185",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Very large scanned documents (above 100 MB) now open without downloading the whole PDF: each page is rendered by the server, and the file is only fetched when you first save.",
+      },
+    ],
+  },
+  {
     version: "1.28.184",
     date: "2026-12-21",
     type: "patch",

@@ -82,6 +82,7 @@ import {
   useCollaborationStore,
 } from "@giga-pdf/editor";
 import { getAuthToken } from "@/lib/api";
+import { shouldUseRemoteRaster } from "@/lib/remote-raster";
 import { api, type ElementCreateRequest } from "@/lib/api";
 import {
   EditorCanvas,
@@ -710,9 +711,11 @@ export default function EditorPage() {
     restoreLayers,
     embeddedFiles,
     flattenedPdfFile,
+    sizeBytes,
     pageHydrationErrors,
     retryPageHydration,
   } = useDocument({ storedDocumentId, flatten: true, visiblePages });
+
 
   // ── Continuous vs single view ─────────────────────────────────────────────
   // In continuous mode the page-scoped panels (Properties / Content edit /
@@ -721,6 +724,16 @@ export default function EditorPage() {
   // current page. `effectivePageIndex`/`effectivePage` unify the two so the
   // panels stay agnostic of the layout mode.
   const isContinuous = viewMode === "continuous";
+
+  // Documents trop volumineux pour être téléchargés par le navigateur (scans de
+  // plusieurs centaines de Mo) : en vue PAGE UNIQUE le fond est rendu page par
+  // page par le serveur et le binaire n'est chargé qu'à la première sauvegarde.
+  // La vue continue garde le binaire local (ses pages inactives rasterisent
+  // depuis le pool), donc le mode distant y est désactivé.
+  const remoteRaster = useMemo(
+    () => shouldUseRemoteRaster(sizeBytes, isContinuous),
+    [sizeBytes, isContinuous],
+  );
   const effectivePageIndex = useMemo(() => {
     const raw = isContinuous ? activePageIndex : currentPageIndex;
     if (pages.length === 0) return 0;
@@ -910,6 +923,9 @@ export default function EditorPage() {
   useEffect(() => {
     if (!documentId || !name) return;
     if (flattenedPdfFile) return;
+    // Raster serveur : le binaire n'est PAS chargé à l'ouverture (c'est tout
+    // l'intérêt pour un gros scan) — il le sera à la première sauvegarde.
+    if (remoteRaster) return;
     let cancelled = false;
     // Re-arm the one-shot header/footer auto-detect for this (re)load.
     headerFooterDetectedRef.current = false;
@@ -965,7 +981,7 @@ export default function EditorPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [documentId, name, flattenedPdfFile]);
+  }, [documentId, name, flattenedPdfFile, remoteRaster]);
 
   // État pour l'édition du nom
   const [isEditingName, setIsEditingName] = useState(false);
@@ -1053,8 +1069,43 @@ export default function EditorPage() {
     updateCurrentPdfFile(flattenedPdfFile);
   }, [flattenedPdfFile, updateCurrentPdfFile]);
 
+  /**
+   * Charge le binaire à la demande (première sauvegarde) quand l'éditeur a été
+   * ouvert en raster serveur. Idempotent : plusieurs appels concurrents
+   * partagent la même promesse.
+   */
+  const binaryLoadRef = useRef<Promise<File | null> | null>(null);
+  const ensureBinaryLoaded = useCallback(async (): Promise<File | null> => {
+    if (currentPdfFileRef.current) return currentPdfFileRef.current;
+    if (!documentId) return null;
+    if (!binaryLoadRef.current) {
+      binaryLoadRef.current = (async () => {
+        try {
+          const downloadUrl = api.getDocumentDownloadUrl(documentId);
+          const { getAuthToken } = await import("@/lib/api");
+          const token = await getAuthToken();
+          const response = await fetch(downloadUrl, {
+            credentials: "include",
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          });
+          if (!response.ok) return null;
+          const blob = await response.blob();
+          const file = new File([blob], `${name}.pdf`, { type: "application/pdf" });
+          updateCurrentPdfFile(file);
+          return file;
+        } catch (err) {
+          clientLogger.error("[editor] Lazy PDF binary load failed:", err);
+          return null;
+        } finally {
+          binaryLoadRef.current = null;
+        }
+      })();
+    }
+    return binaryLoadRef.current;
+  }, [documentId, name, updateCurrentPdfFile]);
+
   const getPreparedBlob = useCallback(async (strict = false): Promise<Blob | null> => {
-    const pdfFile = currentPdfFileRef.current;
+    const pdfFile = currentPdfFileRef.current ?? (await ensureBinaryLoaded());
     if (!pdfFile) {
       if (strict) throw new Error("The current PDF is not available yet");
       // pdfFile is null only before the initial load resolves. The save flow
@@ -1146,7 +1197,7 @@ export default function EditorPage() {
       // through, and the user's pending ops are preserved for retry.
       return pdfFile;
     }
-  }, [peekOperations, drainOperations, applyElements, updateCurrentPdfFile]);
+  }, [peekOperations, drainOperations, applyElements, updateCurrentPdfFile, ensureBinaryLoaded]);
 
   // Keep the ref in sync so getPreparedBlob can read the latest mods without
   // being reconstructed on every keystroke.
@@ -6233,6 +6284,7 @@ export default function EditorPage() {
                   // Bytes vivants : le fond de la page active suit currentPdfFile
                   // après chaque bake (adoptModifiedPdf), sans re-téléchargement.
                   pdfFile={currentPdfFile}
+                  remoteRaster={remoteRaster}
                   getFontFaceName={getFontFaceName}
                   fontsLoading={fontsLoading}
                   embeddedFonts={embeddedFonts}

@@ -31,7 +31,9 @@ export type {
 export {
   renderPages as engineRenderPages,
   renderPage as engineRenderPage,
+  renderPageNoTextPng,
 } from './engine-render';
+export type { NoTextPageRender } from './engine-render';
 export type {
   RenderPageOptions as EngineRenderPageOptions,
   RenderedPage as EngineRenderedPage,

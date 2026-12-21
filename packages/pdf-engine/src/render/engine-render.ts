@@ -120,3 +120,37 @@ export async function renderPage(
   }
   return result;
 }
+
+export interface NoTextPageRender {
+  /** PNG bytes of the text-free page. */
+  bytes: Uint8Array;
+  width: number;
+  height: number;
+}
+
+/**
+ * Rend UNE page **sans son texte** (`renderPageNoText`) — exactement le même
+ * raster que le fond de l'éditeur, mais produit côté serveur.
+ *
+ * Sert aux documents trop volumineux pour être téléchargés par le navigateur
+ * (scans de plusieurs centaines de Mo) : le client demande alors le raster page
+ * par page au lieu de charger le binaire entier. Retourne `null` quand la page
+ * est hors document.
+ */
+export async function renderPageNoTextPng(
+  pdfBytes: Uint8Array,
+  pageNumber: number,
+  scale = 1,
+): Promise<NoTextPageRender | null> {
+  const giga = await getEngine();
+  const doc = giga.open(pdfBytes);
+  try {
+    if (!Number.isInteger(pageNumber) || pageNumber < 1) return null;
+    if (pageNumber > doc.pageCount()) return null;
+    const png = doc.renderPageNoText(pageNumber, scale);
+    const { width, height } = pngSize(png);
+    return { bytes: png, width, height };
+  } finally {
+    doc.close();
+  }
+}

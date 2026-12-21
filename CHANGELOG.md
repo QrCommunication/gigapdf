@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.185] - 2026-12-21
+
+### Added
+
+- **Very large scans open without downloading the PDF.** Above 100 MB (configurable
+  with `NEXT_PUBLIC_REMOTE_RASTER_THRESHOLD_BYTES`), the editor asks the server for
+  each page's text-free raster (`POST /api/pdf/session-page-raster`) instead of
+  downloading the whole binary, and only fetches the binary on the first save.
+  The parse response now reports `sizeBytes`, so the decision is taken before any
+  download. The continuous view keeps the local binary (its inactive pages
+  rasterise from the page pool), so the remote raster applies to the single-page
+  editor.
+
 ## [1.28.184] - 2026-12-21
 
 ### Changed

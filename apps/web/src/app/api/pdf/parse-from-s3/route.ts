@@ -339,6 +339,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (flattenCount > 0) {
       responseBody = { ...responseBody, flattenCount, flattenedPdfBase64 };
     }
+    // Taille du binaire : permet au client de décider AVANT de télécharger s'il
+    // doit charger le binaire pour le raster, ou demander un raster par page au
+    // serveur (scans de plusieurs centaines de Mo).
+    responseBody = { ...responseBody, sizeBytes: bytesToParse.byteLength };
 
     return NextResponse.json(responseBody, { status: 200 });
   } catch (error: unknown) {

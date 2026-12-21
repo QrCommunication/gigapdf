@@ -60,6 +60,7 @@ export {
   engineRenderPages,
   addWatermark,
   addImageWatermark,
+  renderPageNoTextPng,
 } from './render';
 export type {
   RedactionTarget,
@@ -79,6 +80,7 @@ export type {
   EngineRenderPageOptions,
   EngineRenderedPage,
   EngineBatchRenderOptions,
+  NoTextPageRender,
   WatermarkOptions,
   WatermarkPosition,
   WatermarkResult,
