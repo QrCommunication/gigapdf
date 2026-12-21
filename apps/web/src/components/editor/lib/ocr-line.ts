@@ -146,6 +146,15 @@ export interface OcrLineCommitOptions {
   rotation?: number;
   /** Visible replacement typography, shared by the preview and the PDF bake. */
   textStyle?: OcrLineTextStyle;
+  /**
+   * Extension SUPPLÉMENTAIRE du masque (points, web space), mesurée sur le
+   * raster : sur un vrai scan, l'encre déborde des boîtes OCR (graisses,
+   * ascendantes, bruit de papier) et le patch moteur ne remplit que le
+   * quadrilatère demandé — sans cette extension, les glyphes d'origine
+   * restent visibles autour du nouveau texte (effet « duplication »).
+   * La géométrie du TEXTE de remplacement n'est jamais touchée.
+   */
+  maskPad?: { left?: number; top?: number; right?: number; bottom?: number };
 }
 
 export type OcrLineCommitResult =
@@ -228,7 +237,7 @@ function hasValidIndex(run: TextElement): boolean {
 }
 
 /** Union web-space bbox of a non-empty run list. */
-function unionBounds(runs: readonly TextElement[]): Bounds {
+export function unionBounds(runs: readonly TextElement[]): Bounds {
   const x = Math.min(...runs.map((r) => r.bounds.x));
   const y = Math.min(...runs.map((r) => r.bounds.y));
   const right = Math.max(...runs.map((r) => r.bounds.x + r.bounds.width));
@@ -247,6 +256,8 @@ function orientedLineGeometry(
   runs: readonly TextElement[],
   rotation: number,
   textWidth = 0,
+  extraAlong = 0,
+  extraAcross = 0,
 ): OrientedLineGeometry {
   const angle = (rotation * Math.PI) / 180;
   const axis = { x: Math.cos(angle), y: Math.sin(angle) };
@@ -292,13 +303,24 @@ function orientedLineGeometry(
 
   if (textWidth > maxU - minU) maxU = minU + textWidth;
 
+  // Le TEXTE de remplacement se place sur les extents MESURÉS (jamais étendus).
   const lineHeight = maxN - minN;
+  const fontSize = lineHeight / EM_RATIO;
+  const baseline = pointAt(minU, minN + fontSize * ASCENT_RATIO);
+  const textBounds = {
+    x: baseline.x,
+    y: baseline.y - fontSize,
+    width: maxU - minU,
+    height: fontSize,
+  };
+
+  // Le MASQUE, lui, couvre en plus l'encre qui déborde des boîtes OCR.
   const pad = Math.min(lineHeight * PAD_HEIGHT_RATIO, PAD_MAX_PT);
   const maskCorners = [
-    pointAt(minU - pad, minN - pad),
-    pointAt(maxU + pad, minN - pad),
-    pointAt(maxU + pad, maxN + pad),
-    pointAt(minU - pad, maxN + pad),
+    pointAt(minU - pad - extraAlong, minN - pad - extraAcross),
+    pointAt(maxU + pad + extraAlong, minN - pad - extraAcross),
+    pointAt(maxU + pad + extraAlong, maxN + pad + extraAcross),
+    pointAt(minU - pad - extraAlong, maxN + pad + extraAcross),
   ];
   const left = Math.min(...maskCorners.map((point) => point.x));
   const top = Math.min(...maskCorners.map((point) => point.y));
@@ -313,14 +335,6 @@ function orientedLineGeometry(
     )
     .join(" ") + " Z";
 
-  const fontSize = lineHeight / EM_RATIO;
-  const baseline = pointAt(minU, minN + fontSize * ASCENT_RATIO);
-  const textBounds = {
-    x: baseline.x,
-    y: baseline.y - fontSize,
-    width: maxU - minU,
-    height: fontSize,
-  };
   return { maskBounds, textBounds, fontSize, pathData };
 }
 
@@ -366,11 +380,17 @@ export function buildOcrLineCommit(
     const union = unionBounds(lineRuns);
     const replacementWidth = Math.max(union.width, options.textWidth ?? 0);
     const pad = Math.min(union.height * PAD_HEIGHT_RATIO, PAD_MAX_PT);
+    const extra = {
+      left: options.maskPad?.left ?? 0,
+      top: options.maskPad?.top ?? 0,
+      right: options.maskPad?.right ?? 0,
+      bottom: options.maskPad?.bottom ?? 0,
+    };
     maskBounds = {
-      x: union.x - pad,
-      y: union.y - pad,
-      width: replacementWidth + pad * 2,
-      height: union.height + pad * 2,
+      x: union.x - pad - extra.left,
+      y: union.y - pad - extra.top,
+      width: replacementWidth + pad * 2 + extra.left + extra.right,
+      height: union.height + pad * 2 + extra.top + extra.bottom,
     };
     fontSize = union.height / EM_RATIO;
     textBounds = {
@@ -384,6 +404,8 @@ export function buildOcrLineCommit(
       lineRuns,
       rotation,
       options.textWidth ?? 0,
+      Math.max(options.maskPad?.left ?? 0, options.maskPad?.right ?? 0),
+      Math.max(options.maskPad?.top ?? 0, options.maskPad?.bottom ?? 0),
     );
     maskBounds = oriented.maskBounds;
     textBounds = oriented.textBounds;

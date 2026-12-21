@@ -69,8 +69,14 @@ import {
   buildOcrLineCommit,
   collectOcrLineRuns,
   OCR_LINE_FONT_FAMILY,
+  unionBounds,
   type OcrLineTextStyle,
 } from "./lib/ocr-line";
+import {
+  clampInkOverflowToNeighbours,
+  findNeighbourBands,
+  measureInkOverflow,
+} from "./lib/ocr-line-ink";
 // Real browser FontFace for the session preview — same bundled Liberation
 // Sans face the engine embeds at bake time (identical metrics, no serif
 // fallback drift between the on-screen width and the baked replacement).
@@ -2143,6 +2149,81 @@ export function EditorCanvas({
     [promoteRasterTruthOverlay],
   );
 
+  /**
+   * Mesure l'étendue RÉELLE de l'encre autour d'une ligne OCR, pour étendre le
+   * masque de la session ET le patch moteur.
+   *
+   * Les boîtes OCR sont des approximations : sur un vrai scan, les glyphes
+   * débordent (graisses, ascendantes, bruit de papier). Le patch ne remplit que
+   * le quadrilatère demandé, donc sans cette mesure l'ancienne ligne reste
+   * visible autour du nouveau texte — l'effet « ça duplique au lieu de
+   * remplacer ». L'extension est plafonnée à 6 pt et arrêtée au MILIEU de
+   * l'interligne pour ne jamais mordre l'encre d'une ligne voisine.
+   */
+  const measureOcrMaskPad = useCallback(
+    (
+      canvas: FabricCanvas,
+      lineRuns: readonly TextElement[],
+      pageElements: readonly Element[],
+      maskColor: string,
+    ): { left: number; top: number; right: number; bottom: number } | null => {
+      const lower = (
+        canvas as unknown as { lowerCanvasEl?: HTMLCanvasElement }
+      ).lowerCanvasEl;
+      const ctx = lower?.getContext("2d");
+      if (!lower || !ctx) return null;
+      const zoom = canvas.getZoom?.() ?? 1;
+      if (!(zoom > 0)) return null;
+      const bounds = unionBounds(lineRuns);
+      const MAX_PAD = 6;
+      const x0 = Math.max(0, Math.floor((bounds.x - MAX_PAD) * zoom));
+      const y0 = Math.max(0, Math.floor((bounds.y - MAX_PAD) * zoom));
+      const x1 = Math.min(
+        lower.width,
+        Math.ceil((bounds.x + bounds.width + MAX_PAD) * zoom),
+      );
+      const y1 = Math.min(
+        lower.height,
+        Math.ceil((bounds.y + bounds.height + MAX_PAD) * zoom),
+      );
+      if (x1 <= x0 || y1 <= y0) return null;
+      let data: Uint8ClampedArray;
+      try {
+        data = ctx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+      } catch {
+        return null; // canvas tainted (CORS)
+      }
+      const background = parseColorToRgb(maskColor) ?? [255, 255, 255];
+      const overflow = measureInkOverflow(
+        data,
+        {
+          widthPx: x1 - x0,
+          heightPx: y1 - y0,
+          originX: x0 / zoom,
+          originY: y0 / zoom,
+          scale: zoom,
+        },
+        bounds,
+        { background, maxPad: MAX_PAD },
+      );
+      const clamped = clampInkOverflowToNeighbours(
+        overflow,
+        bounds,
+        findNeighbourBands(pageElements, bounds),
+      );
+      if (
+        clamped.left === 0 &&
+        clamped.top === 0 &&
+        clamped.right === 0 &&
+        clamped.bottom === 0
+      ) {
+        return null;
+      }
+      return clamped;
+    },
+    [],
+  );
+
   const openOcrLineEditSession = useCallback(
     async (obj: FabricObjectWithData): Promise<FabricObject | null> => {
       // EVERY refusal path must release the member's Fabric inline editing:
@@ -2249,6 +2330,15 @@ export function EditorCanvas({
         "#ffffff";
       beginProgrammaticApply();
       try {
+        // L'encre scannée déborde souvent des boîtes OCR : sans cette extension,
+        // le patch moteur laisserait les glyphes d'origine visibles autour du
+        // texte de remplacement.
+        const maskPad = measureOcrMaskPad(
+          canvas,
+          lineRuns,
+          currentPage.elements,
+          maskColor,
+        );
         const result = beginOcrLineEditSession(
           canvas,
           fabricModule,
@@ -2262,6 +2352,7 @@ export function EditorCanvas({
             ...(typeof obj.data?.rotation0 === "number"
               ? { rotation: obj.data.rotation0 }
               : {}),
+            ...(maskPad ? { maskPad } : {}),
           },
         );
         if (!result.ok) {
@@ -2278,7 +2369,12 @@ export function EditorCanvas({
         endProgrammaticApply();
       }
     },
-    [beginProgrammaticApply, endProgrammaticApply, sampleBackgroundUnder],
+    [
+      beginProgrammaticApply,
+      endProgrammaticApply,
+      sampleBackgroundUnder,
+      measureOcrMaskPad,
+    ],
   );
   openOcrLineEditSessionRef.current = openOcrLineEditSession;
 

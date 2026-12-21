@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.183] - 2026-12-21
+
+### Fixed
+
+- **Editing an OCR line now replaces the scanned block instead of leaving it
+  behind.** OCR word boxes are approximations: on a real scan the ink spills
+  outside them (bold strokes, ascenders, paper noise), and the engine patch only
+  fills the quad it is given — so the original glyphs stayed visible around the
+  replacement text. The editor now measures the real ink extent on the page
+  raster and grows the mask (preview and bake) to cover it, stopping at the
+  middle of the interline gap so a neighbouring line is never touched.
+
 ## [1.28.182] - 2026-12-21
 
 ### Fixed

@@ -2732,6 +2732,7 @@ export default function EditorPage() {
           textStyle: session.textStyle,
           maskColor: session.maskColor,
           textColor: session.textColor,
+          ...(session.maskPad ? { maskPad: session.maskPad } : {}),
           ...(session.replacementWidth !== undefined
             ? { textWidth: session.replacementWidth }
             : {}),

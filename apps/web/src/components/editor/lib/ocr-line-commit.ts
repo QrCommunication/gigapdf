@@ -17,6 +17,8 @@ export interface CommitOcrLineEditOptions {
   textWidth?: number;
   rotation?: number;
   textStyle?: OcrLineTextStyle;
+  /** Extension du masque mesurée sur l'encre réelle (identique à la session). */
+  maskPad?: { left: number; top: number; right: number; bottom: number };
   prepare: () => Promise<Blob>;
   resolveLineRuns: (
     file: Blob,
@@ -62,6 +64,7 @@ export async function commitOcrLineEdit({
   textWidth,
   rotation,
   textStyle,
+  maskPad,
   prepare,
   resolveLineRuns,
   apply,
@@ -77,6 +80,7 @@ export async function commitOcrLineEdit({
     ...(textWidth !== undefined ? { textWidth } : {}),
     ...(rotation !== undefined ? { rotation } : {}),
     ...(textStyle !== undefined ? { textStyle } : {}),
+    ...(maskPad !== undefined ? { maskPad } : {}),
   });
   if (!commit.ok) return commit;
 

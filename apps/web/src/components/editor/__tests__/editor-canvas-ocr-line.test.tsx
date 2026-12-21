@@ -535,6 +535,66 @@ describe("EditorCanvas OCR line editing", () => {
     expect(onElementRemoved).not.toHaveBeenCalled();
   });
 
+  it("extends the OCR mask to the real ink around the line and commits the same extension", async () => {
+    // Raster simulé : du papier blanc + de l'encre 3 pt SOUS la ligne OCR
+    // (bounds 20,30,120,14 → bas à y=44). Les boîtes OCR ne couvrent pas cette
+    // encre : sans extension, le patch moteur la laisserait visible.
+    const contextSpy = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockImplementation(function (this: HTMLCanvasElement, kind: string) {
+        if (kind !== "2d") return null;
+        return {
+          canvas: this,
+          putImageData() {},
+          getImageData(x: number, y: number, w: number, h: number) {
+            const data = new Uint8ClampedArray(w * h * 4).fill(255);
+            const pyStart = Math.max(0, 44 - y);
+            const pyEnd = Math.min(h, 47 - y);
+            const pxStart = Math.max(0, 20 - x);
+            const pxEnd = Math.min(w, 140 - x);
+            for (let py = pyStart; py < pyEnd; py += 1) {
+              for (let px = pxStart; px < pxEnd; px += 1) {
+                const offset = (py * w + px) * 4;
+                data[offset] = 20;
+                data[offset + 1] = 20;
+                data[offset + 2] = 20;
+                data[offset + 3] = 255;
+              }
+            }
+            return { data, width: w, height: h };
+          },
+        } as unknown as CanvasRenderingContext2D;
+      });
+
+    const commit = vi.fn(async (_newText: string, _session: unknown) => {});
+    const { canvas } = await mount(commit);
+    const session = sessionOf(canvas);
+    session.text = "Corrected line";
+
+    await act(async () => {
+      session.exitEditing();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(commit).toHaveBeenCalledOnce());
+    const committed = commit.mock.calls[0]![1] as {
+      maskPad?: { left: number; top: number; right: number; bottom: number };
+    };
+    expect(committed.maskPad?.bottom).toBeCloseTo(3, 6);
+    expect(committed.maskPad?.top).toBe(0);
+    expect(committed.maskPad?.left).toBe(0);
+    expect(committed.maskPad?.right).toBe(0);
+
+    // Le masque de session couvre la même zone (aperçu fidèle au bake).
+    const mask = canvas._objects.find(
+      (obj) => obj.data?.isOcrLineEditMask === true,
+    );
+    expect(mask).toBeDefined();
+    expect(Number(mask!.height)).toBeGreaterThan(14 + 2 * 1.4 + 2);
+
+    contextSpy.mockRestore();
+  });
+
   it("updates the whole OCR session style and commits the live typography", async () => {
     const commit = vi.fn(async (_newText: string, _session: unknown) => {});
     const { canvas, getHandle } = await mount(commit);

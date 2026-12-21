@@ -228,6 +228,54 @@ describe("buildOcrLineCommit", () => {
     expect(mask["geometry"]).toEqual({ pathData: null });
   });
 
+  it("grows the mask by the measured ink overflow (maskPad), text unchanged", () => {
+    const base = buildOcrLineCommit(line, "Edited line", { pageNumber: 1 });
+    const grown = buildOcrLineCommit(line, "Edited line", {
+      pageNumber: 1,
+      maskPad: { left: 2, top: 3, right: 1, bottom: 4 },
+    });
+    if (!base.ok || !grown.ok) throw new Error("expected ok");
+    // Sur un vrai scan, l'encre déborde des boîtes OCR : sans cette extension,
+    // le patch moteur ne couvre pas les glyphes d'origine et l'ancienne ligne
+    // reste visible autour du nouveau texte (effet « duplication »).
+    expect(grown.maskBounds.x).toBeCloseTo(base.maskBounds.x - 2, 6);
+    expect(grown.maskBounds.y).toBeCloseTo(base.maskBounds.y - 3, 6);
+    expect(grown.maskBounds.width).toBeCloseTo(base.maskBounds.width + 3, 6);
+    expect(grown.maskBounds.height).toBeCloseTo(base.maskBounds.height + 7, 6);
+    // Le texte de remplacement ne bouge pas : seul le masque grandit.
+    expect(grown.textBounds).toEqual(base.textBounds);
+    expect(grown.fontSize).toBeCloseTo(base.fontSize, 6);
+    const mask = grown.operations[2]!.element as Record<string, unknown>;
+    expect(mask["bounds"]).toEqual(grown.maskBounds);
+  });
+
+  it("applies maskPad symmetrically on a rotated line (axis / normal)", () => {
+    const rotated = [mkRun({ x: 100, y: 200, width: 50, height: 12, index: 0, rotation: 5 })];
+    const base = buildOcrLineCommit(rotated, "Edited", { pageNumber: 1, rotation: 5 });
+    const grown = buildOcrLineCommit(rotated, "Edited", {
+      pageNumber: 1,
+      rotation: 5,
+      maskPad: { left: 2, top: 3, right: 1, bottom: 4 },
+    });
+    if (!base.ok || !grown.ok) throw new Error("expected ok");
+    // along = max(left, right) = 2 ; across = max(top, bottom) = 4. La bbox
+    // d'un quadrilatère tourné de 5° grandit de 2·along·cos + 2·across·sin en
+    // largeur, et de 2·across·cos + 2·along·sin en hauteur.
+    const angle = (5 * Math.PI) / 180;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    expect(grown.maskBounds.width).toBeCloseTo(
+      base.maskBounds.width + 2 * 2 * cos + 2 * 4 * sin,
+      6,
+    );
+    expect(grown.maskBounds.height).toBeCloseTo(
+      base.maskBounds.height + 2 * 4 * cos + 2 * 2 * sin,
+      6,
+    );
+    // Le texte de remplacement garde sa géométrie mesurée.
+    expect(grown.textBounds).toEqual(base.textBounds);
+  });
+
   it("caps the pad at 1.5pt for tall lines", () => {
     const tall = [mkRun({ x: 0, y: 0, width: 200, height: 30, index: 0 })];
     const res = buildOcrLineCommit(tall, "Tall line", { pageNumber: 1 });

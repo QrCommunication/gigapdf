@@ -148,6 +148,64 @@ describe("OCR line edit session", () => {
     );
   });
 
+  it("grows the session mask by the measured ink overflow and exposes it for the commit", () => {
+    const openWith = (maskPad?: {
+      left: number;
+      top: number;
+      right: number;
+      bottom: number;
+    }) => {
+      const canvas = makeCanvas();
+      const runs = [ocrRun("a", 2, "Nom :", 20), ocrRun("b", 3, "DUPONT", 75)];
+      const members = runs.map(member);
+      members.forEach((obj) => canvas.add(obj));
+      const result = beginOcrLineEditSession(
+        canvas as never,
+        fabricModule,
+        members[0] as never,
+        runs,
+        {
+          pageNumber: 1,
+          maskColor: "rgb(250, 250, 250)",
+          ...(maskPad ? { maskPad } : {}),
+        },
+      );
+      expect(result.ok).toBe(true);
+      if (!result.ok) throw new Error("expected ok");
+      const mask = canvas
+        .getObjects()
+        .find((obj) => obj.data?.isOcrLineEditMask) as FakeRect;
+      return { session: result.session as unknown as FakeText, mask };
+    };
+
+    const base = openWith();
+    const grown = openWith({ left: 2, top: 3, right: 1, bottom: 4 });
+
+    expect(Number(grown.mask.opts.width)).toBeCloseTo(
+      Number(base.mask.opts.width) + 3,
+      6,
+    );
+    expect(Number(grown.mask.opts.height)).toBeCloseTo(
+      Number(base.mask.opts.height) + 7,
+      6,
+    );
+    expect(Number(grown.mask.opts.left)).toBeCloseTo(
+      Number(base.mask.opts.left) - 2,
+      6,
+    );
+    expect(Number(grown.mask.opts.top)).toBeCloseTo(
+      Number(base.mask.opts.top) - 3,
+      6,
+    );
+    // Le commit doit réutiliser EXACTEMENT la même extension.
+    expect(getOcrLineEditSessionData(grown.session as never)?.maskPad).toEqual({
+      left: 2,
+      top: 3,
+      right: 1,
+      bottom: 4,
+    });
+  });
+
   it("restores the exact original objects and z-order on a cancelled session", () => {
     const canvas = makeCanvas();
     const background = new FakeObject();

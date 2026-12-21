@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.183",
+    date: "2026-12-21",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Editing a line on a scanned page now replaces the whole scanned block: the mask is extended to the real ink around the OCR boxes, so the original glyphs no longer remain visible next to the new text.",
+      },
+    ],
+  },
+  {
     version: "1.28.182",
     date: "2026-12-21",
     type: "patch",

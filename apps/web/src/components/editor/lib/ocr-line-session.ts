@@ -12,6 +12,13 @@ interface FabricObjectWithData extends FabricObject {
   data?: Record<string, unknown>;
 }
 
+export interface OcrLineMaskPad {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 export interface OcrLineEditSessionData {
   lineRuns: readonly TextElement[];
   originalText: string;
@@ -22,6 +29,8 @@ export interface OcrLineEditSessionData {
   rotation: number;
   textStyle: OcrLineTextStyle;
   replacementWidth?: number;
+  /** Extension du masque mesurée sur l'encre réelle (partagée avec le commit). */
+  maskPad?: OcrLineMaskPad;
 }
 
 interface RestoreInfo {
@@ -76,6 +85,9 @@ export function getOcrLineEditSessionData(
     ...(typeof data.ocrLineReplacementWidth === "number"
       ? { replacementWidth: data.ocrLineReplacementWidth }
       : {}),
+    ...(data.ocrLineMaskPad
+      ? { maskPad: data.ocrLineMaskPad as OcrLineMaskPad }
+      : {}),
   };
 }
 
@@ -91,6 +103,8 @@ export function beginOcrLineEditSession(
     textColor?: string;
     rotation?: number;
     textStyle?: OcrLineTextStyle;
+    /** Extension du masque (points) mesurée sur l'encre réelle du raster. */
+    maskPad?: OcrLineMaskPad;
   },
 ): BeginOcrLineEditSessionResult {
   const originalText = joinRunContents(lineRuns);
@@ -103,6 +117,7 @@ export function beginOcrLineEditSession(
     textColor,
     ...(options.rotation !== undefined ? { rotation: options.rotation } : {}),
     ...(options.textStyle !== undefined ? { textStyle: options.textStyle } : {}),
+    ...(options.maskPad ? { maskPad: options.maskPad } : {}),
   });
   if (!geometry.ok) return geometry;
 
@@ -204,6 +219,7 @@ export function beginOcrLineEditSession(
       fontWeight: textModel.style.fontWeight,
       fontStyle: textModel.style.fontStyle,
     },
+    ...(options.maskPad ? { ocrLineMaskPad: { ...options.maskPad } } : {}),
   };
 
   restoreInfo.set(session, { members, mask });
