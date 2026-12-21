@@ -393,9 +393,16 @@ Two gaps remain, both measured:
   the **export**: the DOCX runs already come out in visual (left-to-right) order
   — the source line `טופס מס' 1` is written as the runs `1` then `טופס מס'`, and the
   block order itself differs from the source — so the re-import faithfully
-  reproduces a wrong order. The reconstruction orders runs by x position, which
-  is correct for LTR and inverted for RTL; the fix is to emit RTL lines in
-  logical order (or to carry the direction so the consumer reorders).
+  reproduces a wrong order. The reconstruction orders runs by x position
+  (`group_into_lines` sorts each line left→right), which is correct for LTR and
+  inverted for RTL.
+  A naive reversal is **not** a valid fix: `ReconLine::text()` synthesises the
+  inter-word spaces from the gap between *consecutive runs in visual order*
+  (`runs_join(prev_right, run.x, …)`), so reversing the runs would make every gap
+  negative and break space synthesis. A correct fix has to keep the visual order
+  for the gap decisions and emit the **word sequence** in logical order for RTL
+  lines (pure-RTL first; mixed lines need real bidi), i.e. a bidi-aware line
+  assembly — a feature, not a patch.
 - **`DDD.pdf`** (46 %): the round trip **multiplies** content — 757 527 characters
   in, 2 651 464 out, and 359 pages become 701. Stage-by-stage measurement on the
   production WASM narrows it to the **DOCX → PDF path**, and rules out the
