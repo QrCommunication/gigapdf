@@ -404,6 +404,9 @@ Two gaps remain, both measured:
   (it truncates the glyph table rather than renumbering). What is left is how
   `embed_font_exact` builds the PDF font object from the program, and what the PPTX
   export actually writes into each `.fntdata` part.
+  Routing the conversion through the model (`officeToModel` + `modelToPdf`) is
+  **not** a workaround: both paths garble the same slide, because both end up
+  using the embedded programs.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
