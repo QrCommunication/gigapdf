@@ -348,6 +348,14 @@ Two gaps remain, both measured:
   bounds). The loss is therefore a font/encoding fault in the PPTX read-back
   path, not a layout or clipping decision (out-of-bounds shapes do not correlate
   with the loss: slide 7 has none and still loses 28 %).
+  **The garbling is visual, not just an extraction artefact**: rendering the
+  round-tripped page 21 to an image shows illegible text (`o2' 80(' 683(1'c1(...`)
+  where the source reads `ÉLÈVE`. It is not a missing font either — the package
+  embeds `ppt/fonts/font1..5.fntdata` and `officeNeededFonts` reports nothing —
+  but a **variant resolution** fault: on the same slide, the Calibri run marked
+  `b="1" i="1"` renders perfectly while the Calibri runs marked `b="1"` alone are
+  garbled. A variant that fails to match its embedded face falls back to a mapping
+  that emits the character codes as wrong glyphs.
 - **Right-to-left documents** (`teum-mass.pdf` 9 %, `Bulletin_de_paie` 46 %):
   content is fully preserved (character multiset 100 %) but the round trip
   **reverses the word order inside a line** and still loses some separators
