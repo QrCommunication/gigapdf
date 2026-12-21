@@ -310,6 +310,14 @@ succeed; closing the editor aborts the in-flight request.
   cannot complete in WASM), `convertOfficeToPdf` raises a typed
   `OfficeConversionError` carrying the engine cause and the upload route answers
   422 instead of an opaque 500.
+  Measured on the production WASM, this is a **capacity** limit, not a malformed
+  input: the same renderer lays out synthetic sheets of 1 000 / 5 000 / 10 000 /
+  20 000 / 30 000 rows × 3 columns in 0.5 / 4.7 / 20 / 162 / 592 s without
+  trapping, and the real workbook truncated to 5 000 rows × 11 columns renders in
+  30 s (merges and column widths make no difference; one column only: 1.5 s). The
+  layout cost is super-linear in rows, so a full 30 745 × 11 sheet exceeds what
+  the WASM instance can hold. Rendering it would need a chunked/streamed sheet
+  layout in the engine.
 
 For conversion changes, also run the conversion matrix on the production WASM and
 open its PDF/ZIP/Office outputs with qpdf, a ZIP validator and LibreOffice. When the
