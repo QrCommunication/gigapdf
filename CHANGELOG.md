@@ -14,8 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Auth swallowed that and answered **200 with a user object** — so the form
   redirected to the verification page and the visitor waited for a mail that is
   never sent (a Google account is already verified, so none is due). A
-  `databaseHooks.user.create.before` hook refuses it and names the method the
-  address already uses; the form turns that into **« Vous êtes déjà inscrit,
+  guard in front of the auth route refuses it and names the method the address
+  already uses (`databaseHooks` does not fire on this path in better-auth 1.7);
+  the form turns that into **« Vous êtes déjà inscrit,
   utilisez votre mot de passe »** or **« Vous êtes déjà inscrit, utilisez la
   connexion Google »**. `POST /api/auth/check-email` gives the forms the same
   answer before they submit (never any account data, rate limited to 12 per
