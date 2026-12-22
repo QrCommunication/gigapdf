@@ -684,6 +684,28 @@ describe("EditorCanvas deleteSelected", () => {
     expect(onElementModified).not.toHaveBeenCalled();
   });
 
+  it("removes every segment object of a deleted run, not only the selected one", async () => {
+    // A `TJ`-positioned run (a justified line, a legal footer, a table row) is
+    // painted as ONE IText per fragment, and every fragment carries the run's
+    // elementId. Removing only the selected fragment left its siblings on the
+    // canvas while the store dropped the whole run — the text looked like it had
+    // merely moved, and only the export was correct.
+    const { canvas, onElementRemoved, getHandle } = await mountAndReady();
+    const first = shape("run-1", 10, 20);
+    first.data = { elementId: "run-1", type: "text" };
+    const second = shape("run-1", 120, 20);
+    second.data = { elementId: "run-1", type: "text" };
+    canvas.add(first, second);
+    canvas.setActiveObject(first);
+
+    await act(async () => {
+      getHandle().deleteSelected();
+    });
+
+    expect(canvas._objects).toEqual([]);
+    expect(onElementRemoved.mock.calls.map(([id]) => id)).toEqual(["run-1"]);
+  });
+
   it("keeps the redaction marker count in sync without emitting an element deletion", async () => {
     const {
       canvas,

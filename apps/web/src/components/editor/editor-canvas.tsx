@@ -4962,11 +4962,29 @@ export function EditorCanvas({
             ),
           ),
         );
+        // EVERY object of a deleted element, not only the selected ones. A run
+        // carrying `segments` (a `TJ`-positioned / justified run — a legal
+        // footer, a table row) is painted as ONE IText per fragment, and every
+        // fragment carries the run's elementId. Removing only the selected
+        // fragment left its siblings on the canvas while `onElementRemoved`
+        // dropped the whole run from the scene graph: the text looked like it
+        // had merely MOVED, and only the export was correct.
+        const removedIdSet = new Set(removedIds);
+        const targets: FabricObject[] = [
+          ...activeObjects,
+          ...canvas
+            .getObjects()
+            .filter((obj) => {
+              if (activeObjects.includes(obj)) return false;
+              const id = (obj as FabricObjectWithData).data?.elementId;
+              return typeof id === "string" && removedIdSet.has(id);
+            }),
+        ];
         // Éléments dont le VISUEL vient du raster de fond : leur suppression
         // doit être peinte (tombstone), sinon l'écran continue de les montrer
         // alors que l'export les retire bien.
         const tombstoneTargets: Array<{ elementId: string; bounds: Bounds }> = [];
-        for (const obj of activeObjects) {
+        for (const obj of targets) {
           const data = (obj as FabricObjectWithData).data;
           if (!isRasterTruthData(data)) continue;
           const elementId = data?.elementId;
@@ -4978,9 +4996,9 @@ export function EditorCanvas({
               fabricObjectBounds(obj as FabricObject),
           });
         }
-        for (const obj of activeObjects) deletingObjectsRef.current.add(obj);
+        for (const obj of targets) deletingObjectsRef.current.add(obj);
         try {
-          for (const obj of activeObjects) {
+          for (const obj of targets) {
             const data = (obj as FabricObjectWithData).data;
             if (data?.isOcrLineEditSession === true) {
               const masks = canvas
@@ -5012,7 +5030,7 @@ export function EditorCanvas({
             onElementRemovedRef.current?.(id);
           }
         } finally {
-          for (const obj of activeObjects) deletingObjectsRef.current.delete(obj);
+          for (const obj of targets) deletingObjectsRef.current.delete(obj);
         }
       },
       duplicateSelected: () => {

@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Deleting an element no longer leaves part of it on screen.** A run carrying
+  `segments` (a `TJ`-positioned or justified run — a legal footer, a table row)
+  is painted as **one object per fragment**, and every fragment carries the run's
+  `elementId`. `deleteSelected` removed only the selected object while
+  `onElementRemoved` dropped the whole run from the scene graph, so the remaining
+  fragments stayed on the canvas: the text looked like it had merely **moved**,
+  and only the export was correct. Deletion now removes every object of a deleted
+  element — selection **plus** any sibling sharing its id — and paints the raster
+  tombstone for each. Regression test:
+  `removes every segment object of a deleted run, not only the selected one`.
+
 - **A filled form is no longer blank in the editor and in every export.**
   `@qrcommunication/gigapdf-lib` 0.127.20 extracts each visible annotation's
   normal appearance stream and places it into its `/Rect`, so an AcroForm field's
