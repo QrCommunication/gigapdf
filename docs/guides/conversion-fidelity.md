@@ -453,8 +453,9 @@ The remaining gaps, both measured:
   run's base-14 family. A Times-family document was measured and drawn with the
   sans fallback, whose wider glyphs re-wrapped every line: a table-of-contents
   page measured 976 pt of content against 534 pt with the metric-compatible face.
-  **29 → 26 pages** on the 20-page slice. A DOCX export now also embeds its
-  fonts (`word/fonts/*.odttf`), the counterpart of the PPTX `.fntdata` embedding.
+  **29 → 26 pages** on the 20-page slice, and **523 → 494 pages** on the whole
+  book (source 359). A DOCX export now also embeds its fonts
+  (`word/fonts/*.odttf`), the counterpart of the PPTX `.fntdata` embedding.
   0.127.13 also stopped stacking every `footerN.xml` part into the single
   running footer, and measures a `relativeFrom="page"` anchor from the page edge
   (it used to land one margin too low).
