@@ -56,16 +56,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   editor's toast says so instead of implying the document is fully editable.
   Measured on the reference scan: 27 lines replaced, 16 left as pixels.
 
-- **Editable OCR now reports the lines it could not make editable.**
-  `makeEditableOcrPdf` returns `linesSkipped` — the recognized lines left as
-  scanned pixels because their box could not be placed without damaging the page
-  (the recognizer merged them with the line below). The API exposes
-  `X-Ocr-Lines-Skipped` and the editor's toast says so instead of implying the
-  document is fully editable. Measured on the reference scan: 27 lines replaced,
-  16 left as pixels.
-
-### Changed
-
 - **Library 0.127.23 — reverts 0.127.22, which was dead code.** `build_table`
   never returns `None` for a planned table (both planners refuse a plan with
   fewer than two column or row edges), so the fallback 0.127.22 added could not
@@ -116,17 +106,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   resized or restyled), and swapped in place. A newly-added image — which the
   raster does not paint — is still loaded eagerly. Two regression tests cover
   both paths.
-
-- **An image-heavy document no longer decodes every image to display nothing.**
-  A parsed image is already painted by the page raster, so its overlay is only
-  an invisible hit-target — yet the renderer loaded the full-resolution image
-  (`FabricImage.fromURL`) just to show it at opacity 0. On a scan that is one
-  decode per image per page: measured on a 13-page scan, 15.9 MB of image data
-  decoded for nothing. A parsed image now builds a plain `Rect` hit-target and
-  keeps its URL on `data.lazyImageUrl`; the pixels are loaded only when the
-  element is promoted to the visible truth (moved, resized or restyled), and
-  swapped in place. A newly-added image — which the raster does not paint — is
-  still loaded eagerly. Two regression tests cover both paths.
 
 - **XLSX and ODS exports are schema-conformant again** (`@qrcommunication/gigapdf-lib`
   0.127.21). An inline string carried the `xml:space` attribute that ECMA-376
