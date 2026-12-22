@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.211",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Making a scan editable now covers the lines the recognizer merged: the replacement text is placed in the tallest line of the box and only that line is erased, so the rest of the page keeps its pixels. On the reference form this takes editable text from 43 to 102 of 151 words.",
+      },
+    ],
+  },
+  {
     version: "1.28.210",
     date: "2026-12-22",
     type: "patch",

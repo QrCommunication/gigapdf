@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.210**; they were written as they
+> The entries below cover **1.28.197 → 1.28.211**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -26,6 +26,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connexion Google »**. `POST /api/auth/check-email` gives the forms the same
   answer before they submit (never any account data, rate limited to 12 per
   minute per IP so it cannot be used to harvest a list). 10 route tests.
+
+### Fixed
+
+- **Editable OCR now makes a merged line editable instead of dropping it.**
+  The recognizer sometimes returns **one box covering two visual lines** (a
+  printed label and the value written under it). Such a line used to be left
+  entirely as scanned pixels, which cost most of a dense form its editability —
+  measured on the reference scan, **only 43 of 151 words** became editable.
+  The replacement is now placed in the **tallest ink band alone** and only that
+  band is erased, so the other visual line keeps its pixels and nothing is
+  erased without a replacement. The merged text is the concatenation of both
+  lines, so it is fitted to the band's width; when it would only fit at less
+  than 60 % of the band's own text size the line is still left as pixels
+  rather than drawn unreadable over its neighbour. Same scan: **102 of 151
+  words** editable, 41 patches, 3 lines left as pixels, page intact.
 
 ### Changed
 

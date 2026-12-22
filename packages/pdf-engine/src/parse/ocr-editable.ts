@@ -131,6 +131,13 @@ const INK_LUMA_THRESHOLD = 128;
  */
 const LINE_ASPECT_TOLERANCE = 1.35;
 
+/**
+ * How small a merged line's replacement may be drawn, relative to the band's own
+ * text size, before the line is left as scanned pixels. Below this the merged
+ * text is unreadable and overlaps its neighbour.
+ */
+const MERGED_MIN_SIZE_RATIO = 0.6;
+
 const OCR_FONT_ASCENT_RATIO = 1854 / 2048;
 const OCR_FONT_DESCENT_RATIO = 434 / 2048;
 
@@ -312,7 +319,7 @@ export function samplePageBackground(image: DecodedPage | null): number | null {
  * original pixels were erased and replaced by oversized text. A single band is a
  * real line; several bands mean the box is not one line.
  */
-function inkBandCount(
+function inkBands(
   rgba: Uint8ClampedArray | Uint8Array,
   width: number,
   height: number,
@@ -320,12 +327,12 @@ function inkBandCount(
   top: number,
   right: number,
   bottom: number,
-): number {
+): Array<{ top: number; height: number }> {
   const x0 = Math.max(0, Math.floor(left));
   const y0 = Math.max(0, Math.floor(top));
   const x1 = Math.min(width, Math.ceil(right));
   const y1 = Math.min(height, Math.ceil(bottom));
-  if (x1 <= x0 || y1 <= y0) return 0;
+  if (x1 <= x0 || y1 <= y0) return [];
   // Row ink profile first: a row counts as ink when it is within reach of the
   // box's DENSEST row, not against a fixed share of its width. A box holding two
   // text lines has a lighter gap between them; a fixed threshold that is low
@@ -342,9 +349,9 @@ function inkBandCount(
     profile.push(ink);
     if (ink > peak) peak = ink;
   }
-  if (peak === 0) return 0;
+  if (peak === 0) return [];
   const minInk = Math.max(2, Math.round(peak * 0.25));
-  let bands = 0;
+  const bands: Array<{ top: number; height: number }> = [];
   let bandTop = -1;
   for (let y = y0; y < y1; y++) {
     const ink = profile[y - y0]!;
@@ -353,11 +360,11 @@ function inkBandCount(
     } else if (bandTop >= 0) {
       // A form rule or a dotted leader is only 1–3 rows tall; only a real text
       // line counts, so a line sitting on a rule is not mistaken for two lines.
-      if (y - bandTop >= 4) bands++;
+      if (y - bandTop >= 4) bands.push({ top: bandTop, height: y - bandTop });
       bandTop = -1;
     }
   }
-  if (bandTop >= 0 && y1 - bandTop >= 4) bands++;
+  if (bandTop >= 0 && y1 - bandTop >= 4) bands.push({ top: bandTop, height: y1 - bandTop });
   return bands;
 }
 
@@ -444,6 +451,7 @@ export async function makeEditableOcrPdf(
   let wordsAdded = 0;
   let masksAdded = 0;
   let linesSkipped = 0;
+  let linesMerged = 0;
 
   try {
     // Embed a real Unicode font ONCE for the document and read its EXACT coverage.
@@ -517,30 +525,43 @@ export async function makeEditableOcrPdf(
       }[] = [];
       for (const line of lines) {
         if (!lineIsRenderable(line, covered)) continue;
+        const rawBox = unionWordBox(line);
+        // A box holding several ink bands is not ONE line: the recognizer merged
+        // two visual lines. Fitting the replacement to the whole box drew it two
+        // to four times too tall over the neighbouring content, so such a line
+        // used to be left as scanned pixels — which cost most of a dense form's
+        // text its editability (measured on the reference scan: 43 of 151 words).
+        //
+        // Instead, place the replacement in the TALLEST band alone and patch only
+        // that band: the other visual lines keep their pixels, so nothing is
+        // erased without a replacement, and the line still becomes editable. The
+        // recognizer's text is the concatenation of the merged lines, so it is
+        // fitted to the band's own width and may read as one line where there
+        // were two — the recognizer's doing, not the pipeline's.
+        const bands = inkBands(
+          background.rgba,
+          background.width,
+          background.height,
+          rawBox.left,
+          rawBox.top,
+          rawBox.left + rawBox.width,
+          rawBox.top + rawBox.height,
+        );
+        let linesMergedHere = false;
+        if (bands.length > 1) {
+          const tallest = bands.reduce((a, b) => (b.height > a.height ? b : a));
+          for (const word of line) {
+            word.y = tallest.top;
+            word.h = tallest.height;
+          }
+          linesMerged += 1;
+          linesMergedHere = true;
+        }
+        // The patch and the placement both follow the (possibly narrowed) words,
+        // so a merged line only erases the band it redraws.
         const pixelBox = unionWordBox(line);
-        // Fit the replacement to the INK the box actually holds, not to the box.
-        // A box spanning two visual lines (the recognizer sometimes merges them)
-        // would otherwise be redrawn twice as tall as the original, over the
-        // neighbouring content; such a line is left as scanned pixels instead —
-        // the same contract as a line the embedded font cannot render.
         const pdfBox = ocrWordToPdfBox(pixelBox, ctx);
         if (pdfBox.w < 0.5 || pdfBox.h < 0.5) continue;
-        // A box holding several ink bands is not ONE line — leave it as scanned
-        // pixels rather than erase it and draw oversized text over its neighbour.
-        if (
-          inkBandCount(
-            background.rgba,
-            background.width,
-            background.height,
-            pixelBox.left,
-            pixelBox.top,
-            pixelBox.left + pixelBox.width,
-            pixelBox.top + pixelBox.height,
-          ) > 1
-        ) {
-          linesSkipped += 1;
-          continue;
-        }
         // The size at which the WHOLE line's text fits its box. A recognizer box
         // that spans a label and the value written under it is far taller than
         // its own text needs, and fitting the replacement to that height drew it
@@ -562,8 +583,21 @@ export async function makeEditableOcrPdf(
         }, 0);
         const lineFontSizeCap =
           lineRunWidth > 0
-            ? (pdfBox.w / lineRunWidth) * LINE_ASPECT_TOLERANCE
+            ? (pdfBox.w / lineRunWidth) * (linesMergedHere ? 1 : LINE_ASPECT_TOLERANCE)
             : Number.POSITIVE_INFINITY;
+        // A merged line's text is the concatenation of two visual lines, so it
+        // rarely fits the single band it is drawn into. When it only fits at a
+        // fraction of the band's own text size the replacement is unreadable and
+        // spills over the neighbouring line's pixels — worse than leaving the
+        // pixels alone. Keep the line only when it still reads at a credible size.
+        const emRatio = OCR_FONT_ASCENT_RATIO + OCR_FONT_DESCENT_RATIO;
+        if (linesMergedHere && emRatio > 0) {
+          const bandSize = pdfBox.h / emRatio;
+          if (lineFontSizeCap < MERGED_MIN_SIZE_RATIO * bandSize) {
+            linesSkipped += 1;
+            continue;
+          }
+        }
         const fill =
           sampleLineBackground(background, pdfBox, ctx) ??
           samplePageBackground(background) ??
