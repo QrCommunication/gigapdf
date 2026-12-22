@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`GET /api/pdf/images/{documentId}/{page}/{seq}`** serves an embedded image's
+  bytes on demand, so an image-heavy document no longer carries them in its parse
+  response. Measured on a 13-page scan: **15.87 MB → 0.00 MB** of inlined image
+  data, and the extraction itself drops from 390 ms to 253 ms (no PNG re-encode,
+  no base64). `parseDocument` takes `inlineImageData` (default `true`); the
+  editor's document parse passes `false` and the apply-elements route resolves a
+  deferred URL against the input document, so a re-baked image still gets real
+  pixels. A non-`data:` URL is never decoded as base64 — that would bake a
+  corrupt image.
+
 ### Changed
+
+- **An image-heavy document no longer decodes every image to display nothing.**
+  A parsed image is already painted by the page raster, so its overlay is only
+  an invisible hit-target — yet the renderer loaded the full-resolution image
+  (`FabricImage.fromURL`) just to show it at opacity 0. A parsed image now builds
+  a plain `Rect` hit-target and keeps its URL on `data.lazyImageUrl`; the pixels
+  are loaded only when the element is promoted to the visible truth (moved,
+  resized or restyled), and swapped in place. A newly-added image — which the
+  raster does not paint — is still loaded eagerly. Two regression tests cover
+  both paths.
 
 - **An image-heavy document no longer decodes every image to display nothing.**
   A parsed image is already painted by the page raster, so its overlay is only

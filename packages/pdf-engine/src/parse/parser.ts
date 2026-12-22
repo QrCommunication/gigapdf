@@ -100,6 +100,15 @@ export interface ParseOptions {
   baseUrl?: string | null;
   /** Document ID forwarded to image URLs. */
   documentId?: string;
+  /**
+   * Inline every image's encoded bytes as a `data:` URL (default `true`).
+   * `false` points each image element at the on-demand route
+   * (`/api/pdf/images/{documentId}/{page}/{seq}`) instead, which keeps an
+   * image-heavy document's parse response small — the editor only needs the
+   * pixels when a parsed image becomes the visible truth. Ignored without a
+   * `documentId`.
+   */
+  inlineImageData?: boolean;
   /** Explicit list of page numbers to parse (1-based). Overrides maxPages. */
   pages?: number[];
 }
@@ -112,6 +121,7 @@ export interface ParsePageOptions {
   extractFormFields?: boolean;
   baseUrl?: string | null;
   documentId?: string;
+  inlineImageData?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -478,7 +488,11 @@ export async function parseDocument(
     : new Map<number, FormFieldElement[]>();
   const imagesByPage =
     options.extractImages !== false
-      ? await extractImageElementsByPage(libBytes, options.baseUrl, documentId, pageNumbers)
+      ? await extractImageElementsByPage(libBytes, options.baseUrl, documentId, pageNumbers, {
+          ...(options.inlineImageData !== undefined
+            ? { inlineDataUrls: options.inlineImageData }
+            : {}),
+        })
       : new Map<number, ImageElement[]>();
   const annotationsByPage =
     options.extractAnnotations !== false

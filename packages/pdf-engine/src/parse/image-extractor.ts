@@ -110,12 +110,28 @@ function webBounds(
  * efficient path for the multi-page parse); degenerate (hairline) placements
  * are skipped. Returns an empty map on failure.
  */
+/** Options for {@link extractImageElementsByPage}. */
+export interface ExtractImageElementsOptions {
+  /**
+   * Inline every image's encoded bytes as a `data:` URL (default `true`, the
+   * historical behaviour). `false` keeps the scene graph light and points each
+   * element at the on-demand route instead — the editor only needs the pixels
+   * when a parsed image is promoted to the visible truth. Requires a
+   * `documentId`; without one the bytes are inlined regardless.
+   */
+  inlineDataUrls?: boolean;
+}
+
 export async function extractImageElementsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   baseUrl?: string | null,
   documentId?: string,
-  pages?: readonly number[]
+  pages?: readonly number[],
+  options: ExtractImageElementsOptions = {}
 ): Promise<Map<number, ImageElement[]>> {
+  // Without a documentId there is no route to defer to, so the bytes must travel
+  // with the element.
+  const inline = options.inlineDataUrls !== false || !documentId;
   const byPage = new Map<number, ImageElement[]>();
   try {
     const giga = await getEngine();
@@ -138,9 +154,12 @@ export async function extractImageElementsByPage(
             seq++;
             continue;
           }
-          let dataUrl = dataUrlFromInfo(info) ?? "";
-          if (!dataUrl && baseUrl && documentId) {
-            dataUrl = `${baseUrl}/api/pdf/${documentId}/pages/${pageNumber}/images/${seq}`;
+          let dataUrl = inline ? (dataUrlFromInfo(info) ?? "") : "";
+          if (!dataUrl && documentId) {
+            // On-demand bytes: the editor loads them only when the image becomes
+            // the visible truth (moved / resized / restyled). A relative path is
+            // resolved against the API base by the overlay renderer.
+            dataUrl = `${baseUrl ?? ""}/api/pdf/images/${documentId}/${pageNumber}/${seq}`;
           }
           elements.push({
             elementId: deriveStableId(`${pageNumber}:image:${info.index}`),

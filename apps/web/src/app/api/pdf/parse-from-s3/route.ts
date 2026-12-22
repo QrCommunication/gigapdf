@@ -250,6 +250,12 @@ export async function POST(request: NextRequest): Promise<Response> {
       extractFormFields: true,
       extractDrawings: true,
       documentId,
+      // An image-heavy document used to inline every image's bytes into the
+      // parse response (measured: 15.9 MB of base64 for a 13-page scan) and the
+      // editor decoded them all for nothing. Point the elements at the
+      // on-demand route instead; the apply-elements route resolves them when an
+      // image actually has to be re-baked.
+      inlineImageData: false,
       ...(lazyPages ? { pages: lazyPages } : {}),
     });
 

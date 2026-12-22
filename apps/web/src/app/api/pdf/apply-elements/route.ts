@@ -28,7 +28,7 @@
  */
 
 import { NextResponse } from 'next/server';
-import { applyOperations } from '@giga-pdf/pdf-engine';
+import { applyOperations, extractImages } from '@giga-pdf/pdf-engine';
 import type { ElementOperation } from '@giga-pdf/pdf-engine';
 import { PDFCorruptedError, PDFPageOutOfRangeError } from '@giga-pdf/pdf-engine';
 import { createFontCacheDbAdapter } from '@/lib/font-cache-db';
@@ -76,8 +76,56 @@ export async function POST(request: Request): Promise<Response> {
     const arrayBuffer = await file.arrayBuffer();
     const inputBuffer = Buffer.from(arrayBuffer);
 
+    // An image element parsed with `inlineImageData: false` carries the on-demand
+    // route (`/api/pdf/images/{documentId}/{page}/{seq}`) instead of its bytes.
+    // Resolve those against the INPUT document — the ordinal is the parse-time
+    // one — so a redact+re-add of a parsed image still bakes real pixels.
+    const deferredImages = new Map<string, Uint8Array>();
+    const deferredPattern = /\/api\/pdf\/images\/[^/]+\/(\d+)\/(\d+)$/;
+    for (const op of operations) {
+      if (op.action !== 'add') continue;
+      const element = op.element as { type?: string; source?: { dataUrl?: unknown } };
+      const url = element?.source?.dataUrl;
+      if (element?.type !== 'image' || typeof url !== 'string' || deferredImages.has(url)) {
+        continue;
+      }
+      const match = deferredPattern.exec(url);
+      if (!match) continue;
+      const page = Number(match[1]);
+      const seq = Number(match[2]);
+      try {
+        const images = await extractImages(inputBuffer, page, { includeDataUrls: true });
+        const dataUrl = images.find(
+          (candidate) => candidate.source.resourceName === `img_${seq}`,
+        )?.source.dataUrl;
+        if (dataUrl) {
+          const comma = dataUrl.indexOf(',');
+          deferredImages.set(
+            url,
+            new Uint8Array(Buffer.from(comma >= 0 ? dataUrl.slice(comma + 1) : dataUrl, 'base64')),
+          );
+        }
+      } catch (error) {
+        serverLogger.warn('api.pdf.apply-elements: deferred image resolution failed', {
+          page,
+          seq,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
     const result = await applyOperations(inputBuffer, operations, {
       fontCache: createFontCacheDbAdapter(),
+      extractImageData: (element) => {
+        const source = element['source'] as { dataUrl?: unknown } | undefined;
+        const url = source?.dataUrl;
+        if (typeof url !== 'string' || !url) return undefined;
+        const deferred = deferredImages.get(url);
+        if (deferred) return deferred;
+        if (!url.startsWith('data:')) return undefined;
+        const comma = url.indexOf(',');
+        return new Uint8Array(Buffer.from(comma >= 0 ? url.slice(comma + 1) : url, 'base64'));
+      },
     });
 
     if (!result.redactionSucceeded && result.redactionTargetsCount > 0) {

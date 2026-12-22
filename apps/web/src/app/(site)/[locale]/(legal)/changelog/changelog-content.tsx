@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.201",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "A scanned document opens much faster: its images are no longer carried inside the document data (15.9 MB less on a 13-page scan) and are fetched only when an image is actually moved or resized.",
+      },
+    ],
+  },
+  {
     version: "1.28.200",
     date: "2026-12-22",
     type: "patch",

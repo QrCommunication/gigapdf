@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { ImageElement } from '@giga-pdf/types';
-import { extractImageElements } from '../../src/parse/image-extractor';
+import { extractImageElements, extractImageElementsByPage } from '../../src/parse/image-extractor';
 import { loadFixture, SIMPLE_PDF, MULTI_PAGE_PDF } from '../helpers';
 
 // The native engine reads images straight from the PDF bytes (no pdfjs); bounds
@@ -76,5 +76,57 @@ describe('extractImageElements (native engine)', () => {
         expect(img.bounds.y).toBeLessThan(792);
       }
     });
+  });
+});
+
+/**
+ * A one-page PDF whose only content is a 2×2 DeviceRGB image drawn with `Do`, so
+ * the deferred-URL path can be asserted without a binary fixture.
+ */
+function pdfWithImage(): Uint8Array {
+  const pixels = "\x00\x00\x00\xff\xff\xff\xff\x00\x00\x00\xff\xff\xff\xff\x00\x00\x00\xff";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R \
+     /Resources << /XObject << /Im0 5 0 R >> >> >>",
+    "<< /Length 32 >>\nstream\nq 100 0 0 100 50 50 cm /Im0 Do Q\nendstream",
+    `<< /Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB \
+     /BitsPerComponent 8 /Length ${pixels.length} >>\nstream\n${pixels}\nendstream`,
+  ];
+  let pdf = "%PDF-1.7\n";
+  const offsets: number[] = [];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new TextEncoder().encode(pdf);
+}
+
+describe('extractImageElementsByPage — deferred bytes', () => {
+  it('inlines the bytes by default', async () => {
+    const byPage = await extractImageElementsByPage(pdfWithImage(), null, "doc-1", [1]);
+    const [image] = byPage.get(1) ?? [];
+    expect(image?.source?.dataUrl.startsWith("data:")).toBe(true);
+  });
+
+  it('points at the on-demand route when the bytes are deferred', async () => {
+    const byPage = await extractImageElementsByPage(pdfWithImage(), null, "doc-1", [1], {
+      inlineDataUrls: false,
+    });
+    const [image] = byPage.get(1) ?? [];
+    expect(image?.source?.dataUrl).toBe("/api/pdf/images/doc-1/1/0");
+  });
+
+  it('inlines anyway without a documentId, since there is no route to defer to', async () => {
+    const byPage = await extractImageElementsByPage(pdfWithImage(), null, undefined, [1], {
+      inlineDataUrls: false,
+    });
+    const [image] = byPage.get(1) ?? [];
+    expect(image?.source?.dataUrl.startsWith("data:")).toBe(true);
   });
 });

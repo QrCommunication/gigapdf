@@ -177,6 +177,10 @@ const defaultExtractImageData: ImageDataExtractor = (element) => {
   if (!source) return undefined;
   const dataUrl = source['dataUrl'];
   if (typeof dataUrl !== 'string' || !dataUrl) return undefined;
+  // A deferred on-demand URL (`/api/pdf/images/{documentId}/{page}/{seq}`) is NOT
+  // base64 — decoding it as such would bake a corrupt image. The caller must
+  // supply an extractor that resolves it (see the apply-elements route).
+  if (!dataUrl.startsWith('data:')) return undefined;
   const commaIndex = dataUrl.indexOf(',');
   const base64 = commaIndex !== -1 ? dataUrl.slice(commaIndex + 1) : dataUrl;
   return new Uint8Array(Buffer.from(base64, 'base64'));

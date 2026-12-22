@@ -42,7 +42,9 @@ describe("parseDocument lazy page extraction", () => {
       extractFormFieldsByPage,
     ]) {
       expect(vi.mocked(extractor)).toHaveBeenCalledOnce();
-      expect(vi.mocked(extractor).mock.calls[0]?.at(-1)).toEqual([2, 4]);
+      // The page list is one of the arguments — not necessarily the last one:
+      // `extractImageElementsByPage` now takes a trailing options object.
+      expect(vi.mocked(extractor).mock.calls[0]).toContainEqual([2, 4]);
     }
   });
 });
