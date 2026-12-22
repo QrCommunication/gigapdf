@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+> The entries below cover **1.28.197 → 1.28.210**; they were written as they
+> shipped and have not yet been cut into per-version sections. The last cut
+> section is `1.28.196`. The public changelog page lists every version
+> individually.
+
 ### Added
 
 - **A sign-up on an address that already exists now fails, and says which method

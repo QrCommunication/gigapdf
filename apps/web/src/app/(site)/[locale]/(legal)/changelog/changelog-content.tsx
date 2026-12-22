@@ -15,6 +15,35 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.210",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Signing up with an address that already exists is now refused by the server, with a message telling you which sign-in method to use, instead of leaving you waiting for a verification e-mail that is never sent.",
+      },
+      {
+        type: "fix",
+        description:
+          "Signing in with Google on an address that already has a password is refused instead of silently linking the two accounts.",
+      },
+    ],
+  },
+  {
+    version: "1.28.209",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "The sign-up and sign-in forms now check whether an address is already registered before submitting, and say which method to use.",
+      },
+    ],
+  },
+  {
     version: "1.28.208",
     date: "2026-12-22",
     type: "patch",
