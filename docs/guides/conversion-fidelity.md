@@ -448,6 +448,13 @@ The remaining gaps, both measured:
   apply `p { margin: 8pt 0 }` and `body { line-height: 1.3 }` — 8 pt between
   every pair of lines of an export that writes one paragraph per source line.
   **562 → 523 pages** (source 359).
+  0.127.16 bundled **Liberation Serif and Liberation Mono** (SIL OFL 1.1) and
+  made both the measurer and the painter pick the bundled substitute matching a
+  run's base-14 family. A Times-family document was measured and drawn with the
+  sans fallback, whose wider glyphs re-wrapped every line: a table-of-contents
+  page measured 976 pt of content against 534 pt with the metric-compatible face.
+  **29 → 26 pages** on the 20-page slice. A DOCX export now also embeds its
+  fonts (`word/fonts/*.odttf`), the counterpart of the PPTX `.fntdata` embedding.
   0.127.13 also stopped stacking every `footerN.xml` part into the single
   running footer, and measures a `relativeFrom="page"` anchor from the page edge
   (it used to land one margin too low).

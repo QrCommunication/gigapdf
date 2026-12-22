@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.195",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A converted document keeps its line breaks: a Times or Courier file is now measured with a metric-compatible face instead of the sans fallback (a 20-page slice of the reference book goes from 29 pages to 26).",
+      },
+    ],
+  },
+  {
     version: "1.28.194",
     date: "2026-12-21",
     type: "patch",

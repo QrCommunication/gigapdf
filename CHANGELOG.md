@@ -33,6 +33,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.195] - 2026-12-22
+
+### Added
+
+- **A converted document keeps its line breaks.** A Times or Courier document
+  used to be measured and drawn with the engine's sans fallback, whose wider
+  glyphs re-wrapped every line — a table of contents took 976 pt of content
+  where the metric-compatible face needs 534 pt. Library 0.127.16 bundles
+  Liberation Serif and Liberation Mono and picks the substitute matching each
+  run's family: on a 20-page slice of the reference book the round trip goes
+  from **29 pages to 26**. A Word export now also embeds its fonts.
+
 ## [1.28.194] - 2026-12-21
 
 ### Fixed
