@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **XLSX and ODS exports are schema-conformant again** (`@qrcommunication/gigapdf-lib`
+  0.127.21). An inline string carried the `xml:space` attribute that ECMA-376
+  forbids on `CT_Rst`'s `<t>`, so the whole worksheet failed XSD validation; and
+  an ODS table with no sized column opened straight on `table:table-row`, which
+  ODF's RelaxNG rejects (`Expecting element table-column-group, got table-row`).
+  Both violations had been fixed in 2026-06-25 and regressed — the library's
+  conformance gate (XLSX OPC+XSD, ODS ODF+RNG) was red on every commit since, and
+  is green again.
+
 - **Deleting an element no longer leaves part of it on screen.** A run carrying
   `segments` (a `TJ`-positioned or justified run — a legal footer, a table row)
   is painted as **one object per fragment**, and every fragment carries the run's

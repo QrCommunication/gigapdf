@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.199",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Excel and OpenDocument spreadsheet exports are valid against their official schemas again, so Word, Excel and LibreOffice open them without a repair prompt.",
+      },
+    ],
+  },
+  {
     version: "1.28.198",
     date: "2026-12-22",
     type: "patch",
