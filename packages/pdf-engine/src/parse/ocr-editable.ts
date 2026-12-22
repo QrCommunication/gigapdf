@@ -113,6 +113,16 @@ const OCR_FONT_FAMILY = "LiberationSans-Regular";
  * unitsPerEm 2048): ascent 1854, descent −434. Used to fit the visible em-box to
  * the OCR bbox height and to lift the baseline so descenders stay inside the patch.
  */
+/** Luma below which a pixel counts as ink when measuring a line's bands. */
+const INK_LUMA_THRESHOLD = 128;
+
+/**
+ * Slack above the line-level width fit before a run's own height fit is
+ * trusted. A real line's box is about as tall as the text it holds (ratio ~1);
+ * a recognizer box merging a label and the value under it measures 2–5.
+ */
+const LINE_ASPECT_TOLERANCE = 1.35;
+
 const OCR_FONT_ASCENT_RATIO = 1854 / 2048;
 const OCR_FONT_DESCENT_RATIO = 434 / 2048;
 
@@ -283,6 +293,55 @@ export function samplePageBackground(image: DecodedPage | null): number | null {
  * A non-renderable line is left as scanned (no patch, no text) to avoid blank
  * zones and `.notdef` tofu.
  */
+/**
+ * How many distinct ink bands (contiguous rows carrying ink) a line's pixel box
+ * holds.
+ *
+ * The recognizer returns ONE box per recognized line, and that box is normally
+ * tight. It sometimes merges a printed label with the value written under it:
+ * the box then spans two visual lines, and fitting the replacement to its height
+ * drew the text two to four times too tall, over the neighbouring content — the
+ * original pixels were erased and replaced by oversized text. A single band is a
+ * real line; several bands mean the box is not one line.
+ */
+function inkBandCount(
+  rgba: Uint8ClampedArray | Uint8Array,
+  width: number,
+  height: number,
+  left: number,
+  top: number,
+  right: number,
+  bottom: number,
+): number {
+  const x0 = Math.max(0, Math.floor(left));
+  const y0 = Math.max(0, Math.floor(top));
+  const x1 = Math.min(width, Math.ceil(right));
+  const y1 = Math.min(height, Math.ceil(bottom));
+  if (x1 <= x0 || y1 <= y0) return 0;
+  // A row carries ink when at least 2 % of its pixels are dark — enough to
+  // ignore scan noise, low enough to catch thin serifs.
+  const minInk = Math.max(2, Math.round((x1 - x0) * 0.02));
+  let bands = 0;
+  let bandTop = -1;
+  for (let y = y0; y < y1; y++) {
+    let ink = 0;
+    for (let x = x0; x < x1; x++) {
+      const i = (y * width + x) * 4;
+      if ((rgba[i]! + rgba[i + 1]! + rgba[i + 2]!) / 3 < INK_LUMA_THRESHOLD) ink++;
+    }
+    if (ink >= minInk) {
+      if (bandTop < 0) bandTop = y;
+    } else if (bandTop >= 0) {
+      // A form rule or a dotted leader is only 1–3 rows tall; only a real text
+      // line counts, so a line sitting on a rule is not mistaken for two lines.
+      if (y - bandTop >= 4) bands++;
+      bandTop = -1;
+    }
+  }
+  if (bandTop >= 0 && y1 - bandTop >= 4) bands++;
+  return bands;
+}
+
 function lineIsRenderable(line: NativeOcrWord[], covered: Set<number> | null): boolean {
   if (!covered) return true;
   return line.every((word) => {
@@ -432,12 +491,56 @@ export async function makeEditableOcrPdf(
         line: NativeOcrWord[];
         pdfBox: ReturnType<typeof ocrWordToPdfBox>;
         inkByWord: Map<NativeOcrWord, number>;
+        lineFontSizeCap: number;
       }[] = [];
       for (const line of lines) {
         if (!lineIsRenderable(line, covered)) continue;
         const pixelBox = unionWordBox(line);
+        // Fit the replacement to the INK the box actually holds, not to the box.
+        // A box spanning two visual lines (the recognizer sometimes merges them)
+        // would otherwise be redrawn twice as tall as the original, over the
+        // neighbouring content; such a line is left as scanned pixels instead —
+        // the same contract as a line the embedded font cannot render.
         const pdfBox = ocrWordToPdfBox(pixelBox, ctx);
         if (pdfBox.w < 0.5 || pdfBox.h < 0.5) continue;
+        // A box holding several ink bands is not ONE line — leave it as scanned
+        // pixels rather than erase it and draw oversized text over its neighbour.
+        if (
+          inkBandCount(
+            background.rgba,
+            background.width,
+            background.height,
+            pixelBox.left,
+            pixelBox.top,
+            pixelBox.left + pixelBox.width,
+            pixelBox.top + pixelBox.height,
+          ) > 1
+        ) {
+          continue;
+        }
+        // The size at which the WHOLE line's text fits its box. A recognizer box
+        // that spans a label and the value written under it is far taller than
+        // its own text needs, and fitting the replacement to that height drew it
+        // two to four times too tall, over the neighbouring content. Capping
+        // every run at the line-level width fit keeps the replacement inside the
+        // line's real extent without dropping the line.
+        const lineRunWidth = line.reduce((width, word) => {
+          const hasNonAscii = [...word.text].some((char) => char.codePointAt(0)! > 0x7e);
+          return (
+            width +
+            (hasNonAscii
+              ? [...word.text].reduce(
+                  (w, char) =>
+                    w + (char.codePointAt(0)! > 0x7e ? 1.2 : giga.helveticaWidth(100, char) / 100),
+                  0,
+                )
+              : giga.helveticaWidth(100, word.text) / 100)
+          );
+        }, 0);
+        const lineFontSizeCap =
+          lineRunWidth > 0
+            ? (pdfBox.w / lineRunWidth) * LINE_ASPECT_TOLERANCE
+            : Number.POSITIVE_INFINITY;
         const fill =
           sampleLineBackground(background, pdfBox, ctx) ??
           samplePageBackground(background) ??
@@ -447,11 +550,15 @@ export async function makeEditableOcrPdf(
           const wordRect = { left: word.x, top: word.y, width: word.w, height: word.h };
           inkByWord.set(word, sampleInkColor(background, wordRect, fill) ?? BLACK_RGB);
         }
-        pendingLines.push({ line, pdfBox, inkByWord });
+        pendingLines.push({ line, pdfBox, inkByWord, lineFontSizeCap });
       }
 
-      const patchedLines: { line: NativeOcrWord[]; inkByWord: Map<NativeOcrWord, number> }[] = [];
-      for (const { line, pdfBox, inkByWord } of pendingLines) {
+      const patchedLines: {
+        line: NativeOcrWord[];
+        inkByWord: Map<NativeOcrWord, number>;
+        lineFontSizeCap: number;
+      }[] = [];
+      for (const { line, pdfBox, inkByWord, lineFontSizeCap } of pendingLines) {
         const pad = Math.min(pdfBox.h * 0.1, 1.5);
         const paddedBox = {
           x: pdfBox.x - pad,
@@ -518,7 +625,7 @@ export async function makeEditableOcrPdf(
           };
         }
         masksAdded += 1;
-        patchedLines.push({ line, inkByWord });
+        patchedLines.push({ line, inkByWord, lineFontSizeCap });
       }
 
       // 2b. Draw REAL VISIBLE text (render mode 0) on top of the patches, one run
@@ -526,7 +633,7 @@ export async function makeEditableOcrPdf(
       //     to the bbox height (descenders inside the patch) and shrinks the font
       //     to fit the bbox width. Only words whose line patch succeeded are drawn.
       //     Ink colours come from the immutable pre-patch samples above.
-      for (const { line, inkByWord } of patchedLines) {
+      for (const { line, inkByWord, lineFontSizeCap } of patchedLines) {
         for (const word of line) {
           const wordRect = { left: word.x, top: word.y, width: word.w, height: word.h };
           // Helvetica's AFM advances are exact for Liberation Sans ASCII runs.
@@ -545,6 +652,9 @@ export async function makeEditableOcrPdf(
             descentRatio: OCR_FONT_DESCENT_RATIO,
             runWidthPerPt,
           });
+          if (placement.fontSize > lineFontSizeCap) {
+            placement.fontSize = lineFontSizeCap;
+          }
           if (placement.fontSize < 1) {
             const error = `visible font size below 1pt for "${word.text}" on page ${pageNumber}`;
             engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");

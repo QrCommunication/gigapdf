@@ -7,7 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
+### Fixed
+
+- **Editable OCR no longer erases a line and redraws it two to four times too
+  tall.** Reproduced on the DIETRICH scan with the real OCR service: the
+  recognizer sometimes returns ONE box spanning a printed label and the value
+  written under it. The pipeline fitted the replacement to that box height, so it
+  erased the original pixels and drew oversized text across the neighbouring
+  content — the page came back visibly damaged, which is what "l'OCR duplique au
+  lieu de remplacer" looked like. A line whose box holds several ink bands is now
+  left as scanned pixels (the same contract as a line the embedded font cannot
+  render), and every run is capped at the size at which the whole line's text
+  fits its box. Measured on that scan: 44 patches → 35, and the form's labels,
+  checkboxes and handwritten values survive intact. One line whose box holds a
+  single merged band is still mis-drawn; that one needs the recognizer's boxes,
+  not the placement.
 
 - **`GET /api/pdf/images/{documentId}/{page}/{seq}`** serves an embedded image's
   bytes on demand, so an image-heavy document no longer carries them in its parse
