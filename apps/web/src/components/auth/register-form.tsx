@@ -105,7 +105,19 @@ export function RegisterForm() {
       });
 
       if (result.error) {
-        setError(result.error.message || t("errors.generic"));
+        // The server refuses an address that already exists (the unique index
+        // rejects the insert, and Better Auth used to swallow that and answer
+        // 200). Name the method the address already uses.
+        const message = result.error.message || "";
+        if (message.includes("already_registered_password")) {
+          setError(t("errors.alreadyRegisteredWithPassword"));
+        } else if (message.includes("already_registered_google")) {
+          setError(t("errors.alreadyRegisteredWithGoogle"));
+        } else if (message.includes("already_registered")) {
+          setError(t("errors.emailExists"));
+        } else {
+          setError(message || t("errors.generic"));
+        }
         setIsLoading(false);
       } else {
         // Redirect to verify-email page with the email as a param

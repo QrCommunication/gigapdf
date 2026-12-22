@@ -9,15 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The sign-in and sign-up forms now check whether an address is already
-  registered, and say which method to use.** An address registered through
-  Google could be "signed up" again with a password: the account already exists
-  and is already verified, so no verification mail was sent and the visitor
-  waited for a mail that never came. `POST /api/auth/check-email` answers which
-  sign-in methods an address has (never any account data) and the forms block
-  with **« Vous êtes déjà inscrit, utilisez votre mot de passe »** or **« Vous
-  êtes déjà inscrit, utilisez la connexion Google »**. The probe is rate limited
-  per IP (12 per minute) so it cannot be used to harvest a list. 10 route tests.
+- **A sign-up on an address that already exists now fails, and says which method
+  to use.** The `users_email_key` unique index rejected the insert, but Better
+  Auth swallowed that and answered **200 with a user object** — so the form
+  redirected to the verification page and the visitor waited for a mail that is
+  never sent (a Google account is already verified, so none is due). A
+  `databaseHooks.user.create.before` hook refuses it and names the method the
+  address already uses; the form turns that into **« Vous êtes déjà inscrit,
+  utilisez votre mot de passe »** or **« Vous êtes déjà inscrit, utilisez la
+  connexion Google »**. `POST /api/auth/check-email` gives the forms the same
+  answer before they submit (never any account data, rate limited to 12 per
+  minute per IP so it cannot be used to harvest a list). 10 route tests.
 
 ### Changed
 

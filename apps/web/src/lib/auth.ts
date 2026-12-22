@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { expo } from "@better-auth/expo";
 import { jwt } from "better-auth/plugins/jwt";
@@ -143,6 +144,35 @@ export const auth = betterAuth({
   // already there, so no linking is involved.
   accountLinking: {
     enabled: false,
+  },
+  // A sign-up on an address that already exists must FAIL, not half-succeed.
+  // The `users_email_key` unique index rejects the insert, but Better Auth
+  // swallowed that and answered 200 with a user object — so the form redirected
+  // to the verification page and the visitor waited for a mail that is never
+  // sent (a Google account is already verified, so none is due). Refuse it here,
+  // naming the method the address already uses so the form can say which one to
+  // pick.
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user) => {
+          const existing = await getPrismaClient().user.findFirst({
+            where: { email: { equals: user.email, mode: "insensitive" } },
+            select: { id: true, accounts: { select: { providerId: true } } },
+          });
+          if (!existing) return { data: user };
+          const hasGoogle = existing.accounts.some((a) => a.providerId === "google");
+          const hasPassword = existing.accounts.some((a) => a.providerId === "credential");
+          throw new APIError("BAD_REQUEST", {
+            message: hasPassword
+              ? "already_registered_password"
+              : hasGoogle
+                ? "already_registered_google"
+                : "already_registered",
+          });
+        },
+      },
+    },
   },
   // Social providers
   socialProviders: {
