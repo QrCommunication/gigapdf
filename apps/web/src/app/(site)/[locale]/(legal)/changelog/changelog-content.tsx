@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.207",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A number inside a right-to-left document keeps its digit order when converted: a form number such as 0101 no longer comes back as 1010.",
+      },
+    ],
+  },
+  {
     version: "1.28.206",
     date: "2026-12-22",
     type: "patch",

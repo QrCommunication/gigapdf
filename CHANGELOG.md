@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Library 0.127.24 — a number inside a right-to-left run keeps its digit
+  order.** A producer that lays a run out visually reverses the right-to-left
+  text but never the digits, and the visual→logical conversion reversed the whole
+  character sequence — so `טופס 0101` exported as `טופס 1010` and `טופס 801/101`
+  as `טופס 101/108`, while poppler reads the source as `0101` and `801/101`. The
+  conversion now applies a bidi reorder. Measured: teum-mass **93.5 % → 98.0 %**
+  on DOCX, ODT and PPTX, Bulletin de paie unchanged.
+
 ### Added
+
+- **Editable OCR now reports the lines it could not place.** `makeEditableOcrPdf`
+  returns `linesSkipped` — the recognized lines left as scanned pixels because
+  their box could not be placed without damaging the page (the recognizer merged
+  them with the line below). The API exposes `X-Ocr-Lines-Skipped` and the
+  editor's toast says so instead of implying the document is fully editable.
+  Measured on the reference scan: 27 lines replaced, 16 left as pixels.
 
 - **Editable OCR now reports the lines it could not make editable.**
   `makeEditableOcrPdf` returns `linesSkipped` — the recognized lines left as
