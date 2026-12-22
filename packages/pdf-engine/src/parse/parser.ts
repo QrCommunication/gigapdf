@@ -170,6 +170,31 @@ function shouldExtractForms(options: ParseOptions): boolean {
 // Page-level orchestration
 // ---------------------------------------------------------------------------
 
+/**
+ * A filled AcroForm widget draws its value through its `/AP /N` appearance
+ * stream, so the engine reports that value BOTH as a text run (flagged
+ * `fromAnnotation`) and as the `form_field` element the editor overlays. Keeping
+ * both would paint the value twice — the text run under the editable field.
+ * Drop the appearance runs a widget on the same page already covers; an
+ * annotation with no widget on the page (a stamp, a free-text note) keeps its
+ * text, since nothing else draws it.
+ */
+export function dropWidgetAppearanceRuns(
+  texts: TextElement[],
+  fields: FormFieldElement[]
+): TextElement[] {
+  if (fields.length === 0) return texts;
+  const boxes = fields.map((f) => f.bounds);
+  return texts.filter((t) => {
+    if (!t.fromAnnotation) return true;
+    const cx = t.bounds.x + t.bounds.width / 2;
+    const cy = t.bounds.y + t.bounds.height / 2;
+    return !boxes.some(
+      (b) => cx >= b.x && cx <= b.x + b.width && cy >= b.y && cy <= b.y + b.height
+    );
+  });
+}
+
 async function buildPageObject(
   geometry: PageGeometry,
   pageNumber: number,
@@ -182,7 +207,7 @@ async function buildPageObject(
 ): Promise<PageObject> {
   const { width: pageWidth, height: pageHeight, rotation, mediaBox } = geometry;
 
-  const [textElements, imageElements, drawingElements, annotationElements, formFieldElements] =
+  const [rawTextElements, imageElements, drawingElements, annotationElements, formFieldElements] =
     await Promise.all([
       options.extractText !== false
         ? Promise.resolve(textsByPage.get(pageNumber) ?? [])
@@ -200,6 +225,8 @@ async function buildPageObject(
         ? Promise.resolve(formsByPage.get(pageNumber) ?? [])
         : Promise.resolve([]),
     ]);
+
+  const textElements = dropWidgetAppearanceRuns(rawTextElements, formFieldElements);
 
   const elements = [
     ...textElements,

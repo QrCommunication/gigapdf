@@ -223,6 +223,15 @@ export interface TextElement extends ElementBase {
    */
   runs?: TextStyleRun[];
   ocrConfidence: number | null;
+  /**
+   * `true` when the run is drawn by an **annotation's appearance stream** (a
+   * widget's `/AP /N`, a stamp, a free-text note…) rather than by the page
+   * content. A filled AcroForm widget's value reaches the scene graph twice —
+   * once as this run, once as the `form_field` element the editor overlays — so
+   * the parser drops the runs that a widget on the same page already covers.
+   * Absent ⇒ page content.
+   */
+  fromAnnotation?: boolean;
   // Link support for clickable text
   linkUrl: string | null;
   linkPage: number | null;

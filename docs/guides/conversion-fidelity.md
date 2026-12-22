@@ -359,7 +359,46 @@ re-measured on 2026-12-22 through the published 0.127.16:
 
 The remaining gaps are format-specific rather than general: `COPIE INTEGRALE`
 loses a quarter of its words through DOCX alone (100 % through PPTX and ODT),
-`s3705_puma` loses 17 % through ODT alone, and `s1106` loses 7 % through PPTX.
+and `s1106` loses 7 % through PPTX.
+
+**`s3705_puma`'s ODT gap was a measurement artefact, not an export loss**
+(corrected 2026-12-22, lib 0.127.18). The sweep read `word/document.xml` and
+`content.xml` only, while a running footer lives in `word/footerN.xml` (DOCX)
+and in `styles.xml`'s `<style:footer>` (ODT). Comparing the two exports of this
+fixture directly — every text node of every part — gives **10 938 characters in
+DOCX against 10 970 in ODT**, and the same 410 distinct words; the ODT writer
+loses nothing. The fixture's legal footer ("La loi n° 78-17…") is reconstructed
+as a running footer and exported to both. A third page that carries the same
+footer text in its content stream but paints nothing there (verified by
+rendering the page) is correctly dropped — the extractor sees the clipped runs,
+the model does not keep them.
+
+The **real** loss on that fixture was the filled form itself: an AcroForm field
+draws its value through the widget's `/AP /N` appearance stream and stores it
+nowhere else, so extraction — which stopped at the page content stream — never
+saw it and the cerfa exported with every field blank. 0.127.18 registers each
+visible annotation's normal appearance as a form XObject placed into its `/Rect`
+(`/BBox` fitted, `/Matrix` and `/R` applied, `/AS` state honoured, Hidden and
+NoView skipped), so `page_text_elements`, `to_text`, the model and every
+exporter carry the values. Measured on `s3705_puma`: the surnames, the NIR and
+the postal address come back, and DOCX, ODT and PPTX all contain them. Page 1 of
+that fixture goes from 196 to 269 text elements.
+
+The editor does not paint that value twice: the engine flags the runs an
+annotation appearance draws (`TextElementInfo.fromAnnotation`) and the parser
+drops the ones a `form_field` element on the same page already covers, while an
+annotation with no widget on the page (a stamp, a free-text note) keeps its text.
+The editor background (`renderPageNoText`) already omits widget ink, so before
+0.127.19 a filled field was invisible in the editor — neither painted nor
+extracted.
+
+Two more defects fixed in the same release: `build_cmap` built a format 4
+subtable's `segCountX2`/`searchRange`/`rangeShift` and its u16 `length` in u16
+arithmetic, so a CFF font with more than 8189 BMP code points produced a corrupt
+`cmap` that strict shapers reject wholesale — every glyph fell back to
+`.notdef`; such a font is now published as a format 12 subtable alone. And a
+text string written as UTF-8 with no byte-order mark was read as WinAnsi
+(`Résultat` → `RÃ©sultat`, Hebrew → `×××`).
 
 The two RTL documents went from 9–12 % to ~94 % (teum-mass) and from 44–46 % to
 ~98 % (Bulletin de paie, 0.127.17), and the DOSSIER deck from 22 % to 99 % on

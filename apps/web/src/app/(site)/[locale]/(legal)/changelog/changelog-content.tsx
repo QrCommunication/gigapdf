@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.197",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A filled form is no longer blank: the values typed into a PDF form are now read from the field's own appearance and shown in the editor and in every export.",
+      },
+      {
+        type: "fix",
+        description:
+          "A font with a very large character set no longer renders as empty boxes, and accented or Hebrew text written as UTF-8 is no longer garbled.",
+      },
+    ],
+  },
+  {
     version: "1.28.196",
     date: "2026-12-22",
     type: "patch",

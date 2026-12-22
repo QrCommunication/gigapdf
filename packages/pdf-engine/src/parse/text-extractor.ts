@@ -304,6 +304,9 @@ export function runToTextElement(
       fillAlpha: run.fillAlpha,
     },
     ocrConfidence: null,
+    // Provenance: an annotation appearance run (a filled widget's value) is
+    // dropped by the parser when the page's form-field overlay already covers it.
+    fromAnnotation: run.fromAnnotation ?? false,
     linkUrl: null,
     linkPage: null,
     // Positioned fragments for a justified / per-glyph-positioned run (a legal

@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A filled form is no longer blank in the editor and in every export.**
+  `@qrcommunication/gigapdf-lib` 0.127.20 extracts each visible annotation's
+  normal appearance stream and places it into its `/Rect`, so an AcroForm field's
+  value — which is painted by the widget's `/AP /N` and stored nowhere else —
+  reaches `textElements()`, `toText()`, the reconstructed model and the DOCX,
+  ODT and PPTX exporters. Measured on a filled cerfa: page 1 goes from 196 to 269
+  text elements, and the surnames, NIR and postal address survive all three
+  exports.
+- **A filled field's value is not painted twice in the editor.** The engine flags
+  the runs an annotation appearance draws (`TextElementInfo.fromAnnotation`), and
+  the parser drops the ones a `form_field` element on the same page already
+  covers — the editor's field overlay already draws the value. An annotation with
+  no widget on the page (a stamp, a free-text note) keeps its text, since nothing
+  else draws it. Four unit tests cover the rule.
+- **Library 0.127.20 also repairs two rendering defects**: a CFF font with more
+  than 8189 BMP code points produced a corrupt `cmap` and every glyph fell back
+  to `.notdef`; and a text string written as UTF-8 with no byte-order mark was
+  read as WinAnsi (`Résultat` → `RÃ©sultat`). An embedded DOCX font is now
+  referenced from `document.xml.rels`, so Word keeps it.
+
 ### Changed
 
 - **Legal pages list the file storage provider.** Privacy policy, terms,
