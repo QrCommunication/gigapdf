@@ -352,6 +352,7 @@ previous sweep tokenised per run and counted font-boundary splits as losses):
 | DOSSIER INSCRIPTION | 1 564 | 99.3 % | 99.8 % | 99.6 % |
 | Guide LBPC | 640 | 97.7 % | 97.0 % | 97.7 % |
 | Bulletin de paie (RTL) | 225 | 97.3 % | 96.9 % | 94.7 % |
+| teum-mass (RTL) | 153 | 98.0 % | 98.0 % | 98.0 % |
 | s1106 | 560 | 97.0 % | 97.0 % | 92.7 % |
 | COPIE INTEGRALE | 12 | 75.0 % | 100 % | 100 % |
 
@@ -367,8 +368,14 @@ back as `bancair e` — the metric then counts `bancaire` as missing. The same
 happens to `S 3705`, `D emande`, `www. ameli.fr`. Nothing is dropped: the
 exported DOCX is correct, and a direct text comparison of its parts shows every
 word present. `DDD`
-(23 326 words), `pitch-deck`, `s3705_puma` and `teum-mass` were not re-measured
-in this pass — the round trip exceeded the run budget.
+(23 326 words), `pitch-deck` and `s3705_puma` were not re-measured in this pass —
+the round trip exceeded the run budget.
+
+`teum-mass` measured 93.5 % before 0.127.24: a number inside a right-to-left run
+lost its digit order (`טופס 0101` exported as `טופס 1010`, poppler reads `0101`).
+A producer that lays a run out visually reverses the right-to-left text but never
+the digits, and the visual→logical conversion reversed the whole character
+sequence. It now applies a bidi reorder, which leaves the numbers alone.
 
 **Complete sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF),
 re-measured on 2026-12-22 through the published 0.127.16:
