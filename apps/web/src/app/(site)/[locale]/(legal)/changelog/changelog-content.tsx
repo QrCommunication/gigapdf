@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.215",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "The page you are looking at is now rendered in a background thread too: changing page or zooming no longer freezes the interface, and the rendering is pixel-identical.",
+      },
+    ],
+  },
+  {
     version: "1.28.214",
     date: "2026-12-22",
     type: "patch",

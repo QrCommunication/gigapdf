@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.214**; they were written as they
+> The entries below cover **1.28.197 → 1.28.215**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The active page renders off the main thread too.** Changing page or zooming
+  still froze the interface while the page was drawn. The active page now
+  renders in the worker as well, with the same cancellation on page change and
+  unmount, and the same automatic fallback. Blocking time for a page render
+  drops from 4.5 ms to 0.22 ms at scale 1 and from 13.8 ms to 0.15 ms at scale
+  2 on the text fixtures — the point being that it no longer scales with the
+  render at all. Pixels are identical to the direct path, compared byte for
+  byte.
 - **Page backgrounds are rasterised off the main thread.** Rendering a page is
   synchronous WASM work, so scrolling a document rich in images froze the
   interface for the whole render — measured at **23.8 s** of main-thread
