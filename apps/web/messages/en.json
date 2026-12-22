@@ -663,7 +663,9 @@
         "emailRequired": "Email is required",
         "passwordRequired": "Password is required",
         "emailNotVerified": "Your email is not verified",
-        "generic": "An error occurred during sign in"
+        "generic": "An error occurred during sign in",
+        "alreadyRegisteredWithPassword": "You are already registered with this address: sign in with your password.",
+        "alreadyRegisteredWithGoogle": "You are already registered with this address through Google: use Google sign-in."
       }
     },
     "register": {
@@ -698,7 +700,9 @@
         "passwordMismatch": "Passwords do not match",
         "termsRequired": "You must accept the terms",
         "emailExists": "An account with this email already exists",
-        "generic": "An error occurred during registration"
+        "generic": "An error occurred during registration",
+        "alreadyRegisteredWithPassword": "You are already registered with this address: sign in with your password.",
+        "alreadyRegisteredWithGoogle": "You are already registered with this address through Google: use Google sign-in."
       }
     },
     "forgotPassword": {

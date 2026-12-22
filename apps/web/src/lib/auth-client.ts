@@ -20,6 +20,36 @@ export const getSession = client.getSession;
 export const updateUser = client.updateUser;
 export const changePassword = client.changePassword;
 
+/**
+ * Which sign-in methods an address already has.
+ *
+ * Used by the sign-in and sign-up forms to tell a visitor which method to use
+ * instead of letting them wait for a verification mail that will never come (a
+ * Google account is already verified) or silently linking two methods.
+ */
+export const checkEmail = async (
+  email: string,
+): Promise<{ exists: boolean; providers: string[] }> => {
+  try {
+    const response = await fetch(`${baseURL}/api/auth/check-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+      credentials: "include",
+    });
+    if (!response.ok) return { exists: false, providers: [] };
+    const data = (await response.json()) as { exists?: unknown; providers?: unknown };
+    return {
+      exists: data.exists === true,
+      providers: Array.isArray(data.providers) ? (data.providers as string[]) : [],
+    };
+  } catch {
+    // A failed probe must not block the form: the normal sign-up path still
+    // rejects a duplicate on its own.
+    return { exists: false, providers: [] };
+  }
+};
+
 // Wrapper functions for email verification and password reset
 // These call the Better Auth API endpoints directly
 

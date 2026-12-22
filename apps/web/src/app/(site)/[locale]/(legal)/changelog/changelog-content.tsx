@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.208",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Signing up with an address that already exists (through Google or with a password) is now refused with a clear message telling you which sign-in method to use, instead of leaving you waiting for a verification e-mail that is never sent.",
+      },
+      {
+        type: "improvement",
+        description:
+          "A converted document no longer stores the same picture several times: a presentation exported to Word is 31 % smaller.",
+      },
+    ],
+  },
+  {
     version: "1.28.207",
     date: "2026-12-22",
     type: "patch",

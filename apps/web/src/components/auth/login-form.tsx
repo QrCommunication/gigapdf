@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { signIn } from "@/lib/auth-client";
@@ -56,6 +56,18 @@ export function LoginForm() {
 
   const redirectTo = searchParams?.get("from") || "/dashboard";
 
+  // Google sign-in refused (account linking is off, so an address that already
+  // has a password cannot be linked silently) comes back here as ?error=...
+  useEffect(() => {
+    const oauthError = searchParams?.get("error");
+    if (!oauthError) return;
+    setError(
+      oauthError.includes("not_linked") || oauthError.includes("account_not_linked")
+        ? t("errors.alreadyRegisteredWithPassword")
+        : t("errors.generic"),
+    );
+  }, [searchParams, t]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -99,6 +111,9 @@ export function LoginForm() {
       await signIn.social({
         provider: "google",
         callbackURL: redirectTo,
+        // Come back to THIS form when Google sign-in is refused (an address that
+        // already has a password), so the message can say which method to use.
+        errorCallbackURL: window.location.pathname,
       });
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : t("errors.generic");

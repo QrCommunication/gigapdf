@@ -134,6 +134,16 @@ export const auth = betterAuth({
       },
     },
   },
+  // A Google sign-in on an address that already has a password must NOT link
+  // the two silently: the visitor has a password account and should be told to
+  // use it, not end up with a second sign-in method they never asked for. With
+  // linking off, Better Auth rejects that case (`account_not_linked`) and the
+  // forms turn it into "Vous êtes déjà inscrit, utilisez votre mot de passe".
+  // An existing Google account still signs in normally — its account row is
+  // already there, so no linking is involved.
+  accountLinking: {
+    enabled: false,
+  },
   // Social providers
   socialProviders: {
     google: {

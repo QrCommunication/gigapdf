@@ -663,7 +663,9 @@
         "emailRequired": "L'e-mail est requis",
         "passwordRequired": "Le mot de passe est requis",
         "emailNotVerified": "Votre e-mail n'est pas vérifié",
-        "generic": "Une erreur s'est produite lors de la connexion"
+        "generic": "Une erreur s'est produite lors de la connexion",
+        "alreadyRegisteredWithPassword": "Vous êtes déjà inscrit avec cette adresse : utilisez votre mot de passe pour vous connecter.",
+        "alreadyRegisteredWithGoogle": "Vous êtes déjà inscrit avec cette adresse via Google : utilisez la connexion Google."
       }
     },
     "register": {
@@ -698,7 +700,9 @@
         "passwordMismatch": "Les mots de passe ne correspondent pas",
         "termsRequired": "Vous devez accepter les conditions",
         "emailExists": "Un compte avec cet e-mail existe déjà",
-        "generic": "Une erreur s'est produite lors de l'inscription"
+        "generic": "Une erreur s'est produite lors de l'inscription",
+        "alreadyRegisteredWithPassword": "Vous êtes déjà inscrit avec cette adresse : utilisez votre mot de passe pour vous connecter.",
+        "alreadyRegisteredWithGoogle": "Vous êtes déjà inscrit avec cette adresse via Google : utilisez la connexion Google."
       }
     },
     "forgotPassword": {

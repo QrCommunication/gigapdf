@@ -7,7 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The sign-in and sign-up forms now check whether an address is already
+  registered, and say which method to use.** An address registered through
+  Google could be "signed up" again with a password: the account already exists
+  and is already verified, so no verification mail was sent and the visitor
+  waited for a mail that never came. `POST /api/auth/check-email` answers which
+  sign-in methods an address has (never any account data) and the forms block
+  with **« Vous êtes déjà inscrit, utilisez votre mot de passe »** or **« Vous
+  êtes déjà inscrit, utilisez la connexion Google »**. The probe is rate limited
+  per IP (12 per minute) so it cannot be used to harvest a list. 10 route tests.
+
 ### Changed
+
+- **A Google sign-in on an address that already has a password is refused
+  instead of silently linking the two.** `accountLinking` is off, so the visitor
+  is sent back to the form with the "use your password" message rather than
+  ending up with a second sign-in method they never asked for. An existing
+  Google account still signs in normally — its account row is already there, so
+  no linking is involved.
+- **Library 0.127.25.** An exported DOCX, ODT or ODP stores an identical picture
+  once instead of once per placement (pitch-deck's DOCX: 18.6 MB → 12.9 MB
+  uncompressed).
 
 - **Library 0.127.24 — a number inside a right-to-left run keeps its digit
   order.** A producer that lays a run out visually reverses the right-to-left

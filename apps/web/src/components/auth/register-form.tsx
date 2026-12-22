@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { signUp, signIn } from "@/lib/auth-client";
+import { signUp, signIn, checkEmail } from "@/lib/auth-client";
 import {
   Button,
   Input,
@@ -47,12 +48,23 @@ export function RegisterForm() {
   const t = useTranslations("auth.register");
   const tCommon = useTranslations("common");
   const [name, setName] = useState("");
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    const oauthError = searchParams?.get("error");
+    if (!oauthError) return;
+    setError(
+      oauthError.includes("not_linked") || oauthError.includes("account_not_linked")
+        ? t("errors.alreadyRegisteredWithPassword")
+        : t("errors.generic"),
+    );
+  }, [searchParams, t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +83,21 @@ export function RegisterForm() {
     setIsLoading(true);
 
     try {
+      // An address already registered through Google is already verified, so
+      // sign-up would create a second method silently and send NO verification
+      // mail — the visitor waits for a mail that never comes. Say which method
+      // to use instead.
+      const existing = await checkEmail(email);
+      if (existing.exists) {
+        setError(
+          existing.providers.includes("credential")
+            ? t("errors.alreadyRegisteredWithPassword")
+            : t("errors.alreadyRegisteredWithGoogle"),
+        );
+        setIsLoading(false);
+        return;
+      }
+
       const result = await signUp.email({
         email,
         password,
@@ -99,6 +126,7 @@ export function RegisterForm() {
       await signIn.social({
         provider: "google",
         callbackURL: "/dashboard",
+        errorCallbackURL: window.location.pathname,
       });
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : t("errors.generic");
