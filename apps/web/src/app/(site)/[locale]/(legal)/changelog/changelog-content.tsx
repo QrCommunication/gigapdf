@@ -15,6 +15,30 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.205",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "When OCR cannot make some lines editable without damaging the page, the editor now says so instead of presenting the result as complete.",
+      },
+    ],
+  },
+  {
+    version: "1.28.204",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Internal library update: a table whose grid cannot be reconstructed no longer drops the text it covers.",
+      },
+    ],
+  },
+  {
     version: "1.28.203",
     date: "2026-12-22",
     type: "patch",
