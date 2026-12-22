@@ -356,7 +356,17 @@ previous sweep tokenised per run and counted font-boundary splits as losses):
 | COPIE INTEGRALE | 12 | 75.0 % | 100 % | 100 % |
 
 `COPIE INTEGRALE` is a scan whose only extractable text is a 12-word URL: one
-tokenisation difference is 8 %, so its DOCX figure carries no signal. `DDD`
+tokenisation difference is 8 %, so its DOCX figure carries no signal.
+
+**The remaining s1106 gap is a round-trip rendering gap, not lost content.** The
+export writes the two runs of `bancaire` adjacent with no space
+(`…bancair</w:t></w:r><w:r>…<w:t>e (</w:t>`), exactly as the source draws them
+with two fonts. Re-typesetting them with a substituted face leaves a sub-pixel
+gap, `runs_join` reads it as an inter-word space, and the extracted text comes
+back as `bancair e` — the metric then counts `bancaire` as missing. The same
+happens to `S 3705`, `D emande`, `www. ameli.fr`. Nothing is dropped: the
+exported DOCX is correct, and a direct text comparison of its parts shows every
+word present. `DDD`
 (23 326 words), `pitch-deck`, `s3705_puma` and `teum-mass` were not re-measured
 in this pass — the round trip exceeded the run budget.
 
