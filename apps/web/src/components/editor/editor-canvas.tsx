@@ -2223,6 +2223,87 @@ export function EditorCanvas({
 
       // 2. L'overlay devient la vérité visible, à sa nouvelle position.
       if (data?.type === "image") {
+        const lazyUrl = data.lazyImageUrl;
+        if (typeof lazyUrl === "string" && lazyUrl.length > 0) {
+          // The overlay was a Rect hit-target (the raster painted the image, so
+          // the pixels were never decoded). Now that it becomes the visible
+          // truth, load them and swap the object in place.
+          const fabricModule = fabricModuleRef.current;
+          if (fabricModule) {
+            void fabricModule.FabricImage.fromURL(lazyUrl, {
+              crossOrigin: "anonymous",
+            })
+              .then((img) => {
+                const target = fabricRef.current;
+                if (!target) return;
+                const placement = (data.lazyImagePlacement ?? {}) as {
+                  scaleX?: number;
+                  scaleY?: number;
+                  skewX?: number;
+                  skewY?: number;
+                  compositeOp?: string;
+                };
+                const source = obj as unknown as {
+                  left?: number;
+                  top?: number;
+                  angle?: number;
+                  selectable?: boolean;
+                  evented?: boolean;
+                  visible?: boolean;
+                };
+                img.set({
+                  left: source.left ?? 0,
+                  top: source.top ?? 0,
+                  originX: "left",
+                  originY: "top",
+                  angle: source.angle ?? 0,
+                  scaleX: placement.scaleX ?? 1,
+                  scaleY: placement.scaleY ?? 1,
+                  opacity:
+                    typeof data.originalOpacity === "number"
+                      ? data.originalOpacity
+                      : 1,
+                  selectable: source.selectable ?? true,
+                  evented: source.evented ?? true,
+                  visible: source.visible ?? true,
+                  ...(Math.abs(placement.skewX ?? 0) > 0.001 ||
+                  Math.abs(placement.skewY ?? 0) > 0.001
+                    ? { skewX: placement.skewX ?? 0, skewY: placement.skewY ?? 0 }
+                    : {}),
+                  ...(placement.compositeOp
+                    ? { globalCompositeOperation: placement.compositeOp }
+                    : {}),
+                });
+                const promoted: Record<string, unknown> = {
+                  ...data,
+                  promotedToOverlay: true,
+                };
+                delete promoted.lazyImageUrl;
+                delete promoted.lazyImagePlacement;
+                (img as FabricObjectWithData).data = promoted;
+                beginProgrammaticApply();
+                try {
+                  const index = target.getObjects().indexOf(obj as never);
+                  target.remove(obj as never);
+                  target.insertAt(
+                    index >= 0 ? index : target.getObjects().length,
+                    img,
+                  );
+                  target.requestRenderAll();
+                } finally {
+                  endProgrammaticApply();
+                }
+              })
+              .catch((err) => {
+                clientLogger.error(
+                  "[EditorCanvas] lazy image promotion failed:",
+                  elementId,
+                  err,
+                );
+              });
+            return;
+          }
+        }
         const opacity =
           typeof data.originalOpacity === "number" ? data.originalOpacity : 1;
         obj.set({ opacity });

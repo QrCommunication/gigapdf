@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.200",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "A scanned document opens faster: the editor no longer decodes every embedded image just to draw an invisible selection target. The pixels are only loaded when an image is actually moved or resized.",
+      },
+    ],
+  },
+  {
     version: "1.28.199",
     date: "2026-12-22",
     type: "patch",

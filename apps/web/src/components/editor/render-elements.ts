@@ -1861,6 +1861,47 @@ export async function renderElementsOverlay(
                         : undefined
               : undefined;
 
+          if (isParsedImage) {
+            // The raster already PAINTS a parsed image, so its overlay is only
+            // an INVISIBLE hit-target. Loading the full-resolution image just to
+            // display it at opacity 0 costs one decode per image per page — on a
+            // scan that is the whole document, and it is what makes an
+            // image-heavy file crawl (measured on a 13-page scan: 15.9 MB of
+            // inlined image data decoded for nothing). Build a plain Rect
+            // hit-target instead and keep the URL on `data.lazyImageUrl` for the
+            // promotion path — the only moment the pixels are really needed.
+            const hit = new Rect({
+              ...baseOptions,
+              width: imgElement.bounds.width,
+              height: imgElement.bounds.height,
+              opacity: 0,
+              fill: "transparent",
+              stroke: undefined,
+              strokeWidth: 0,
+            });
+            (hit as FabricObjectWithData).data = {
+              elementId: imgElement.elementId,
+              type: "image",
+              index: imgElement.index,
+              rotation0: imgElement.transform?.rotation ?? 0,
+              originalOpacity: realImageOpacity,
+              isTransparentImageOverlay: true,
+              lazyImageUrl: imageUrl,
+              lazyImagePlacement: {
+                scaleX: effectiveScaleX,
+                scaleY: effectiveScaleY,
+                skewX: wasmSkewX,
+                skewY: wasmSkewY,
+                ...(compositeOp ? { compositeOp } : {}),
+              },
+              ...(imgElement.clipBounds
+                ? { clipBounds: imgElement.clipBounds }
+                : {}),
+            };
+            canvas.add(hit);
+            break;
+          }
+
           const loadPromise = FabricImage.fromURL(imageUrl, {
             crossOrigin: "anonymous",
           })

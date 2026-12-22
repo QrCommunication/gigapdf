@@ -234,6 +234,72 @@ describe("renderElementsOverlay — 1:1 fidelity (anti-doubling)", () => {
     expect((it_!.data as Record<string, unknown>).originalFill).toBe("#112233");
   });
 
+  it("never decodes a parsed image: its overlay is a plain hit-target", async () => {
+    // A PARSED image is already painted by the raster, so its overlay is only an
+    // invisible hit-target. Decoding the full-resolution image to display it at
+    // opacity 0 costs one decode per image per page — on a scan that is the whole
+    // document (measured on a 13-page scan: 15.9 MB of image data decoded for
+    // nothing). The pixels are loaded lazily, on promotion.
+    (FabricImage.fromURL as ReturnType<typeof vi.fn>).mockClear();
+    const canvas = makeCanvas();
+    const parsed = {
+      elementId: "img-parsed",
+      type: "image" as const,
+      index: 3,
+      bounds: { x: 10, y: 20, width: 300, height: 400 },
+      transform: { rotation: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 },
+      layerId: null,
+      locked: false,
+      visible: true,
+      source: {
+        type: "embedded" as const,
+        dataUrl: "data:image/png;base64,AAAA",
+        originalFormat: "png",
+        originalDimensions: { width: 600, height: 800 },
+      },
+      style: { opacity: 1, blendMode: "normal" },
+      crop: null,
+    } as unknown as Element;
+
+    await renderElementsOverlay(canvas, [parsed], fabricMock);
+
+    expect(FabricImage.fromURL).not.toHaveBeenCalled();
+    const hit = (canvas as unknown as { _objects: FakeObj[] })._objects.find(
+      (o) => o instanceof Rect,
+    );
+    expect(hit).toBeDefined();
+    const data = hit!.data as Record<string, unknown>;
+    expect(data.isTransparentImageOverlay).toBe(true);
+    expect(data.lazyImageUrl).toBe("data:image/png;base64,AAAA");
+    expect(data.index).toBe(3);
+  });
+
+  it("still loads a NEWLY-ADDED image, which the raster does not paint", async () => {
+    (FabricImage.fromURL as ReturnType<typeof vi.fn>).mockClear();
+    const canvas = makeCanvas();
+    const added = {
+      elementId: "img-added",
+      type: "image" as const,
+      bounds: { x: 10, y: 20, width: 300, height: 400 },
+      transform: { rotation: 0, scaleX: 1, scaleY: 1, skewX: 0, skewY: 0 },
+      layerId: null,
+      locked: false,
+      visible: true,
+      source: {
+        type: "embedded" as const,
+        dataUrl: "data:image/png;base64,BBBB",
+        originalFormat: "png",
+        originalDimensions: { width: 600, height: 800 },
+      },
+      style: { opacity: 1, blendMode: "normal" },
+      crop: null,
+    } as unknown as Element;
+
+    await renderElementsOverlay(canvas, [added], fabricMock);
+
+    expect(FabricImage.fromURL).toHaveBeenCalledTimes(1);
+  });
+
   it("resolves the embedded FontFace via getFontFaceName when provided", async () => {
     const canvas = makeCanvas();
     const getFontFaceName = vi.fn(() => ({
