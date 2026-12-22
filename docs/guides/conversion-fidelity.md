@@ -341,6 +341,25 @@ they describe vector objects and figures, not text, and counting them made a
 vector-heavy document look broken — the Guide LBPC carries 514 `[shape]` markers
 and measured 74 % while its real text fidelity is **99.2 %**.
 
+**Sweep through 0.127.23** (word-level fidelity of PDF → format → PDF, source
+and output both read with `to_text()`, which concatenates a line's runs — the
+previous sweep tokenised per run and counted font-boundary splits as losses):
+
+| Fixture | words | DOCX | ODT | PPTX |
+|---|---|---|---|---|
+| rib-statement | 48 | 100 % | 100 % | 95.8 % |
+| permis-rejet | 335 | 99.4 % | 100 % | 100 % |
+| DOSSIER INSCRIPTION | 1 564 | 99.3 % | 99.8 % | 99.6 % |
+| Guide LBPC | 640 | 97.7 % | 97.0 % | 97.7 % |
+| Bulletin de paie (RTL) | 225 | 97.3 % | 96.9 % | 94.7 % |
+| s1106 | 560 | 97.0 % | 97.0 % | 92.7 % |
+| COPIE INTEGRALE | 12 | 75.0 % | 100 % | 100 % |
+
+`COPIE INTEGRALE` is a scan whose only extractable text is a 12-word URL: one
+tokenisation difference is 8 %, so its DOCX figure carries no signal. `DDD`
+(23 326 words), `pitch-deck`, `s3705_puma` and `teum-mass` were not re-measured
+in this pass — the round trip exceeded the run budget.
+
 **Complete sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF),
 re-measured on 2026-12-22 through the published 0.127.16:
 
