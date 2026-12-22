@@ -359,6 +359,13 @@ previous sweep tokenised per run and counted font-boundary splits as losses):
 `COPIE INTEGRALE` is a scan whose only extractable text is a 12-word URL: one
 tokenisation difference is 8 %, so its DOCX figure carries no signal.
 
+**PPTX's lower figure on s1106 is the same artefact, measured.** The exported
+PPTX holds 576 words against the source's 560 — it has *more* — and 16 of the 20
+sampled "missing" words are present in its slide XML. Only four (`Activité`,
+`Sans`, `est`, `portant`) are genuinely absent from the export, 0.7 % of the
+document. The rest are lost by `office_to_pdf` re-typesetting the deck, not by
+the exporter.
+
 **The remaining s1106 gap is a round-trip rendering gap, not lost content.** The
 export writes the two runs of `bancaire` adjacent with no space
 (`…bancair</w:t></w:r><w:r>…<w:t>e (</w:t>`), exactly as the source draws them
