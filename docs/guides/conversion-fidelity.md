@@ -361,6 +361,18 @@ The remaining gaps are format-specific rather than general: `COPIE INTEGRALE`
 loses a quarter of its words through DOCX alone (100 % through PPTX and ODT),
 and `s1106` loses 7 % through PPTX.
 
+**How to read these numbers — the metric counts font-boundary splits as
+losses.** A word-level comparison tokenises the extracted text and diffs the
+word sets. When the SOURCE draws a word with two fonts — `« relevé d'identité
+bancair »` (Tc18) + `« e ( »` (G4), `« réd »` + `« i »` + `« gée »` on
+`s1106` — the export reproduces the split faithfully, and the metric counts
+`bancair` + `e` as two missing words. The library is not losing anything there:
+both fragments are present in `page_elements_deep`, in the model and in the
+export. **Before concluding that a word is lost, check the split form too**
+(`grep` the first fragment), and compare the concatenated text rather than
+per-run tokens. Measured on `s1106` page 2 that way, the engine yields 344 words
+against poppler's 330 — it has *more*, not fewer.
+
 **`s3705_puma`'s ODT gap was a measurement artefact, not an export loss**
 (corrected 2026-12-22, lib 0.127.18). The sweep read `word/document.xml` and
 `content.xml` only, while a running footer lives in `word/footerN.xml` (DOCX)
