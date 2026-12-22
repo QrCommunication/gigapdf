@@ -60,6 +60,8 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
+      // TEMPORARY DIAGNOSTIC — remove before release.
+      serverLogger.warn("auth.verification.url", { url });
       try {
         // Get user locale preference (default to French)
         const locale = (user as { locale?: string }).locale || "fr";
