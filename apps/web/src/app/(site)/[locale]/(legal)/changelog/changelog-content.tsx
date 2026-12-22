@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.198",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Deleting a text line that is split into several positioned fragments now removes all of them: the leftovers no longer stay on the page and make the text look like it only moved.",
+      },
+    ],
+  },
+  {
     version: "1.28.197",
     date: "2026-12-22",
     type: "patch",
