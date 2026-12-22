@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.215**; they were written as they
+> The entries below cover **1.28.197 → 1.28.216**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connexion Google »**. `POST /api/auth/check-email` gives the forms the same
   answer before they submit (never any account data, rate limited to 12 per
   minute per IP so it cannot be used to harvest a list). 10 route tests.
+
+### Changed
+
+- **Library 0.127.26.** `page_blocks` no longer decodes, re-encodes and hashes
+  the images of a page it cannot keep them for: **263 s → 4,1 s** on the
+  14-page reference deck, 151 s → 0,6 s on its worst page. That is the pass the
+  editor runs for every page it opens.
 
 ### Fixed
 

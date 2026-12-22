@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.216",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Opening a page is dramatically faster on documents with images: the engine no longer decodes and re-encodes pictures it does not need (263 s down to 4 s on a 14-page reference deck).",
+      },
+    ],
+  },
+  {
     version: "1.28.215",
     date: "2026-12-22",
     type: "patch",
