@@ -348,10 +348,15 @@ re-measured on 2026-12-22 through the published 0.127.16:
 | s1106 | 98.1 % | 98.1 % | 92.7 % |
 | Guide LBPC | 74.0 % | 73.6 % | 73.9 % |
 | teum-mass (RTL) | 93.8 % | 93.8 % | 94.2 % |
-| Bulletin de paie (RTL) | 51.7 % | 51.7 % | 51.1 % |
+| Bulletin de paie (RTL) | 98.0 % | 97.6 % | 95.6 % |
 
 The two RTL documents went from 9–12 % to ~94 % (teum-mass) and from 44–46 % to
-~52 % (Bulletin de paie), and the DOSSIER deck from 22 % to 99 % on PPTX. The
+~98 % (Bulletin de paie, 0.127.17), and the DOSSIER deck from 22 % to 99 % on
+PPTX. 0.127.17 stopped mirroring a run that is already logical — producers
+disagree on the glyph order inside a right-to-left run, and un-mirroring the
+whole line broke the second kind (`מספר תאגיד` came back as `דיגאת רפסמ`). Each
+run is now un-mirrored only when it proves it is mirrored: a word opening with a
+Hebrew final form, which never starts a word. The
 remaining low fixtures are Guide LBPC (74 %, a scanned/annotated guide) and
 Bulletin de paie (52 %, mixed direction).
 

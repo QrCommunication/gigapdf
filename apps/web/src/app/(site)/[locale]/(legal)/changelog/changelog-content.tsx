@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.196",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A right-to-left document that stores its runs in reading order is no longer mirrored: the reference payslip goes from 51.7 % to 98 % fidelity.",
+      },
+    ],
+  },
+  {
     version: "1.28.195",
     date: "2026-12-22",
     type: "patch",

@@ -33,6 +33,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+## [1.28.196] - 2026-12-22
+
+### Fixed
+
+- **A right-to-left document that stores its runs logically is no longer
+  mirrored.** The engine un-mirrored every right-to-left line, which broke the
+  documents whose producer already wrote the glyphs in reading order — the
+  Bulletin de paie read `מספר תאגיד` correctly in its runs and came back as
+  `דיגאת רפסמ`. Library 0.127.17 un-mirrors a run only when it proves it is
+  mirrored (a word opening with a Hebrew final form): its round-trip fidelity
+  goes from **51.7 % to 98 %**, with the other Hebrew reference unchanged at
+  94 %.
+
 ## [1.28.195] - 2026-12-22
 
 ### Added
