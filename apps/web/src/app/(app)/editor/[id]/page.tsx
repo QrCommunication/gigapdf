@@ -3740,12 +3740,16 @@ export default function EditorPage() {
   // calque de texte invisible — re-parse (défaut) pour que le scene graph
   // (et la recherche côté éditeur) voient les nouveaux items de texte.
   const handleOcrApplied = useCallback(
-    (blob: Blob) => {
+    (blob: Blob, info?: { linesSkipped?: number }) => {
       const adopted = adoptModifiedPdf(blob);
       if (!adopted) return;
+      const skipped = info?.linesSkipped ?? 0;
       toast({
         title: t("ocr.appliedTitle"),
-        description: t("ocr.appliedDescription"),
+        description:
+          skipped > 0
+            ? `${t("ocr.appliedDescription")} ${skipped} ligne(s) n'ont pas pu être rendues éditables sans abîmer la page : elles restent en pixels scannés.`
+            : t("ocr.appliedDescription"),
       });
     },
     [adoptModifiedPdf, toast, t]

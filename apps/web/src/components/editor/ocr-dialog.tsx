@@ -39,7 +39,7 @@ export interface OcrDialogProps {
    * the user picks the "searchable" output mode. When omitted, the dialog
    * falls back to downloading the searchable copy.
    */
-  onApplied?: (blob: Blob) => void;
+  onApplied?: (blob: Blob, info?: { linesSkipped?: number }) => void;
 }
 
 type Dpi = 144 | 200 | 300;
@@ -132,6 +132,7 @@ export function OcrDialog({
   // textuelles) : le blob renvoyé est inchangé — erreur affichée dans le dialog,
   // sans appliquer ni fermer.
   const [binaryNoText, setBinaryNoText] = useState(false);
+
   const [binaryProgress, setBinaryProgress] = useState<{ completed: number; total: number } | null>(null);
 
   // Probe availability once per opening.
@@ -204,25 +205,27 @@ export function OcrDialog({
           ? makeEditable.mutateAsync({ file, options })
           : makeSearchable.mutateAsync({ file, options });
       };
-      let result: { blob: Blob; wordsAdded: number };
+      let result: { blob: Blob; wordsAdded: number; linesSkipped?: number };
       const totalPages = Number.isFinite(pageCount) ? Math.max(1, Math.floor(pageCount)) : 1;
       if (scope === "document" && totalPages > 1) {
         // One bounded request per page avoids proxy timeouts on large scans. Each
         // result feeds the next page and only the final complete PDF is adopted.
         let working: Blob = currentFile;
         let wordsAdded = 0;
+        let linesSkipped = 0;
         setBinaryProgress({ completed: 0, total: totalPages });
         try {
           for (let page = 1; page <= totalPages; page++) {
             const pageResult = await runBinary(working, { from: page, to: page });
             working = pageResult.blob;
             wordsAdded += pageResult.wordsAdded;
+            linesSkipped += (pageResult as { linesSkipped?: number }).linesSkipped ?? 0;
             setBinaryProgress({ completed: page, total: totalPages });
           }
         } finally {
           setBinaryProgress(null);
         }
-        result = { blob: working, wordsAdded };
+        result = { blob: working, wordsAdded, linesSkipped };
       } else {
         const pageRange = scope === "currentPage" ? { from: targetPage, to: targetPage } : undefined;
         result = await runBinary(currentFile, pageRange);
@@ -236,8 +239,14 @@ export function OcrDialog({
       }
       if (onApplied) {
         // Hand the OCR'd binary to the editor so it replaces the live document
-        // (and gets persisted + re-parsed), exactly like the watermark flow.
-        onApplied(result.blob);
+        // (and gets persisted + re-parsed), exactly like the watermark flow. The
+        // skipped-line count travels with it so the caller's toast can say the
+        // result is partial instead of implying full editability.
+        // The extra argument is passed ONLY when lines were skipped, so a full
+        // result keeps the historical single-argument call shape.
+        const skipped = result.linesSkipped ?? 0;
+        if (skipped > 0) onApplied(result.blob, { linesSkipped: skipped });
+        else onApplied(result.blob);
         onClose();
       } else {
         const suffix = outputMode === "editable" ? ".editable.pdf" : ".searchable.pdf";

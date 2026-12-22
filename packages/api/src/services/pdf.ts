@@ -1305,11 +1305,16 @@ export const pdfService = {
     const blob = await handleBlobResponse(response);
     const pagesProcessed = Number(response.headers.get('X-Ocr-Pages-Processed'));
     const wordsAdded = Number(response.headers.get('X-Ocr-Words-Added'));
+    const linesSkipped = Number(response.headers.get('X-Ocr-Lines-Skipped'));
 
     return {
       blob,
       pagesProcessed: Number.isFinite(pagesProcessed) ? pagesProcessed : 0,
       wordsAdded: Number.isFinite(wordsAdded) ? wordsAdded : 0,
+      // Recognized lines left as scanned pixels because their box could not be
+      // placed safely. The page is intact, but those lines are NOT editable —
+      // a caller must not present a partial result as a full success.
+      linesSkipped: Number.isFinite(linesSkipped) ? linesSkipped : 0,
     };
   },
 
@@ -1367,12 +1372,14 @@ export const pdfService = {
     const pagesProcessed = Number(response.headers.get('X-Ocr-Pages-Processed'));
     const wordsAdded = Number(response.headers.get('X-Ocr-Words-Added'));
     const masksAdded = Number(response.headers.get('X-Ocr-Masks-Added'));
+    const linesSkipped = Number(response.headers.get('X-Ocr-Lines-Skipped'));
 
     return {
       blob,
       pagesProcessed: Number.isFinite(pagesProcessed) ? pagesProcessed : 0,
       wordsAdded: Number.isFinite(wordsAdded) ? wordsAdded : 0,
       masksAdded: Number.isFinite(masksAdded) ? masksAdded : 0,
+      linesSkipped: Number.isFinite(linesSkipped) ? linesSkipped : 0,
     };
   },
 

@@ -219,6 +219,9 @@ export async function POST(request: Request): Promise<Response> {
       if ('masksAdded' in result) {
         headers['X-Ocr-Masks-Added'] = String(result.masksAdded);
       }
+      if ('linesSkipped' in result) {
+        headers['X-Ocr-Lines-Skipped'] = String(result.linesSkipped);
+      }
 
       return new Response(Buffer.from(result.bytes), { status: 200, headers });
     }

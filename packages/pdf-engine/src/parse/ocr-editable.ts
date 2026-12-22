@@ -67,6 +67,14 @@ export interface MakeEditableOcrPdfResult {
   /** Number of reconstructed background patches (legacy field name retained for API compatibility). */
   masksAdded: number;
   /**
+   * Recognized lines left as scanned pixels because their box could not be
+   * placed safely — a box the recognizer merged with the line under it, which
+   * would otherwise be erased and redrawn two to four times too tall. The page
+   * is intact but those lines are NOT editable, so a caller that reports a
+   * success must surface this count instead of implying full editability.
+   */
+  linesSkipped: number;
+  /**
    * Explicit outcome — never a fake success:
    *  - `ok`: visible text + reconstructed patches were baked and saved.
    *  - `noop`: nothing was renderable/changed; `bytes` is the EXACT original input
@@ -424,7 +432,7 @@ export async function makeEditableOcrPdf(
   );
 
   if (targetPages.length === 0) {
-    return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, status: "noop" };
+    return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, linesSkipped: 0, status: "noop" };
   }
 
   const scale = dpi / 72;
@@ -435,6 +443,7 @@ export async function makeEditableOcrPdf(
   let pagesProcessed = 0;
   let wordsAdded = 0;
   let masksAdded = 0;
+  let linesSkipped = 0;
 
   try {
     // Embed a real Unicode font ONCE for the document and read its EXACT coverage.
@@ -449,6 +458,7 @@ export async function makeEditableOcrPdf(
         pagesProcessed: 0,
         wordsAdded: 0,
         masksAdded: 0,
+        linesSkipped: 0,
         status: "failed",
         error,
       };
@@ -490,6 +500,7 @@ export async function makeEditableOcrPdf(
           pagesProcessed: 0,
           wordsAdded: 0,
           masksAdded: 0,
+          linesSkipped: 0,
           status: "failed",
           error,
         };
@@ -527,6 +538,7 @@ export async function makeEditableOcrPdf(
             pixelBox.top + pixelBox.height,
           ) > 1
         ) {
+          linesSkipped += 1;
           continue;
         }
         // The size at which the WHOLE line's text fits its box. A recognizer box
@@ -631,6 +643,7 @@ export async function makeEditableOcrPdf(
             pagesProcessed: 0,
             wordsAdded: 0,
             masksAdded: 0,
+            linesSkipped: 0,
             status: "failed",
             error,
           };
@@ -674,6 +687,7 @@ export async function makeEditableOcrPdf(
               pagesProcessed: 0,
               wordsAdded: 0,
               masksAdded: 0,
+              linesSkipped: 0,
               status: "failed",
               error,
             };
@@ -700,6 +714,7 @@ export async function makeEditableOcrPdf(
               pagesProcessed: 0,
               wordsAdded: 0,
               masksAdded: 0,
+              linesSkipped: 0,
               status: "failed",
               error,
             };
@@ -720,11 +735,12 @@ export async function makeEditableOcrPdf(
           pagesProcessed: 0,
           wordsAdded: 0,
           masksAdded: 0,
+          linesSkipped: 0,
           status: "failed",
           error,
         };
       }
-      return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, status: "noop" };
+      return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, linesSkipped: 0, status: "noop" };
     }
 
     const bytes = doc.saveCompressed();
@@ -733,12 +749,13 @@ export async function makeEditableOcrPdf(
       pagesProcessed,
       wordsAdded,
       masksAdded,
+      linesSkipped,
       dpi,
       inputBytes: pdfBytes.byteLength,
       outputBytes: bytes.byteLength,
     });
 
-    return { bytes, pagesProcessed, wordsAdded, masksAdded, status: "ok" };
+    return { bytes, pagesProcessed, wordsAdded, masksAdded, linesSkipped, status: "ok" };
   } finally {
     doc.close();
   }

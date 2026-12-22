@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Editable OCR now reports the lines it could not make editable.**
+  `makeEditableOcrPdf` returns `linesSkipped` — the recognized lines left as
+  scanned pixels because their box could not be placed without damaging the page
+  (the recognizer merged them with the line below). The API exposes
+  `X-Ocr-Lines-Skipped` and the editor's toast says so instead of implying the
+  document is fully editable. Measured on the reference scan: 27 lines replaced,
+  16 left as pixels.
+
 ### Changed
+
+- **Library 0.127.22.** A planned table whose grid cannot be built no longer
+  swallows the lines it covers — they fall back to prose instead of vanishing
+  from the export. Latent path: no fixture in the sweep triggers it today, so it
+  carries no dedicated test; the library's 3 732 tests, its clippy gate and its
+  conformance gate are green.
 
 - **Library 0.127.22.** A planned table whose grid cannot be built no longer
   swallows the lines it covers — they fall back to prose instead of vanishing
