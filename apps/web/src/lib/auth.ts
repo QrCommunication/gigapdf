@@ -156,6 +156,7 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async (user) => {
+          serverLogger.info("auth.user.create.before", { email: user.email });
           const existing = await getPrismaClient().user.findFirst({
             where: { email: { equals: user.email, mode: "insensitive" } },
             select: { id: true, accounts: { select: { providerId: true } } },
