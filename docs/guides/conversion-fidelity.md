@@ -334,6 +334,13 @@ the original words found in the round-tripped text):
 | DOSSIER INSCRIPTION | 15.7 % | **94.6 %** |
 | s1106 | 13.5 % | **92.8 %** |
 
+**Metric.** Word-level fidelity compares the *multiset* of words extracted from
+the source with the one extracted from the round-tripped file. Bracketed
+extraction placeholders (`[image]`, `[image: …]`, `[shape]`) are **excluded**:
+they describe vector objects and figures, not text, and counting them made a
+vector-heavy document look broken — the Guide LBPC carries 514 `[shape]` markers
+and measured 74 % while its real text fidelity is **99.2 %**.
+
 **Complete sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF),
 re-measured on 2026-12-22 through the published 0.127.16:
 
@@ -343,12 +350,16 @@ re-measured on 2026-12-22 through the published 0.127.16:
 | COPIE INTEGRALE | 75.0 % | 100 % | 100 % |
 | permis-rejet | 98.7 % | 100 % | 100 % |
 | pitch-deck | 96.2 % | 100 % | 100 % |
+| Guide LBPC | 99.2 % | 98.6 % | 99.1 % |
 | DOSSIER INSCRIPTION | 99.0 % | 97.0 % | 99.4 % |
 | s3705_puma | 99.2 % | 82.5 % | 97.7 % |
 | s1106 | 98.1 % | 98.1 % | 92.7 % |
-| Guide LBPC | 74.0 % | 73.6 % | 73.9 % |
 | teum-mass (RTL) | 93.8 % | 93.8 % | 94.2 % |
 | Bulletin de paie (RTL) | 98.0 % | 97.6 % | 95.6 % |
+
+The remaining gaps are format-specific rather than general: `COPIE INTEGRALE`
+loses a quarter of its words through DOCX alone (100 % through PPTX and ODT),
+`s3705_puma` loses 17 % through ODT alone, and `s1106` loses 7 % through PPTX.
 
 The two RTL documents went from 9–12 % to ~94 % (teum-mass) and from 44–46 % to
 ~98 % (Bulletin de paie, 0.127.17), and the DOSSIER deck from 22 % to 99 % on
