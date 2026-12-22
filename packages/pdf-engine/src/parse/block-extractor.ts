@@ -450,12 +450,36 @@ export function gigaBlocksToPageBlockGroups(blocks: GigaBlock[]): PageBlockGroup
 }
 
 /**
- * Extract the structural block groups for every page of a PDF, grouped by
- * 1-based page number. Opens the document once. Returns an empty map on failure
- * (the editor then falls back to its own heuristic paragraph grouping).
+ * Yield to the host event loop between pages.
+ *
+ * `pageBlocks` is synchronous and, on a page carrying masked images, can block
+ * for over a second. Without this the whole document was one uninterrupted
+ * stall, which starved every other request served by the same process (the
+ * binary download proxied through Next, the font routes). Yielding keeps the
+ * worst stall at one page instead of the whole document.
+ */
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof setImmediate === 'function') setImmediate(() => resolve());
+    else setTimeout(resolve, 0);
+  });
+}
+
+/**
+ * Extract the structural block groups for a PDF, grouped by 1-based page number.
+ * Opens the document once. Returns an empty map on failure (the editor then
+ * falls back to its own heuristic paragraph grouping).
+ *
+ * `pages` scopes the work to those 1-based page numbers. Grouping a page is by
+ * far the most expensive step of a parse (measured on a 14-page deck: 4.4–10.8 s
+ * for the whole document, 1.5 ms – 1.5 s for a single page, driven by masked
+ * images), so a caller that only returns one page — the editor's lazy
+ * hydration — MUST pass that page instead of paying for the whole document and
+ * throwing 13 of the 14 results away. Omitted, every page is grouped.
  */
 export async function extractPageBlockGroupsByPage(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
+  pages?: readonly number[],
 ): Promise<Map<number, PageBlockGroup[]>> {
   const byPage = new Map<number, PageBlockGroup[]>();
   try {
@@ -464,7 +488,16 @@ export async function extractPageBlockGroupsByPage(
     const doc = giga.open(bytes);
     try {
       const pageCount = doc.pageCount();
-      for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+      const wanted =
+        pages === undefined
+          ? null
+          : [...new Set(pages)].filter((page) => Number.isInteger(page) && page >= 1 && page <= pageCount);
+      if (wanted !== null && wanted.length === 0) return byPage;
+      const pageNumbers = wanted ?? Array.from({ length: pageCount }, (_, i) => i + 1);
+      let first = true;
+      for (const pageNumber of pageNumbers) {
+        if (!first) await yieldToEventLoop();
+        first = false;
         const blocks = doc.pageBlocks(pageNumber);
         const groups = gigaBlocksToPageBlockGroups(blocks);
         if (groups.length > 0) byPage.set(pageNumber, groups);
@@ -483,5 +516,5 @@ export async function extractPageBlockGroups(
   pdfBytes: Buffer | ArrayBuffer | Uint8Array,
   pageNumber: number,
 ): Promise<PageBlockGroup[]> {
-  return (await extractPageBlockGroupsByPage(pdfBytes)).get(pageNumber) ?? [];
+  return (await extractPageBlockGroupsByPage(pdfBytes, [pageNumber])).get(pageNumber) ?? [];
 }

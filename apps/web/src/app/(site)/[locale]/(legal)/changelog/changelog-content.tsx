@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.212",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Opening a multi-page PDF no longer analyses every page on every request: structural grouping is now scoped to the pages being returned, so a 14-page deck opens in about a second instead of ten, and loading further pages no longer blocks the rest of the application.",
+      },
+    ],
+  },
+  {
     version: "1.28.211",
     date: "2026-12-22",
     type: "patch",

@@ -35,6 +35,13 @@ interface BlockGroupPage {
  * engine resolved at least one structural group for. Pages without groups are
  * left untouched (no empty arrays), keeping the response shape identical to
  * the pre-blockGroups behaviour for group-less pages.
+ *
+ * Only the pages being returned are grouped. The editor loads a large document
+ * one page at a time (`pages: [1]`, then one request per hydrated page), and
+ * grouping is the dominant cost of a parse — grouping the whole document and
+ * keeping one page's worth of result made a 14-page deck take ~10 s to open and
+ * ~12 s per hydrated page, 13 of the 14 results being discarded. Callers that
+ * return every page are unaffected: their scope is the whole document.
  */
 export async function attachPageBlockGroups(
   pages: BlockGroupPage[],
@@ -42,8 +49,10 @@ export async function attachPageBlockGroups(
   logPrefix: string,
   logContext: Record<string, unknown> = {},
 ): Promise<void> {
+  if (pages.length === 0) return;
   try {
-    const blockGroupsByPage = await extractPageBlockGroupsByPage(pdfBytes);
+    const onlyPages = pages.map((page) => page.pageNumber);
+    const blockGroupsByPage = await extractPageBlockGroupsByPage(pdfBytes, onlyPages);
     if (blockGroupsByPage.size === 0) return;
     for (const page of pages) {
       const groups = blockGroupsByPage.get(page.pageNumber);

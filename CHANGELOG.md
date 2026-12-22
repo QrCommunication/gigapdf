@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.211**; they were written as they
+> The entries below cover **1.28.197 → 1.28.212**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Opening a multi-page PDF in the editor no longer analyses every page on
+  every request.** Structural block grouping — the dominant cost of a parse,
+  driven by masked images — ran over the whole document on each
+  `parse-from-s3` call, including the editor's single-page lazy hydration, and
+  13 of 14 results were thrown away. It is now scoped to the pages actually
+  returned, and yields to the event loop between pages instead of blocking the
+  process for the whole document. Measured on a 14-page deck: grouping a page
+  **5 651 ms → 228 ms**; the open that took ~10 s and ~12 s per hydrated page
+  now costs about a second, and the binary download and font routes no longer
+  queue behind a 10-second stall.
 - **Editable OCR now makes a merged line editable instead of dropping it.**
   The recognizer sometimes returns **one box covering two visual lines** (a
   printed label and the value written under it). Such a line used to be left
