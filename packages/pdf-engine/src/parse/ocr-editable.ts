@@ -318,17 +318,28 @@ function inkBandCount(
   const x1 = Math.min(width, Math.ceil(right));
   const y1 = Math.min(height, Math.ceil(bottom));
   if (x1 <= x0 || y1 <= y0) return 0;
-  // A row carries ink when at least 2 % of its pixels are dark — enough to
-  // ignore scan noise, low enough to catch thin serifs.
-  const minInk = Math.max(2, Math.round((x1 - x0) * 0.02));
-  let bands = 0;
-  let bandTop = -1;
+  // Row ink profile first: a row counts as ink when it is within reach of the
+  // box's DENSEST row, not against a fixed share of its width. A box holding two
+  // text lines has a lighter gap between them; a fixed threshold that is low
+  // enough to catch thin serifs is also low enough to call that gap ink, and the
+  // two lines then read as one tall band.
+  const profile: number[] = [];
+  let peak = 0;
   for (let y = y0; y < y1; y++) {
     let ink = 0;
     for (let x = x0; x < x1; x++) {
       const i = (y * width + x) * 4;
       if ((rgba[i]! + rgba[i + 1]! + rgba[i + 2]!) / 3 < INK_LUMA_THRESHOLD) ink++;
     }
+    profile.push(ink);
+    if (ink > peak) peak = ink;
+  }
+  if (peak === 0) return 0;
+  const minInk = Math.max(2, Math.round(peak * 0.25));
+  let bands = 0;
+  let bandTop = -1;
+  for (let y = y0; y < y1; y++) {
+    const ink = profile[y - y0]!;
     if (ink >= minInk) {
       if (bandTop < 0) bandTop = y;
     } else if (bandTop >= 0) {
