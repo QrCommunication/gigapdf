@@ -63,6 +63,21 @@ export interface SharedRenderer {
     options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
   ): { width: number; height: number; rgba: Uint8Array } | null;
   /**
+   * Optional ASYNC variant of {@link renderPageToRgba} — present on the
+   * worker-backed renderer, where the raster happens OFF the main thread and
+   * therefore cannot be synchronous. Same render pass, same options, pixels
+   * bit-identical to the synchronous variant.
+   *
+   * Callers that must never block the UI (the ACTIVE page of the editor) prefer
+   * this when it exists and fall back to {@link renderPageToRgba} otherwise.
+   * The synchronous contract is UNCHANGED: every existing consumer keeps
+   * working as before.
+   */
+  renderPageToRgbaAsync?(
+    pageNumber: number,
+    options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
+  ): Promise<{ width: number; height: number; rgba: Uint8Array } | null>;
+  /**
    * Optional cancellation of an in-flight render (present on the worker-backed
    * renderer). Absent on the direct path: a synchronous wasm raster cannot be
    * interrupted, so cancelling there only drops the memoised entry.

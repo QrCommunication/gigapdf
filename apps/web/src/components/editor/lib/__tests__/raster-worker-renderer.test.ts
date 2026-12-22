@@ -395,6 +395,73 @@ describe("createRasterRenderer — chemin worker", () => {
     );
   });
 
+  it("déduplique les demandes RGBA identiques en vol (page active rechargée)", async () => {
+    const { renderer, workers } = makeRenderer({ worker: () => new FakeWorker() });
+    const worker = workers[0]!;
+    worker.autoRespond = false;
+    const loading = renderer.loadDocument(BYTES);
+    ackLoad(worker);
+    await loading;
+
+    const first = renderer.renderPageToRgbaAsync(1, { scale: 2 });
+    const second = renderer.renderPageToRgbaAsync(1, { scale: 2 });
+    expect(worker.renders).toHaveLength(1);
+
+    const pixels = new Uint8Array([9, 8, 7, 6]);
+    worker.emit({
+      type: "rendered",
+      id: worker.renders[0]!.id,
+      width: 1,
+      height: 1,
+      rgba: pixels.buffer,
+    });
+
+    // Les DEUX appelants reçoivent les mêmes pixels, pour UN seul message worker.
+    await expect(first).resolves.toEqual({ width: 1, height: 1, rgba: pixels });
+    await expect(second).resolves.toEqual({ width: 1, height: 1, rgba: pixels });
+  });
+
+  it("annule puis re-demande la MÊME clé : la nouvelle demande survit", async () => {
+    // Cas réel de la page active : l'utilisateur change de page (annulation)
+    // puis revient sur la page quittée — la nouvelle demande ne doit PAS être
+    // annulée par l'annulation de l'ancienne.
+    const { renderer, workers } = makeRenderer({ worker: () => new FakeWorker() });
+    const worker = workers[0]!;
+    worker.autoRespond = false;
+    const loading = renderer.loadDocument(BYTES);
+    ackLoad(worker);
+    await loading;
+
+    const stale = renderer.renderPageToRgbaAsync(1, { scale: 2 });
+    renderer.cancelRender(1, { scale: 2 });
+    await expect(stale).rejects.toBeInstanceOf(RasterCancelledError);
+
+    // Nouvelle demande sur la même clé : un NOUVEL identifiant, toujours en vol.
+    const fresh = renderer.renderPageToRgbaAsync(1, { scale: 2 });
+    const freshRequest = worker.renders[1]!;
+    expect(freshRequest.id).not.toBe(worker.renders[0]!.id);
+
+    // La réponse tardive de l'ancienne demande est ignorée…
+    worker.emit({
+      type: "rendered",
+      id: worker.renders[0]!.id,
+      width: 1,
+      height: 1,
+      rgba: new Uint8Array([1, 1, 1, 1]).buffer,
+    });
+    // …et la nouvelle aboutit normalement.
+    const pixels = new Uint8Array([2, 2, 2, 2]);
+    worker.emit({
+      type: "rendered",
+      id: freshRequest.id,
+      width: 1,
+      height: 1,
+      rgba: pixels.buffer,
+    });
+
+    await expect(fresh).resolves.toEqual({ width: 1, height: 1, rgba: pixels });
+  });
+
   it("rejette les demandes en vol et termine le worker à dispose()", async () => {
     const { renderer, workers } = makeRenderer({ worker: () => new FakeWorker() });
     const worker = workers[0]!;
@@ -592,6 +659,42 @@ describe("createRasterRenderer — repli sur le chemin direct", () => {
     const pending = renderer.renderPageToDataURL(1, { scale: 2 });
     await expect(pending).resolves.toBe("direct:1@2");
     expect(worker.terminated).toBe(1);
+  });
+
+  it("expose le raster RGBA synchrone du chemin direct via la variante async", async () => {
+    // SSR / jsdom / navigateur restreint : pas de Worker, donc `DirectRenderer`.
+    // L'éditeur appelle la variante async ; elle doit rendre les MÊMES pixels
+    // que `renderPageToRgba` (ici le stub `FakeDirectRenderer`).
+    const { renderer, direct } = makeRenderer();
+    expect(renderer.usesWorker).toBe(false);
+    await renderer.loadDocument(BYTES);
+
+    await expect(renderer.renderPageToRgbaAsync(3, { scale: 2 })).resolves.toEqual({
+      width: 2,
+      height: 1,
+      rgba: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
+    });
+    expect(direct.renders).toEqual([{ page: 3, scale: 2 }]);
+  });
+
+  it("renvoie null sur le chemin direct quand le renderer n'expose pas le raster RGBA", async () => {
+    // Renderer « léger » (raster serveur, stub de test) : l'appelant doit
+    // retomber sur le chemin PNG sans erreur.
+    const light = {
+      async loadDocument(): Promise<void> {},
+      async renderPageToDataURL(page: number): Promise<string> {
+        return `light:${page}`;
+      },
+      dispose(): void {},
+    };
+    const renderer = createRasterRenderer({
+      useWorker: false,
+      createFallbackRenderer: () => light as unknown as SharedRenderer,
+    });
+    await renderer.loadDocument(BYTES);
+
+    await expect(renderer.renderPageToRgbaAsync(1, { scale: 1 })).resolves.toBeNull();
+    await expect(renderer.renderPageToDataURL(1, { scale: 1 })).resolves.toBe("light:1");
   });
 
   it("propage l'erreur de chargement du chemin direct quand le repli échoue aussi", async () => {

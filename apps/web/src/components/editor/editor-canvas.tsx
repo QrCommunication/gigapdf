@@ -1114,9 +1114,16 @@ function getPdfDocument(
           throw downloadErr;
         }
       }
-      // Import dynamique pour éviter les problèmes SSR
-      const { PDFRenderer } = await import("@giga-pdf/canvas");
-      const renderer: SharedRenderer = new PDFRenderer();
+      // Renderer de raster PARTAGÉ : worker quand le navigateur l'autorise,
+      // sinon repli automatique sur le chemin direct historique (`PDFRenderer`
+      // sur le thread principal) — mêmes pixels, aucune erreur. Import dynamique
+      // pour éviter les problèmes SSR.
+      //
+      // La page active passe par sa variante ASYNCHRONE (`renderPageToRgbaAsync`)
+      // : le raster wasm ne bloque plus le thread principal pendant le
+      // changement de page ou le zoom.
+      const { createRasterRenderer } = await import("./lib/raster-worker-renderer");
+      const renderer: SharedRenderer = createRasterRenderer();
       try {
         await renderer.loadDocument(arrayBuffer);
         // Document ouvert : l'étape « téléchargement » est terminée, l'overlay
@@ -1303,6 +1310,36 @@ export function EditorCanvas({
     () => null,
   );
   const loadPageGenerationRef = useRef(0);
+  /**
+   * Demande de raster du fond de la page ACTIVE en vol sur le renderer partagé.
+   *
+   * La page active rasterise dans un Web Worker : le rendu ne bloque plus le
+   * thread principal, mais il faut alors pouvoir l'ABANDONNER quand il devient
+   * inutile (changement de page, changement de bytes vivants, démontage), sinon
+   * le worker continue de rasteriser une page que plus personne ne regarde et
+   * bloque sa file pour les suivantes.
+   *
+   * `token` = la génération `loadPage` qui a émis la demande : seule cette
+   * génération a le droit de désinscrire sa propre demande.
+   */
+  const pendingRasterRef = useRef<{
+    token: number;
+    renderer: SharedRenderer;
+    pageNumber: number;
+    scale: number;
+  } | null>(null);
+
+  /** Abandonne le raster de fond en vol (no-op s'il n'y en a pas). */
+  const cancelPendingRaster = useCallback(() => {
+    const pending = pendingRasterRef.current;
+    if (!pending) return;
+    pendingRasterRef.current = null;
+    try {
+      pending.renderer.cancelRender?.(pending.pageNumber, { scale: pending.scale });
+    } catch (err) {
+      clientLogger.warn("[EditorCanvas] cancelRender du fond actif impossible :", err);
+    }
+  }, []);
 
   // Refs for callbacks to avoid stale closures in Fabric.js event handlers
   const onElementAddedRef = useRef(onElementAdded);
@@ -4318,6 +4355,12 @@ export function EditorCanvas({
     });
 
     return () => {
+      // Démontage : plus personne ne regardera cette page. On abandonne le raster
+      // déporté encore en vol (le worker arrête un travail devenu inutile) et on
+      // invalide les loadPage en cours pour qu'aucune réponse tardive ne touche
+      // un canvas déjà disposé.
+      cancelPendingRaster();
+      loadPageGenerationRef.current += 1;
       removeNativeOcrDoubleClick?.();
       // dispose() est ASYNC en fabric v7 (la restauration du DOM par Fabric
       // n'aura pas lieu avant le démontage React) — on ne l'attend pas.
@@ -4384,6 +4427,10 @@ export function EditorCanvas({
       if (!fabricRef.current) return;
       const canvas = fabricRef.current;
       const generation = ++loadPageGenerationRef.current;
+      // La page (ou les bytes vivants) vient de changer : le raster déporté de
+      // la génération précédente est devenu inutile — on l'abandonne pour que le
+      // worker n'y passe plus de temps et ne bloque pas sa file.
+      cancelPendingRaster();
       loadedPageIdRef.current = pageData.pageId;
       // Les bounds d'origine du raster valent pour LA page chargée.
       rasterBoundsRef.current.clear();
@@ -4429,16 +4476,33 @@ export function EditorCanvas({
                 // rendre sur une génération périmée (renderer potentiellement
                 // disposé par retirePdfDocumentEntry).
                 if (loadPageGenerationRef.current !== generation) return false;
+                // Cette demande devient la demande annulable de la génération :
+                // `cancelPendingRaster` (changement de page, démontage) l'abandonne.
+                pendingRasterRef.current = {
+                  token: generation,
+                  renderer,
+                  pageNumber: pageData.pageNumber,
+                  scale: renderScale,
+                };
                 try {
                   // Fast path: raw RGBA for the plain text-free background (no H/F
                   // band). Same render pass as the PNG path — pixels bit-identical —
                   // but skips the PNG encode → base64 → browser decode round-trip.
-                  // `renderPageToRgba` is absent on lighter SharedRenderer stubs and
-                  // returns null on an empty raster → fall through to the PNG path.
+                  //
+                  // The raster runs in a Web Worker (`renderPageToRgbaAsync`): the
+                  // wasm raster never blocks the main thread. Renderers that don't
+                  // expose it (remote raster, lighter SharedRenderer stubs) keep the
+                  // historical synchronous `renderPageToRgba`; both return `null` on
+                  // an empty raster → fall through to the PNG path.
                   if (skipText && !headerFooterActiveRef.current) {
-                    const rgba = renderer.renderPageToRgba?.(pageData.pageNumber, {
-                      scale: renderScale,
-                    });
+                    const rgbaOptions = { scale: renderScale };
+                    const rgba = renderer.renderPageToRgbaAsync
+                      ? await renderer.renderPageToRgbaAsync(pageData.pageNumber, rgbaOptions)
+                      : (renderer.renderPageToRgba?.(pageData.pageNumber, rgbaOptions) ?? null);
+                    // Une loadPage plus récente a pu prendre la main pendant
+                    // l'await (ou annuler cette demande) : ne jamais peindre un
+                    // raster périmé sur son canvas.
+                    if (loadPageGenerationRef.current !== generation) return false;
                     if (rgba) {
                       const bg = addPdfBackgroundFromRgba(
                         canvas,
@@ -4503,6 +4567,12 @@ export function EditorCanvas({
                     renderErr,
                   );
                   return false;
+                } finally {
+                  // Seule la génération qui a inscrit la demande peut la
+                  // désinscrire : une génération plus récente a pu la remplacer.
+                  if (pendingRasterRef.current?.token === generation) {
+                    pendingRasterRef.current = null;
+                  }
                 }
               };
 
@@ -4511,7 +4581,9 @@ export function EditorCanvas({
 
               // Fallback: if skipText:true produced nothing (scanned PDF encoding issue),
               // retry with the full page raster so the user at least sees the content.
-              if (!bgOk) {
+              // JAMAIS après une annulation : la génération est périmée (page
+              // changée, démontage), ce second raster serait à son tour annulé.
+              if (!bgOk && loadPageGenerationRef.current === generation) {
                 clientLogger.warn(
                   "[EditorCanvas] skipText:true background invalid, falling back to full raster",
                 );
