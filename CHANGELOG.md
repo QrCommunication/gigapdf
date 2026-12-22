@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.213**; they were written as they
+> The entries below cover **1.28.197 → 1.28.214**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Page backgrounds are rasterised off the main thread.** Rendering a page is
+  synchronous WASM work, so scrolling a document rich in images froze the
+  interface for the whole render — measured at **23.8 s** of main-thread
+  blocking for four pages at scale 2. Inactive pages of the continuous view now
+  render in a Web Worker: **36.6 ms** of blocking for the same work, with the
+  pixels byte-for-byte identical (PNG and raw RGBA compared on the real engine,
+  in tests and in a production build). In-flight requests are de-duplicated,
+  each caller can cancel its own render, and a worker that is unavailable or
+  mute falls back to the direct path instead of freezing the page.
 - **Pages still loading no longer queue one behind another.** Hydration of the
   shell pages was strictly serialised, so a document whose pages are still
   pending paid the sum of every page's parse. It now runs up to three at a

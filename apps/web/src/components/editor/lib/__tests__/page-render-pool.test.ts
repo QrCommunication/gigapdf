@@ -1,9 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { PageRenderPool, DEFAULT_MAX_LIVE } from "../page-render-pool";
+import { RasterCancelledError } from "../raster-worker-renderer";
 
 // Stub the canvas package so the real PDFRenderer (and its engine import) never
-// loads — the pool always receives an injected renderer factory in these tests.
-vi.mock("@giga-pdf/canvas", () => ({ PDFRenderer: class {} }));
+// loads. The pool receives an injected renderer factory in most tests; the stub
+// is only exercised by the tests that go through the DEFAULT factory (no Worker
+// available under jsdom → repli sur le chemin direct).
+vi.mock("@giga-pdf/canvas", () => ({
+  PDFRenderer: class {
+    async loadDocument(): Promise<void> {}
+    async renderPageToDataURL(
+      page: number,
+      opts: { scale?: number } = {},
+    ): Promise<string> {
+      return `default-direct:${page}@${opts.scale ?? 1}`;
+    }
+    dispose(): void {}
+  },
+}));
 // Stub the dynamic `import("fabric")` path used when no fabric module is injected.
 vi.mock("fabric", () => ({ Canvas: class {} }));
 
@@ -250,5 +264,201 @@ describe("PageRenderPool.dispose", () => {
 
     await expect(pool.acquire(2, makeEl())).rejects.toThrow(/dispose/);
     await expect(pool.renderBackground(0, 2)).rejects.toThrow(/dispose/);
+  });
+});
+
+describe("PageRenderPool — déduplication des demandes en vol", () => {
+  it("ne rasterise pas deux fois la même page en parallèle", async () => {
+    const { pool, renderer } = makePool();
+    const [a, b] = await Promise.all([
+      pool.renderBackground(0, 2),
+      pool.renderBackground(0, 2),
+    ]);
+    expect(a).toBe(b);
+    expect(renderer.renderCalls).toHaveLength(1);
+  });
+});
+
+// ── Renderer annulable (contrat du client worker) ───────────────────────────
+
+/**
+ * Renderer dont les rendus restent en vol jusqu'à ce que le test les termine :
+ * il expose `cancelRender` (comme le client worker) et rejette alors la
+ * promesse, exactement comme le fait le vrai client.
+ */
+class CancelableRenderer extends FakeRenderer {
+  disposed = 0;
+  readonly cancelCalls: Array<{ page: number; scale: number }> = [];
+  protected readonly pending = new Map<
+    string,
+    { resolve: (value: string) => void; reject: (err: unknown) => void }
+  >();
+
+  override renderPageToDataURL(
+    page: number,
+    opts: { scale?: number } = {},
+  ): Promise<string> {
+    this.renderCalls.push({ page, scale: opts.scale ?? 1 });
+    const key = `${page}@${opts.scale ?? 1}`;
+    return new Promise<string>((resolve, reject) => {
+      this.pending.set(key, { resolve, reject });
+    });
+  }
+
+  cancelRender(page: number, opts: { scale?: number } = {}): void {
+    const key = `${page}@${opts.scale ?? 1}`;
+    const entry = this.pending.get(key);
+    if (!entry) return;
+    this.pending.delete(key);
+    this.cancelCalls.push({ page, scale: opts.scale ?? 1 });
+    entry.reject(new RasterCancelledError("cancelled"));
+  }
+
+  /** Termine un rendu en vol avec `value`. */
+  finish(page: number, scale: number, value: string): void {
+    const key = `${page}@${scale}`;
+    const entry = this.pending.get(key);
+    if (!entry) throw new Error(`aucun rendu en vol pour ${key}`);
+    this.pending.delete(key);
+    entry.resolve(value);
+  }
+
+  override dispose(): void {
+    this.disposed += 1;
+    for (const entry of this.pending.values()) {
+      entry.reject(new RasterCancelledError("disposed"));
+    }
+    this.pending.clear();
+  }
+}
+
+/** Variante qui sait recharger un binaire sans être détruite (chemin worker). */
+class ReloadableRenderer extends CancelableRenderer {
+  readonly replaced: Array<ArrayBuffer | Uint8Array> = [];
+
+  async replaceDocument(bytes: ArrayBuffer | Uint8Array): Promise<void> {
+    this.replaced.push(bytes);
+    // Un nouveau document périme les rendus en vol.
+    for (const entry of this.pending.values()) {
+      entry.reject(new RasterCancelledError("superseded"));
+    }
+    this.pending.clear();
+  }
+}
+
+/** Laisse les microtâches s'exécuter jusqu'à ce que `pred()` soit vrai. */
+async function waitFor(pred: () => boolean): Promise<void> {
+  for (let i = 0; i < 100 && !pred(); i += 1) {
+    await Promise.resolve();
+  }
+  if (!pred()) throw new Error("waitFor: condition jamais atteinte");
+}
+
+function makeCancelablePool(renderer: CancelableRenderer) {
+  const pool = new PageRenderPool({
+    pdfBytes: new Uint8Array([1, 2, 3]),
+    fabric: fakeFabric(),
+    createRenderer: () => renderer as unknown as never,
+  });
+  return pool;
+}
+
+describe("PageRenderPool.cancelBackground", () => {
+  it("annule le rendu en vol et re-rend à la demande suivante", async () => {
+    const renderer = new CancelableRenderer();
+    const pool = makeCancelablePool(renderer);
+
+    const pending = pool.renderBackground(0, 2);
+    await waitFor(() => renderer.renderCalls.length === 1);
+
+    expect(pool.cancelBackground(0, 2)).toBe(true);
+    expect(renderer.cancelCalls).toEqual([{ page: 1, scale: 2 }]);
+    await expect(pending).rejects.toBeInstanceOf(RasterCancelledError);
+
+    // L'entrée a été purgée du cache : une nouvelle demande re-rasterise.
+    const again = pool.renderBackground(0, 2);
+    await waitFor(() => renderer.renderCalls.length === 2);
+    renderer.finish(1, 2, "re-rendered");
+    await expect(again).resolves.toBe("re-rendered");
+
+    pool.dispose();
+  });
+
+  it("est un no-op sur un rendu terminé, absent ou déjà annulé", async () => {
+    const renderer = new CancelableRenderer();
+    const pool = makeCancelablePool(renderer);
+
+    expect(pool.cancelBackground(3, 2)).toBe(false); // jamais demandé
+
+    const pending = pool.renderBackground(0, 2);
+    await waitFor(() => renderer.renderCalls.length === 1);
+    renderer.finish(1, 2, "done");
+    await expect(pending).resolves.toBe("done");
+
+    expect(pool.cancelBackground(0, 2)).toBe(false); // déjà résolu
+    expect(renderer.cancelCalls).toHaveLength(0);
+
+    pool.dispose();
+  });
+
+  it("n'annule rien après dispose()", async () => {
+    const renderer = new CancelableRenderer();
+    const pool = makeCancelablePool(renderer);
+    pool.dispose();
+    expect(pool.cancelBackground(0, 2)).toBe(false);
+  });
+});
+
+describe("PageRenderPool.replaceBytes — rendu déporté", () => {
+  it("recharge le binaire dans le renderer sans le détruire quand il le permet", async () => {
+    const renderer = new ReloadableRenderer();
+    const pool = makeCancelablePool(renderer);
+
+    const page0 = pool.renderBackground(0, 2);
+    const page1 = pool.renderBackground(1, 2);
+    await waitFor(() => renderer.renderCalls.length === 2);
+
+    const bytes = new Uint8Array([9, 9, 9]);
+    pool.replaceBytes(bytes, [1]);
+
+    // Le renderer survit : le worker garde son moteur wasm.
+    expect(renderer.disposed).toBe(0);
+    expect(renderer.replaced).toEqual([bytes]);
+    // Les rendus en vol sont périmés (le document a changé sous eux).
+    await expect(page0).rejects.toMatchObject({ reason: "superseded" });
+    await expect(page1).rejects.toMatchObject({ reason: "superseded" });
+
+    // Une nouvelle demande passe par le nouveau binaire, sans recharger le doc.
+    const again = pool.renderBackground(1, 2);
+    await waitFor(() => renderer.renderCalls.length === 3);
+    renderer.finish(2, 2, "fresh");
+    await expect(again).resolves.toBe("fresh");
+    expect(renderer.loaded).toBe(1);
+
+    pool.dispose();
+  });
+
+  it("annule les rendus en vol via le renderer quand il ne sait pas recharger", async () => {
+    const renderer = new CancelableRenderer();
+    const pool = makeCancelablePool(renderer);
+
+    const pending = pool.renderBackground(0, 2);
+    await waitFor(() => renderer.renderCalls.length === 1);
+
+    pool.replaceBytes(new Uint8Array([7]), [0]);
+
+    // Comportement historique : le renderer est détruit (donc ses rendus en vol).
+    expect(renderer.disposed).toBe(1);
+    await expect(pending).rejects.toBeInstanceOf(RasterCancelledError);
+  });
+});
+
+describe("PageRenderPool — repli sans Worker", () => {
+  it("utilise le renderer direct par défaut quand aucun Worker n'est disponible", async () => {
+    // Pas de `createRenderer` : la fabrique par défaut doit retomber sur le
+    // chemin direct (`PDFRenderer`) sans lever, sous jsdom (pas de Worker).
+    const pool = new PageRenderPool({ pdfBytes: new Uint8Array([1, 2, 3]) });
+    await expect(pool.renderBackground(0, 2)).resolves.toBe("default-direct:1@2");
+    pool.dispose();
   });
 });

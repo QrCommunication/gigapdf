@@ -279,6 +279,7 @@ describe("PageCanvasHost — skeleton de rendu", () => {
     return {
       acquire: vi.fn(async () => canvas),
       renderBackground: vi.fn(renderBackground),
+      cancelBackground: vi.fn(() => true),
       release: vi.fn(),
     } as unknown as PageRenderPool;
   }
@@ -309,5 +310,61 @@ describe("PageCanvasHost — skeleton de rendu", () => {
     expect(
       screen.queryByTestId("page-canvas-skeleton"),
     ).not.toBeInTheDocument();
+  });
+
+  it("annule le raster de fond au démontage (page sortie du viewport)", async () => {
+    const gate = makeGate<string>();
+    const pool = makeFakePool(() => gate.promise);
+    const { unmount } = render(
+      <PageCanvasHost
+        page={makePage("p1", 1)}
+        index={3}
+        scale={1}
+        pool={pool}
+        onReady={vi.fn()}
+      />,
+    );
+
+    // Le rendu de fond est en vol…
+    await waitFor(() =>
+      expect(pool.renderBackground).toHaveBeenCalledWith(3, expect.any(Number)),
+    );
+    expect(pool.cancelBackground).not.toHaveBeenCalled();
+
+    // …et la page sort du viewport : le raster ne doit plus être calculé.
+    unmount();
+    expect(pool.cancelBackground).toHaveBeenCalledWith(3, expect.any(Number));
+
+    // Une réponse tardive ne doit rien casser.
+    await act(async () => {
+      gate.resolve(DEFAULT_DATA_URL);
+      await Promise.resolve();
+    });
+  });
+
+  it("n'annule rien quand le fond est déjà prêt", async () => {
+    const gate = makeGate<string>();
+    const pool = makeFakePool(() => gate.promise);
+    const onReady = vi.fn();
+    const { unmount } = render(
+      <PageCanvasHost
+        page={makePage("p1", 1)}
+        index={0}
+        scale={1}
+        pool={pool}
+        onReady={onReady}
+      />,
+    );
+
+    await act(async () => {
+      gate.resolve(DEFAULT_DATA_URL);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(onReady).toHaveBeenCalledWith(0));
+
+    unmount();
+    // `cancelBackground` est un no-op côté pool quand le rendu est terminé ;
+    // le host peut l'appeler sans risque.
+    expect(pool.cancelBackground).toHaveBeenCalledWith(0, expect.any(Number));
   });
 });

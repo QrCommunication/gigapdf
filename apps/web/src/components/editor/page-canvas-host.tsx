@@ -24,6 +24,7 @@ import type { Canvas as FabricCanvas } from "fabric";
 import { clientLogger } from "@/lib/client-logger";
 import { addPdfBackground, backgroundRenderScale } from "./lib/pdf-background";
 import { effectivePagePoints } from "./lib/page-layout";
+import { RasterCancelledError } from "./lib/raster-worker-renderer";
 import type { PageRenderPool } from "./lib/page-render-pool";
 
 export interface PageCanvasHostProps {
@@ -113,6 +114,12 @@ export function PageCanvasHost({
     let cancelled = false;
     let acquired: FabricCanvas | null = null;
 
+    // HiDPI render scale for the page bitmap. Hoisted out of the async run so
+    // the cleanup below can cancel exactly the raster this effect started.
+    const renderScale = backgroundRenderScale(
+      typeof window !== "undefined" ? window.devicePixelRatio : 2,
+    );
+
     void (async () => {
       let canvas: FabricCanvas;
       try {
@@ -149,9 +156,6 @@ export function PageCanvasHost({
       }
 
       // --- PDF background (index 0) -----------------------------------------
-      const renderScale = backgroundRenderScale(
-        typeof window !== "undefined" ? window.devicePixelRatio : 2,
-      );
       try {
         const dataUrl = await pool.renderBackground(index, renderScale);
         if (cancelled) {
@@ -168,6 +172,11 @@ export function PageCanvasHost({
           renderScale,
         );
       } catch (err) {
+        // Demande abandonnée (page sortie du viewport, démontage, document
+        // rechargé) : ce n'est pas une erreur, il n'y a rien à journaliser.
+        if (err instanceof RasterCancelledError) {
+          return;
+        }
         clientLogger.warn("[PageCanvasHost] background render failed:", err);
       }
       if (cancelled) {
@@ -185,6 +194,10 @@ export function PageCanvasHost({
 
     return () => {
       cancelled = true;
+      // La page n'est plus affichée : inutile de laisser le worker rasteriser
+      // (ou le thread principal finir) un bitmap que personne ne verra. No-op
+      // si le rendu est déjà terminé, absent, ou si le pool ne sait pas annuler.
+      pool.cancelBackground?.(index, renderScale);
       if (acquired) {
         // Recycle the Fabric canvas back to the pool (clear + free-list). The
         // pool keeps the DOM node alive for reuse; it is not removed here.

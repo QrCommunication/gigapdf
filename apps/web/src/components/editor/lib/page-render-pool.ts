@@ -11,10 +11,14 @@
  *     `maxLive` live instances and recycles released ones via an LRU free-list,
  *     disposing the least-recently-used canvas when the cap is exceeded.
  *
- *  2. **The PDF background renderer** — ONE {@link PDFRenderer} (one shared
- *     GigaPDF engine / `GigaPdfDoc`) rasterises every page. Backgrounds are
- *     memoised per `(pageIndex, scaleBucket)` so scrolling back to a page reuses
- *     the already-rendered PNG instead of re-rasterising.
+ *  2. **The PDF background renderer** — ONE shared renderer rasterises every
+ *     page, by default through a Web Worker (see {@link createRasterRenderer})
+ *     so the wasm raster never blocks the main thread; without Worker support
+ *     it falls back to the historical direct `PDFRenderer` with identical
+ *     pixels. Backgrounds are memoised per `(pageIndex, scaleBucket)` so
+ *     scrolling back to a page reuses the already-rendered PNG instead of
+ *     re-rasterising, and {@link PageRenderPool.cancelBackground} abandons a
+ *     raster that became useless (page left the viewport, unmount).
  *
  * The class is deliberately framework-agnostic (no React) and fully injectable
  * — the Fabric module, the `<canvas>` factory and the renderer factory can all
@@ -31,15 +35,16 @@
 
 import type { Canvas as FabricCanvas } from "fabric";
 import type * as FabricNamespace from "fabric";
-import { PDFRenderer } from "@giga-pdf/canvas";
 import { clientLogger } from "@/lib/client-logger";
+import { createRasterRenderer } from "./raster-worker-renderer";
 
 type FabricModule = typeof FabricNamespace;
 
 /**
- * The subset of {@link PDFRenderer} the pool depends on. Typing against this
- * structural interface (rather than the class) keeps the pool decoupled from
- * the concrete renderer and lets tests inject a lightweight stub.
+ * The subset of the `PDFRenderer` contract the pool depends on. Typing against
+ * this structural interface (rather than the class) keeps the pool decoupled
+ * from the concrete renderer — direct or worker-backed — and lets tests inject
+ * a lightweight stub.
  */
 export interface SharedRenderer {
   loadDocument(source: ArrayBuffer | Uint8Array): Promise<void>;
@@ -57,6 +62,22 @@ export interface SharedRenderer {
     pageNumber: number,
     options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
   ): { width: number; height: number; rgba: Uint8Array } | null;
+  /**
+   * Optional cancellation of an in-flight render (present on the worker-backed
+   * renderer). Absent on the direct path: a synchronous wasm raster cannot be
+   * interrupted, so cancelling there only drops the memoised entry.
+   */
+  cancelRender?(
+    pageNumber: number,
+    options?: { scale?: number; skipText?: boolean; excludeIndices?: number[] }
+  ): void;
+  /**
+   * Optional in-place reload of the backing binary (present on the
+   * worker-backed renderer): the worker keeps its wasm engine, only the
+   * document is re-opened. Absent on the direct path — the pool then disposes
+   * the renderer and lazily re-creates it (historical behaviour).
+   */
+  replaceDocument?(source: ArrayBuffer | Uint8Array): Promise<void>;
   dispose(): void;
 }
 
@@ -92,9 +113,11 @@ export interface PageRenderPoolOptions {
    */
   fabric?: FabricModule;
   /**
-   * PDF renderer factory override (injected in tests). Defaults to a real
-   * {@link PDFRenderer}. The returned object must expose `loadDocument`,
-   * `renderPageToDataURL` and `dispose`.
+   * PDF renderer factory override (injected in tests). Defaults to the
+   * raster renderer of {@link createRasterRenderer}: a Web Worker when the
+   * browser allows it, otherwise the historical direct `PDFRenderer` (main
+   * thread). Both produce the same pixels. The returned object must expose
+   * `loadDocument`, `renderPageToDataURL` and `dispose`.
    */
   createRenderer?: () => SharedRenderer;
 }
@@ -103,6 +126,16 @@ interface PoolEntry {
   canvas: FabricCanvas;
   /** Monotonic tick of the last `acquire`/`release` — drives LRU ordering. */
   lastUsed: number;
+}
+
+/** Une entrée du cache de fonds : la promesse + son état d'avancement. */
+interface BackgroundEntry {
+  /** Promesse rendue aux appelants (résolue avec la data URL PNG). */
+  promise: Promise<string>;
+  /** Échelle EXACTE demandée (la clé, elle, est arrondie au bucket). */
+  scale: number;
+  /** `true` dès que la promesse est réglée (résolue, rejetée ou annulée). */
+  settled: boolean;
 }
 
 /**
@@ -134,7 +167,7 @@ private readonly maxBackgrounds: number;
   private pdfBytes: ArrayBuffer | Uint8Array | undefined;
 
   /** Memoised page backgrounds keyed by `${index}@${scaleBucket}`. */
-  private readonly bgCache = new Map<string, Promise<string>>();
+  private readonly bgCache = new Map<string, BackgroundEntry>();
 
   /** Monotonic clock for LRU bookkeeping. */
   private tick = 0;
@@ -145,7 +178,7 @@ private readonly maxBackgrounds: number;
 this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROUNDS);
     this.pdfBytes = options.pdfBytes;
     this.fabric = options.fabric ?? null;
-    this.createRenderer = options.createRenderer ?? (() => new PDFRenderer());
+    this.createRenderer = options.createRenderer ?? (() => createRasterRenderer());
   }
 
   /** Number of canvases currently bound to a page. */
@@ -223,6 +256,9 @@ this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROU
    * Rasterise the PDF background of `index` (0-based page) at `scale`, memoised
    * per `(index, scaleBucket)`. All pages share ONE renderer / GigaPdfDoc.
    *
+   * Concurrent calls for the same key share ONE rasterisation (the entry is
+   * memoised while in flight), so a page is never rasterised twice in parallel.
+   *
    * @param index 0-based page index (the renderer is 1-indexed; converted here).
    */
   renderBackground(index: number, scale: number): Promise<string> {
@@ -235,8 +271,14 @@ this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROU
       // Map iteration order doubles as the background LRU list.
       this.bgCache.delete(key);
       this.bgCache.set(key, cached);
-      return cached;
+      return cached.promise;
     }
+
+    const entry: BackgroundEntry = {
+      promise: null as unknown as Promise<string>,
+      scale,
+      settled: false,
+    };
 
     const pending = this.ensureRenderer()
       .then(() => {
@@ -252,19 +294,68 @@ this.maxBackgrounds = Math.max(1, options.maxBackgrounds ?? DEFAULT_MAX_BACKGROU
         return renderer.renderPageToDataURL(index + 1, { scale });
       })
       .catch((err: unknown) => {
-        // Drop the failed promise from the cache so a later attempt can retry,
-        // then re-throw for the caller.
-        this.bgCache.delete(key);
+        // Drop the failed promise from the cache so a later attempt can retry
+        // (unless a newer request already replaced the entry), then re-throw.
+        if (this.bgCache.get(key)?.promise === pending) {
+          this.bgCache.delete(key);
+        }
         throw err;
       });
 
-    this.bgCache.set(key, pending);
+    entry.promise = pending;
+    // Marks the entry as settled whatever the outcome — cancellation only ever
+    // targets renders that are still in flight.
+    void pending.then(
+      () => {
+        entry.settled = true;
+      },
+      () => {
+        entry.settled = true;
+      },
+    );
+
+    this.bgCache.set(key, entry);
 while (this.bgCache.size > this.maxBackgrounds) {
       const oldest = this.bgCache.keys().next().value;
       if (oldest === undefined) break;
       this.bgCache.delete(oldest);
     }
     return pending;
+  }
+
+  /**
+   * Abandon a background raster that is still in flight for `(index, scale)` —
+   * the page left the viewport, its content was re-baked, or the host unmounted.
+   *
+   * The memoised entry is dropped (a later request re-rasterises) and the
+   * renderer is asked to stop the work: with the worker-backed renderer the
+   * request is cancelled in the worker's queue (no CPU wasted, no queue
+   * blocked); with the direct renderer the raster cannot be interrupted, only
+   * its memoised entry is dropped.
+   *
+   * Callers that still await the returned promise receive a
+   * `RasterCancelledError` on the worker path; on the direct path the promise
+   * settles normally (its result is simply no longer memoised).
+   *
+   * @returns `true` when an in-flight entry was actually abandoned.
+   */
+  cancelBackground(index: number, scale: number): boolean {
+    if (this.disposed) {
+      return false;
+    }
+    const key = this.bgKey(index, scale);
+    const entry = this.bgCache.get(key);
+    if (!entry || entry.settled) {
+      return false;
+    }
+    this.bgCache.delete(key);
+    entry.settled = true;
+    try {
+      this.renderer?.cancelRender?.(index + 1, { scale: entry.scale });
+    } catch (err) {
+      clientLogger.warn("[PageRenderPool] cancelRender failed:", err);
+    }
+    return true;
   }
 
   /**
@@ -293,16 +384,34 @@ while (this.bgCache.size > this.maxBackgrounds) {
     }
     this.pdfBytes = bytes;
 
-    // Drop the current renderer + load latch so the next background render
-    // re-opens the document against the NEW bytes (lazy reload). Live canvases
-    // and the free-list are deliberately left intact.
-    try {
-      this.renderer?.dispose();
-    } catch (err) {
-      clientLogger.warn("[PageRenderPool] renderer dispose during replaceBytes failed:", err);
+    const renderer = this.renderer;
+    if (renderer?.replaceDocument) {
+      // Chemin worker : on réutilise le renderer — le worker garde son moteur
+      // wasm, seul le document est ré-ouvert — et les rendus en vol sont
+      // périmés par le rechargement. Live canvases and the free-list are
+      // deliberately left intact.
+      const load = renderer.replaceDocument(bytes).catch((err: unknown) => {
+        // Reset so a later render can retry against a fresh renderer.
+        this.renderer = null;
+        this.rendererLoad = null;
+        throw err;
+      });
+      // La promesse est attendue par le prochain `renderBackground` ; ce
+      // garde-fou évite un rejet non géré si plus personne ne rend ensuite.
+      void load.catch(() => {});
+      this.rendererLoad = load;
+    } else {
+      // Drop the current renderer + load latch so the next background render
+      // re-opens the document against the NEW bytes (lazy reload). Live canvases
+      // and the free-list are deliberately left intact.
+      try {
+        renderer?.dispose();
+      } catch (err) {
+        clientLogger.warn("[PageRenderPool] renderer dispose during replaceBytes failed:", err);
+      }
+      this.renderer = null;
+      this.rendererLoad = null;
     }
-    this.renderer = null;
-    this.rendererLoad = null;
 
     if (changedIndices && changedIndices.length > 0) {
       const changed = new Set(changedIndices);
