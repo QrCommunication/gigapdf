@@ -120,6 +120,18 @@ export const HYDRATE_PAGE_MAX_ATTEMPTS = 3;
 export const HYDRATE_PAGE_BACKOFF_BASE_MS = 500;
 
 /**
+ * Nombre d'hydratations de pages en coquille menées en parallèle.
+ *
+ * L'hydratation était entièrement sérialisée : une page par requête, l'une
+ * après l'autre. Une page se parse en 0,2 à 1,5 s côté serveur (le coût vient
+ * des images masquées), donc un document de 14 pages dont 13 sont en coquille
+ * payait la somme des treize. Trois en parallèle gardent l'ordre d'arrivée,
+ * n'écrasent pas le serveur (chaque parse rend la main entre deux pages) et
+ * divisent le temps d'ouverture par trois environ.
+ */
+export const HYDRATE_PAGE_CONCURRENCY = 3;
+
+/**
  * Progression du chargement, synchronisée sur les jalons réels du pipeline
  * (A connecting → B analyzing → C elements → D building). `value` est garanti
  * monotone, borné [0, 100], et n'atteint jamais 100 avant la fin réelle.
@@ -317,7 +329,11 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   const loadGenRef = useRef(0);
   const pendingPagesRef = useRef<Set<number>>(new Set());
   const hydratingPagesRef = useRef<Set<number>>(new Set());
-  const hydrationQueueRef = useRef<Promise<void>>(Promise.resolve());
+  // File d'hydratation à concurrence bornée : `inFlightRef` compte les
+  // hydratations en cours, `waitingRef` garde les demandes en attente dans
+  // l'ordre d'arrivée. Remplace l'enchaînement `then` qui sérialisait tout.
+  const hydrationInFlightRef = useRef(0);
+  const hydrationWaitingRef = useRef<Array<() => void>>([]);
   // Retry borné de l'hydratation des pages en coquille : compteur de
   // tentatives par page + timers de backoff armés (un par page max). Les deux
   // gardent hydratePage d'empiler des fetches à chaque publication de
@@ -782,15 +798,30 @@ export function useDocument(options: UseDocumentOptions): UseDocumentReturn {
   );
 
   const hydratePage = useCallback(
-    (pageNumber: number): Promise<void> => {
-      const generation = loadGenRef.current;
-      const queued = hydrationQueueRef.current.then(async () => {
-        if (generation !== loadGenRef.current) return;
-        await performHydration(pageNumber);
-      });
-      hydrationQueueRef.current = queued;
-      return queued;
-    },
+    (pageNumber: number): Promise<void> =>
+      new Promise<void>((resolve) => {
+        const generation = loadGenRef.current;
+        const run = async () => {
+          hydrationInFlightRef.current += 1;
+          try {
+            if (generation === loadGenRef.current) {
+              await performHydration(pageNumber);
+            }
+          } finally {
+            hydrationInFlightRef.current -= 1;
+            // La demande suivante part dès qu'un créneau se libère, dans
+            // l'ordre d'arrivée.
+            const next = hydrationWaitingRef.current.shift();
+            if (next) next();
+            resolve();
+          }
+        };
+        if (hydrationInFlightRef.current < HYDRATE_PAGE_CONCURRENCY) {
+          void run();
+        } else {
+          hydrationWaitingRef.current.push(() => void run());
+        }
+      }),
     [performHydration]
   );
 

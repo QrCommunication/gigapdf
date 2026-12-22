@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.213",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Pages still loading are now fetched three at a time instead of one after another, so a long document finishes loading several times faster.",
+      },
+    ],
+  },
+  {
     version: "1.28.212",
     date: "2026-12-22",
     type: "patch",

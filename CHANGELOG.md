@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.212**; they were written as they
+> The entries below cover **1.28.197 → 1.28.213**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Pages still loading no longer queue one behind another.** Hydration of the
+  shell pages was strictly serialised, so a document whose pages are still
+  pending paid the sum of every page's parse. It now runs up to three at a
+  time, in arrival order, never beyond the cap and without ever requesting a
+  page twice.
 - **Opening a multi-page PDF in the editor no longer analyses every page on
   every request.** Structural block grouping — the dominant cost of a parse,
   driven by masked images — ran over the whole document on each

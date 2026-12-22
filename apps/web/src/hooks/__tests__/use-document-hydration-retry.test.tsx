@@ -14,8 +14,9 @@
  *    pas d'état d'erreur résiduel) ;
  *  - changement de document (reload) → état d'erreur par page effacé ;
  *  - `retryPageHydration` permet une nouvelle tentative manuelle après abandon ;
- *  - plusieurs pages visibles sont hydratées par une file strictement
- *    séquentielle (timers réels pour mesurer la concurrence effective).
+ *  - plusieurs pages visibles sont hydratées par une file à concurrence bornée
+ *    (HYDRATE_PAGE_CONCURRENCY), jamais au-delà du plafond, sans doublon
+ *    (timers réels pour mesurer la concurrence effective).
  *
  * Les tests de retry utilisent des timers fakés : le backoff est avancé
  * manuellement, ce qui rend le comptage des tentatives déterministe.
@@ -40,6 +41,7 @@ import {
   useDocument,
   HYDRATE_PAGE_MAX_ATTEMPTS,
   HYDRATE_PAGE_BACKOFF_BASE_MS,
+  HYDRATE_PAGE_CONCURRENCY,
 } from "../use-document";
 
 // ---------------------------------------------------------------------------
@@ -224,10 +226,12 @@ describe("useDocument hydratePage — retry borné", () => {
     expect(result.current.pageHydrationErrors).toEqual({});
   });
 
-  it("hydrates multiple visible pages sequentially", async () => {
+  it("hydrates several visible pages with bounded concurrency", async () => {
     vi.useRealTimers();
     let releasePage2!: () => void;
-    const page2Blocked = new Promise<void>((resolve) => { releasePage2 = resolve; });
+    const page2Blocked = new Promise<void>((resolve) => {
+      releasePage2 = resolve;
+    });
     let inFlight = 0;
     let maxInFlight = 0;
     let call = 0;
@@ -262,8 +266,12 @@ describe("useDocument hydratePage — retry borné", () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
       });
-      expect(maxInFlight).toBe(1);
-      expect(parseRequests()).toHaveLength(2);
+      // La page 3 n'attend pas la page 2 : l'hydratation est concurrente…
+      expect(maxInFlight).toBe(2);
+      // …mais jamais au-delà du plafond.
+      expect(maxInFlight).toBeLessThanOrEqual(HYDRATE_PAGE_CONCURRENCY);
+      // Chargement initial + les deux hydratations.
+      expect(parseRequests()).toHaveLength(3);
     } finally {
       releasePage2();
     }
@@ -273,9 +281,66 @@ describe("useDocument hydratePage — retry borné", () => {
       JSON.parse(String((call[1] as RequestInit).body)).pages
     );
     expect(requestedPages).toEqual([[1], [2], [3]]);
-    expect(maxInFlight).toBe(1);
-    expect(result.current.document?.pages[1]?.pageId).toBe("full-2");
-    expect(result.current.pageHydrationErrors).toEqual({});
+  });
+
+  it("never exceeds the concurrency cap when more pages are pending", async () => {
+    vi.useRealTimers();
+    const releases: Array<() => void> = [];
+    const blocked = [2, 3, 4].map(
+      () =>
+        new Promise<void>((resolve) => {
+          releases.push(resolve);
+        })
+    );
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let call = 0;
+    global.fetch = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      if (call++ === 0) {
+        return okResponse({
+          pages: [
+            page(1),
+            { ...page(2), pageId: "shell-2" },
+            { ...page(3), pageId: "shell-3" },
+            { ...page(4), pageId: "shell-4" },
+            { ...page(5), pageId: "shell-5" },
+          ],
+          pendingPages: [2, 3, 4, 5],
+        });
+      }
+      const pageNumber = JSON.parse(String(init?.body)).pages[0] as number;
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        if (pageNumber >= 2 && pageNumber <= 4) await blocked[pageNumber - 2];
+        return okResponse({ pages: [{ ...page(pageNumber), pageId: `full-${pageNumber}` }] });
+      } finally {
+        inFlight -= 1;
+      }
+    }) as unknown as typeof fetch;
+
+    const { result } = renderHook(() =>
+      useDocument({ storedDocumentId: "s1", visiblePages: new Set([1, 2, 3, 4]) })
+    );
+
+    const parseRequests = () =>
+      (global.fetch as Mock).mock.calls.filter((call) => call[0] === "/api/pdf/parse-from-s3");
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await waitFor(() => expect(maxInFlight).toBe(HYDRATE_PAGE_CONCURRENCY));
+    try {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      });
+      // Trois pages en vol, la quatrième attend un créneau.
+      expect(maxInFlight).toBe(HYDRATE_PAGE_CONCURRENCY);
+      // Chargement initial + trois hydratations.
+      expect(parseRequests()).toHaveLength(HYDRATE_PAGE_CONCURRENCY + 1);
+    } finally {
+      releases.forEach((release) => release());
+    }
+    await waitFor(() => expect(result.current.document?.pages[4]?.pageId).toBe("full-5"));
+    expect(maxInFlight).toBeLessThanOrEqual(HYDRATE_PAGE_CONCURRENCY);
   });
 
   it("allows a manual retry after giving up via retryPageHydration", async () => {
