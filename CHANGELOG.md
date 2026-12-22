@@ -7,7 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
+
+- **Library 0.127.22.** A planned table whose grid cannot be built no longer
+  swallows the lines it covers — they fall back to prose instead of vanishing
+  from the export. Latent path: no fixture in the sweep triggers it today, so it
+  carries no dedicated test; the library's 3 732 tests, its clippy gate and its
+  conformance gate are green.
 
 - **Editable OCR no longer erases a line and redraws it two to four times too
   tall.** Reproduced on the DIETRICH scan with the real OCR service: the
