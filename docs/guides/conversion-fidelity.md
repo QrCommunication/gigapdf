@@ -334,7 +334,28 @@ the original words found in the round-tripped text):
 | DOSSIER INSCRIPTION | 15.7 % | **94.6 %** |
 | s1106 | 13.5 % | **92.8 %** |
 
-**Complete sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF):
+**Complete sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF),
+re-measured on 2026-12-22 through the published 0.127.16:
+
+| Fixture | DOCX | ODT | PPTX |
+|---|---|---|---|
+| rib-statement | 100 % | 100 % | 96.4 % |
+| COPIE INTEGRALE | 75.0 % | 100 % | 100 % |
+| permis-rejet | 98.7 % | 100 % | 100 % |
+| pitch-deck | 96.2 % | 100 % | 100 % |
+| DOSSIER INSCRIPTION | 99.0 % | 97.0 % | 99.4 % |
+| s3705_puma | 99.2 % | 82.5 % | 97.7 % |
+| s1106 | 98.1 % | 98.1 % | 92.7 % |
+| Guide LBPC | 74.0 % | 73.6 % | 73.9 % |
+| teum-mass (RTL) | 93.8 % | 93.8 % | 94.2 % |
+| Bulletin de paie (RTL) | 51.7 % | 51.7 % | 51.1 % |
+
+The two RTL documents went from 9–12 % to ~94 % (teum-mass) and from 44–46 % to
+~52 % (Bulletin de paie), and the DOSSIER deck from 22 % to 99 % on PPTX. The
+remaining low fixtures are Guide LBPC (74 %, a scanned/annotated guide) and
+Bulletin de paie (52 %, mixed direction).
+
+**Earlier sweep, all 11 fixtures** (word-level fidelity of PDF → format → PDF):
 
 | Fixture | DOCX | ODT | PPTX |
 |---|---|---|---|
