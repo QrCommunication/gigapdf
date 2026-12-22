@@ -19,11 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Library 0.127.22.** A planned table whose grid cannot be built no longer
-  swallows the lines it covers — they fall back to prose instead of vanishing
-  from the export. Latent path: no fixture in the sweep triggers it today, so it
-  carries no dedicated test; the library's 3 732 tests, its clippy gate and its
-  conformance gate are green.
+- **Library 0.127.23 — reverts 0.127.22, which was dead code.** `build_table`
+  never returns `None` for a planned table (both planners refuse a plan with
+  fewer than two column or row edges), so the fallback 0.127.22 added could not
+  run. It had shipped without a test precisely because no fixture triggered it —
+  the reason was that no input can. The library's 3 732 tests, its clippy gate and
+  its conformance gate are green.
 
 - **Library 0.127.22.** A planned table whose grid cannot be built no longer
   swallows the lines it covers — they fall back to prose instead of vanishing

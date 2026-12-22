@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.206",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Internal library update: removes an unreachable fallback added in the previous build.",
+      },
+    ],
+  },
+  {
     version: "1.28.205",
     date: "2026-12-22",
     type: "patch",
