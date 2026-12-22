@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.203",
+    date: "2026-12-22",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Editable OCR keeps a scanned form whole: a line the recognizer merged with the one below it is no longer erased and redrawn oversized. The whole form — labels, checkboxes and handwritten values — now comes back intact.",
+      },
+    ],
+  },
+  {
     version: "1.28.202",
     date: "2026-12-22",
     type: "patch",

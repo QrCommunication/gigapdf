@@ -18,10 +18,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   lieu de remplacer" looked like. A line whose box holds several ink bands is now
   left as scanned pixels (the same contract as a line the embedded font cannot
   render), and every run is capped at the size at which the whole line's text
-  fits its box. Measured on that scan: 44 patches → 35, and the form's labels,
-  checkboxes and handwritten values survive intact. One line whose box holds a
-  single merged band is still mis-drawn; that one needs the recognizer's boxes,
-  not the placement.
+  fits its box. A row counts as ink when it reaches a quarter of the box's
+  densest row: a fixed share of the width was low enough to call the lighter gap
+  between two text lines ink, and the two then read as one tall band. Measured on
+  that scan: 44 patches → 27, and the whole form — labels, checkboxes, printed
+  options and handwritten values — survives intact, with no oversized text drawn
+  over anything.
 
 - **`GET /api/pdf/images/{documentId}/{page}/{seq}`** serves an embedded image's
   bytes on demand, so an image-heavy document no longer carries them in its parse
