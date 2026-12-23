@@ -403,6 +403,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   failure returned the uncompressed input invisibly. Both now serialise once and
   surface the failure.
 
+### Changed
+
+- **Library 0.127.30 — now in the editor too.** The canvas package was pinned to
+  0.127.7 while the rest of the application moved on, so the editor and the
+  conversions did not run the same engine. OCR reads full-width blocks and
+  figure lines, a letters-free line goes to a Latin recognizer, linearization no
+  longer traps on a dangling reference, and an RTF keeps its right-to-left flow,
+  its comments and its binary payloads.
+
 ## [1.28.196] - 2026-12-22
 
 ### Fixed

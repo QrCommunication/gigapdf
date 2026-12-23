@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.229",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Library 0.127.30, now in the editor too: the canvas package was pinned to an old engine while the conversions moved on. OCR reads full-width blocks and figure lines, linearization no longer traps, and RTF keeps its right-to-left flow, comments and binary payloads.",
+      },
+    ],
+  },
+  {
     version: "1.28.228",
     date: "2026-12-23",
     type: "patch",
