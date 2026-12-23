@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.221**; they were written as they
+> The entries below cover **1.28.197 → 1.28.222**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Compressing a PDF now actually compresses it.** The default level chained
+  two passes that both wrote a classic xref without object streams, so the
+  second cancelled the first: measured gain **0 %** on three of four documents.
+  The default now writes object and xref streams in a single pass — teum-mass
+  **−15,4 %**, the registration file **−4,8 %** — with **0 pixel** of difference
+  and no word lost on 37 pages. The levels are now distinguishable.
+- **Signing a document that is already signed no longer corrupts it.** The
+  application refused nothing: signing over an existing signature produced a
+  file poppler could not parse. The route now answers 409 and names the
+  existing signer.
 - **Sharing and the trash no longer leak what they should hide.** An audit of the
   GED against a real PostgreSQL found and fixed eight defects, five of them
   security issues: a share-holder could still read the version history of a

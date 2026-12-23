@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.222",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Compressing a PDF now actually compresses it: the default level gained nothing on most documents, and now writes object streams in one pass (up to 15 % smaller, with no visible change).",
+      },
+      {
+        type: "fix",
+        description:
+          "Signing a document that is already signed no longer produces a corrupted file: the application now refuses and tells you who already signed.",
+      },
+    ],
+  },
+  {
     version: "1.28.221",
     date: "2026-12-23",
     type: "patch",
