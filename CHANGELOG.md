@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.225**; they were written as they
+> The entries below cover **1.28.197 → 1.28.226**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -39,6 +39,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Search folds far more accents and ligatures** — 155 characters plus `œ→oe`,
+  `æ→ae`, `ß→ss`, `ﬁ→fi`… — and the index moved online: a functional GIN index
+  created concurrently, so the table is no longer rewritten under an exclusive
+  lock (migration 032).
+- **A page read sideways is now recognised.** The orientation fallback was
+  calibrated on 11 real documents × 4 orientations: a readable frame returns 4,9
+  to 63 characters per word, a frame read at 90° returns 1,0 to 1,8, so the
+  second pass triggers on volume of text, not only on confidence — including
+  when the recognizer returns none. Editable OCR now runs on rotated pages too.
 - **A rotated page no longer gets its searchable text laid beside it.** The OCR
   pipeline assumed a post-rotation render while the engine renders the unrotated
   MediaBox frame. On a `/Rotate 90` page the text layer landed **172,6 pt** away
@@ -59,6 +68,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **The public-link rate limit now survives a Redis outage.** It used to vanish
+  with the cache, exactly when the endpoints were most exposed; an in-memory
+  limiter with the same budgets takes over for those two categories only, and
+  the rest of the API keeps failing open. Measured: 20 downloads then a 429 with
+  Redis down.
+- **Every organisation access level is now decided explicitly** — `read` views,
+  `write` and `admin` edit, and anything unknown grants nothing instead of
+  silently falling back to read.
 - **Public share links are rate-limited.** The anonymous endpoints had no limit at
   all while `/search/semantic` did, and every download re-reads storage and
   decrypts server-side: anyone holding a link could amplify bandwidth and CPU.
