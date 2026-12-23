@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.219**; they were written as they
+> The entries below cover **1.28.197 → 1.28.220**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **An invalid confirmation link is no longer announced as a success.** The
+  verification endpoint appends its `error` to the callback we set, so the URL
+  carried both `verified=true` and `error=INVALID_TOKEN`; the page read the
+  first and said the address was verified. The error now wins.
 - **The confirmation link now lands on a page that says the address is
   verified.** better-auth redirects to `callbackURL` after accepting the token
   and defaults to the site root, so a visitor who had just confirmed their

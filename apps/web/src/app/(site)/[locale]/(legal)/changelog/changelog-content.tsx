@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.220",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "An invalid or expired confirmation link is now reported as such instead of being announced as a successful verification.",
+      },
+    ],
+  },
+  {
     version: "1.28.219",
     date: "2026-12-23",
     type: "patch",
