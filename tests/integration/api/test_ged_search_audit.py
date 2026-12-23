@@ -86,6 +86,58 @@ def test_search_folds_greek_and_cyrillic_diacritics(ged) -> None:
     assert ged.search_ids("athina") == []
 
 
+def test_search_folds_non_diacritic_letterforms(ged) -> None:
+    """Letters that are not diacritic variants still fold to a stable form.
+
+    þ/ð (Icelandic), ə (schwa), the Greek variant letterforms and the archaic
+    Cyrillic ѐ/ѝ/ѳ are distinct letters, not accents — but a search must not
+    depend on which of them the author typed.
+    """
+    ged.as_user(OWNER)
+    doc = ged.upload(
+        "Lettres.pdf",
+        extracted_text="Þór, ðetta, əpəl, ϐϑϕϖϰϱϵ, ѐѝѳ",
+    )
+    doc_id = doc["stored_document_id"]
+
+    assert ged.search_ids("thor") == [doc_id]  # þ → th (expansion)
+    assert ged.search_ids("detta") == [doc_id]  # ð → d
+    assert ged.search_ids("epel") == [doc_id]  # ə → e
+    assert ged.search_ids("βθφπκρε") == [doc_id]  # Greek variant letterforms
+    assert ged.search_ids("еиф") == [doc_id]  # archaic Cyrillic ѐ ѝ ѳ
+    # …and the original spelling still matches (folding is symmetric).
+    assert ged.search_ids("Þór") == [doc_id]
+    assert ged.search_ids("avenant") == []
+
+
+def test_cross_script_transliteration_is_not_applied(ged) -> None:
+    """Latin « athina » must NOT match Greek « Αθήνα » — deliberately.
+
+    Folding every script to Latin would make short common words collide
+    across languages. Measured on the 154 most common Russian and Greek
+    words, a standard transliteration maps « но » → "no", « не » → "ne",
+    « ни » → "ni" and « есть » → "est": a search for the French word "no"
+    would return every Russian document containing "но", and "est" would
+    return every document containing "есть".
+
+    Transliteration is therefore NOT applied; this test pins that decision so
+    it cannot be reintroduced silently.
+    """
+    ged.as_user(OWNER)
+    greek = ged.upload("Grec.pdf", extracted_text="Αθήνα")
+    russian = ged.upload("Russe.pdf", extracted_text="но есть не ни")
+
+    # Same-script folding still works…
+    assert ged.search_ids("αθηνα") == [greek["stored_document_id"]]
+    assert ged.search_ids("но") == [russian["stored_document_id"]]
+    # …but no cross-script match, and no collision with French/English words.
+    assert ged.search_ids("athina") == []
+    assert ged.search_ids("no") == []
+    assert ged.search_ids("est") == []
+    assert ged.search_ids("ne") == []
+    assert ged.search_ids("ni") == []
+
+
 def test_search_folds_latin_extended_additional(ged) -> None:
     """Vietnamese and Nordic letters fold like the Latin-1 ones."""
     ged.as_user(OWNER)

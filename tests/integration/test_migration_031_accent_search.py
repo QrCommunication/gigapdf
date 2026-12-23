@@ -109,6 +109,31 @@ def test_migration_is_idempotent(throwaway_pg) -> None:
     assert _matches(throwaway_pg, document_id, "resiliation") is True
 
 
+def test_no_folding_was_lost_since_this_revision() -> None:
+    """Whatever 031 folded must still be folded by the current index.
+
+    Revision 031 is a frozen snapshot; later revisions only ADD characters.
+    This guards against the opposite: a later table that silently drops one of
+    the pairs 031 introduced.
+    """
+    import importlib
+
+    from app.models.database import ACCENTED_LETTERS, UNACCENTED_LETTERS
+
+    module = importlib.import_module(
+        "migrations.versions.031_ged_accent_insensitive_search"
+    )
+    current = dict(zip(ACCENTED_LETTERS, UNACCENTED_LETTERS, strict=True))
+    previous = dict(zip(module._ACCENTED, module._UNACCENTED, strict=True))
+
+    lost = {
+        accented: plain
+        for accented, plain in previous.items()
+        if current.get(accented) != plain
+    }
+    assert not lost, f"the current index no longer folds {lost}"
+
+
 def test_downgrade_restores_the_accent_sensitive_index(throwaway_pg) -> None:
     assert run_alembic(throwaway_pg, "upgrade", THIS_REVISION).returncode == 0
     document_id = _insert_document(throwaway_pg, "Contrat.pdf", "résiliation")

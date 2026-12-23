@@ -67,6 +67,7 @@ EMBEDDING_DIMENSION = 384
 # also need the ``unaccent`` extension — see migration
 # 032_ged_search_index_without_rewrite.
 _FOLD_REPLACEMENTS: tuple[tuple[str, str], ...] = (
+    ("þ", "th"),
     ("œ", "oe"),
     ("æ", "ae"),
     ("ß", "ss"),
@@ -83,8 +84,8 @@ for _base, _accented in {
     # Latin-1 + Latin Extended-A
     "a": "àâäáãåāăą",
     "c": "çćĉċč",
-    "d": "ďđ",
-    "e": "èéêëēĕėęě",
+    "d": "ďđð",
+    "e": "èéêëēĕėęěə",
     "g": "ĝğġģ",
     "h": "ĥħ",
     "i": "ìíîïĩīĭįı",
@@ -103,21 +104,29 @@ for _base, _accented in {
     # Greek — tonos / dialytika, the final sigma, and the variant letterforms
     # (ϐ ϑ ϕ ϖ ϰ ϱ ϵ are the same letters in another shape, not accents)
     "α": "ά",
-    "ε": "έ",
+    "β": "ϐ",
+    "ε": "έϵ",
     "η": "ή",
+    "θ": "ϑ",
     "ι": "ίϊΐ",
+    "κ": "ϰ",
     "ο": "ό",
+    "π": "ϖ",
+    "ρ": "ϱ",
     "υ": "ύϋΰ",
+    "φ": "ϕ",
     "ω": "ώ",
     "σ": "ς",
     # Cyrillic — base letter + diacritic
     "а": "ӑ",
     "г": "ѓ",
-    "е": "ёӗ",
+    "е": "ёӗѐ",
+    "и": "ѝ",
     "к": "ќ",
     "о": "ӧ",
     "с": "ѕ",
     "у": "ўӱ",
+    "ф": "ѳ",
     "і": "ї",
 }.items():
     for _character in _accented:

@@ -154,15 +154,33 @@ def test_downgrade_restores_the_generated_column(throwaway_pg) -> None:
     ).stdout.strip() == "1"
 
 
-def test_migration_expression_matches_the_orm() -> None:
-    """A ``create_all`` database and a migrated one must be indexed the same."""
+def test_migration_expression_is_still_covered_by_the_model() -> None:
+    """Whatever 032 folded must still be folded by the current index.
+
+    032 is a frozen snapshot: later revisions (034 adds letterforms) only ADD
+    characters. This guards against the opposite — a later table silently
+    dropping a pair 032 introduced.
+    """
     import importlib
 
-    from app.models.database import SEARCH_VECTOR_EXPRESSION
+    from app.models.database import ACCENTED_LETTERS, UNACCENTED_LETTERS
 
     module = importlib.import_module(
         "migrations.versions.032_ged_search_index_without_rewrite"
     )
-    assert module._search_expression() == SEARCH_VECTOR_EXPRESSION, (
-        "the migration and the model disagree on the search index expression"
-    )
+    current = dict(zip(ACCENTED_LETTERS, UNACCENTED_LETTERS, strict=True))
+    previous = dict(zip(module._ACCENTED, module._UNACCENTED, strict=True))
+
+    lost = {
+        accented: plain
+        for accented, plain in previous.items()
+        if current.get(accented) != plain
+    }
+    assert not lost, f"the current index no longer folds {lost}"
+
+    # …and every ligature 032 expanded is still expanded.
+    from app.models.database import FOLD_REPLACEMENTS
+
+    current_ligatures = dict(FOLD_REPLACEMENTS)
+    for accented, plain in module._LIGATURES:
+        assert current_ligatures.get(accented) == plain, accented
