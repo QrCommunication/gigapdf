@@ -394,13 +394,15 @@ describe('makeEditableOcrPdf — safety gates (mocked engine)', () => {
     expect(MIN_REPLACEMENT_SIZE_RATIO).toBeGreaterThan(0.8);
   });
 
-  it('fails closed on a /Rotate page, returning the exact original bytes', async () => {
+  it('fails closed when the raster matches no known frame, returning the exact original bytes', async () => {
+    // A raster that is neither the unrotated nor the displayed frame of the page
+    // would place every patch and run beside the scan: refuse instead of damage.
     const calls: string[] = [];
     const words = [
       { text: 'Bonjour', x: 100, y: 100, w: 120, h: 24, confidence: 0.9, model: 'latin' },
     ];
-    const raster = makeRaster(1200, 1600);
-    const doc = makeMockDoc({ calls, words, rotation: 90 });
+    const raster = makeRaster(800, 600);
+    const doc = makeMockDoc({ calls, words });
     mockPipeline(doc, words, raster);
 
     const { makeEditableOcrPdf } = await import('../../src/parse/ocr-editable');
@@ -409,9 +411,8 @@ describe('makeEditableOcrPdf — safety gates (mocked engine)', () => {
 
     expect(result.status).toBe('failed');
     expect(result.bytes).toBe(pdfBytes);
-    expect(result.error).toMatch(/rotat/i);
-    // Nothing was rendered, patched or drawn.
-    expect(doc.renderPage).not.toHaveBeenCalled();
+    expect(result.error).toMatch(/matches neither/i);
+    // Nothing was patched or drawn.
     expect(doc.addImage).not.toHaveBeenCalled();
     expect(doc.addText).not.toHaveBeenCalled();
   });

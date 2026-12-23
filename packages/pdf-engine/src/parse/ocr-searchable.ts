@@ -510,8 +510,34 @@ export function renderPageForOcr(
 // too and the better result is kept. A readable displayed frame never pays for
 // a second pass, so the normal case is unchanged.
 
-/** Mean recognizer confidence below which a first pass is treated as suspect. */
-export const ORIENTATION_FALLBACK_CONFIDENCE = 0.9;
+/**
+ * Mean recognizer confidence below which a first pass is treated as suspect.
+ *
+ * Measured on an 11-page corpus (real scans, forms, a payslip, a RIB, a pitch
+ * deck, a guide) read in the four orientations: a readable frame scores 0.884 –
+ * 0.988, a misread one 0.685 – 0.875. The threshold sits inside that band; the
+ * margin is thin (0.009), which is why the VOLUME criterion below carries the
+ * robust part of the decision and this one only adds the frames that read
+ * "almost well" (a page displayed upside-down).
+ *
+ * Raising it to 0.90 keeps every misread frame detected but costs a second pass
+ * on a readable page out of eleven; the corpus suite asserts the current value.
+ */
+export const ORIENTATION_FALLBACK_CONFIDENCE = 0.88;
+
+/**
+ * Mean token length (characters per recognized word) below which a first pass
+ * is treated as suspect. This is the criterion that decides when the service
+ * returns NO confidence at all — and it also catches a misread frame that comes
+ * back confident.
+ *
+ * Same corpus: a readable frame returns 4.9 – 63.0 characters per word, a frame
+ * read at 90°/270° returns 1.0 – 1.8 — a 2.7× gap, far more robust than the
+ * confidence margin. The threshold is the geometric middle of that band. A page
+ * whose tokens are genuinely short (numbers, codes) may pay one extra pass; the
+ * better result is kept, so only time is spent, never quality.
+ */
+export const ORIENTATION_FALLBACK_CHARS_PER_WORD = 3;
 
 /**
  * Confidence-weighted volume of recognized text (0 for an empty result). The
@@ -527,16 +553,19 @@ export function recognitionScore(words: readonly NativeOcrWord[]): number {
 
 /**
  * Whether a recognition looks too weak to trust for the frame it was read in.
- * An empty result always is; otherwise the mean confidence decides, and a
- * result whose confidence is missing entirely (every word at 0) is not called
- * weak — only an empty result can trigger the second pass in that case.
+ *
+ * An empty result always is. Otherwise the mean confidence decides when the
+ * service reports one, and the mean token length decides when it does not (or
+ * when a misread frame still comes back confident). Both thresholds come from
+ * the corpus measurement quoted above.
  */
 export function recognitionIsWeak(words: readonly NativeOcrWord[]): boolean {
   if (words.length === 0) return true;
   const characters = words.reduce((total, word) => total + word.text.trim().length, 0);
   if (characters === 0) return true;
   const meanConfidence = words.reduce((total, word) => total + word.confidence, 0) / words.length;
-  return meanConfidence > 0 && meanConfidence < ORIENTATION_FALLBACK_CONFIDENCE;
+  if (meanConfidence > 0 && meanConfidence < ORIENTATION_FALLBACK_CONFIDENCE) return true;
+  return characters / words.length < ORIENTATION_FALLBACK_CHARS_PER_WORD;
 }
 
 /** Recognized words plus the geometry of the frame they were read in. */

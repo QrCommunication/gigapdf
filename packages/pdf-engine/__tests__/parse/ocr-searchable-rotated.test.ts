@@ -143,6 +143,20 @@ function rotateCcw(src: { width: number; height: number; rgba: Uint8Array }) {
   return { width: h, height: w, rgba: out };
 }
 
+/**
+ * The same recognizer with NO confidence at all (the service contract allows
+ * it): only the volume of text can then tell a misread frame from a readable
+ * one. Measured on the real service: a misread frame returns 1–2 characters per
+ * word, a readable one 7 or more.
+ */
+function noConfidenceRecognizer(raster: Decoded): ReturnType<typeof inkBandWords> {
+  return inkBandWords(raster).map((word) =>
+    word.w >= word.h * 2
+      ? { ...word, text: 'LIGNE', confidence: 0 }
+      : { ...word, text: '!', confidence: 0 },
+  );
+}
+
 describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
   beforeEach(() => {
     recogniseRaster = inkBandWords;
@@ -373,6 +387,57 @@ describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
 
     expect(result.wordsAdded).toBe(1);
     // One recognition pass only — the normal case is never degraded.
+    expect(receivedPngs).toHaveLength(1);
+  });
+
+  it('falls back when the recognizer returns NO confidence and only noise', async () => {
+    // Confidence is optional in the service contract. With every word at 0 the
+    // first pass must still be judged — on the volume of text it produced — or a
+    // page displayed sideways keeps a layer of noise.
+    const giga = await getEngine();
+
+    const source = rasterWithBar(200, 100, 40, 120, 40, 60);
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 50, 0);
+    doc.deletePage(2);
+    doc.addImage(1, giga.rgbaToPng(source.rgba, source.width, source.height), 0, 0, 100, 50, 1);
+    doc.rotatePage(1, 90);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    recogniseRaster = noConfidenceRecognizer;
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    expect(receivedPngs).toHaveLength(2);
+    const out = giga.open(result.bytes);
+    const runs = out.textElements(1);
+    out.close();
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.text).toBe('LIGNE');
+    expect(runs[0]!.rotation).toBe(0);
+  });
+
+  it('does NOT pay for a second pass when a NO-confidence frame reads normally', async () => {
+    const giga = await getEngine();
+
+    const displayed = rasterWithBar(100, 200, 20, 80, 100, 120);
+    const unrotated = rotateCcw(displayed);
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 50, 0);
+    doc.deletePage(2);
+    doc.addImage(1, giga.rgbaToPng(unrotated.rgba, unrotated.width, unrotated.height), 0, 0, 100, 50, 1);
+    doc.rotatePage(1, 90);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    recogniseRaster = noConfidenceRecognizer;
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    expect(result.wordsAdded).toBe(1);
     expect(receivedPngs).toHaveLength(1);
   });
 });

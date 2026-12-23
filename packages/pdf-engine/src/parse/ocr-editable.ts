@@ -12,12 +12,15 @@
  *   1. Select pages WITHOUT extractable text (or every page with `force`).
  *   2. Map the requested scripts to a single forced OCR-service recognizer.
  *   3. For each page:
- *        a. `renderPage` → PNG. The SAME PNG feeds OCR and background sampling,
- *           so image pixels align with the word boxes. A `/Rotate`d page is
- *           REFUSED (fail closed): a patch is placed with `addImage`, which
- *           paints an unrotated bitmap, so an editable layer on a rotated page
- *           would erase the scan and redraw it sideways.
- *        b. `getOcrWords(png)` → word boxes in image pixels.
+ *        a. `renderPageForOcr` + `recognizePageForOcr` — the SAME recognition
+ *           the searchable mode runs: the displayed frame first, the engine's
+ *           own frame when the displayed one reads poorly. The frame that was
+ *           kept feeds BOTH the word boxes and the background sampling, so image
+ *           pixels align with the boxes. On a `/Rotate`d page the synthesised
+ *           patch is turned back to the page's own frame before `addImage`
+ *           (which paints an unrotated bitmap) places it.
+ *        b. `recognizePageForOcr` already returned the word boxes, in the pixels
+ *           of the frame it kept.
  *        c. Group words into LINES.
  *        d. For each line, synthesise a pixel-aligned crop from four robust median
  *           half-profile colours. Bilinear interpolation follows smooth gradients
@@ -51,11 +54,14 @@ import { engineLogger } from "../utils/logger";
 import { loadBundledFontBytes } from "../utils/bundled-fonts";
 import { extractPlainText } from "./structured-text";
 import {
-  detectOcrRasterFrame,
   filterPagesByRange,
   ocrWordToVisiblePlacement,
+  recognizePageForOcr,
+  renderPageForOcr,
+  rotateRasterToDisplayedFrame,
   textExtractionOptionsForOcr,
   type MakeSearchablePdfOptions,
+  type OcrPageRaster,
   type OcrWordBox,
   type PdfPlacementContext,
   type PdfWordPlacement,
@@ -159,12 +165,6 @@ const OCR_FONT_DESCENT_RATIO = 434 / 2048;
  * background itself fall below this and are excluded from the ink estimate.
  */
 const INK_CONTRAST_THRESHOLD = 90;
-
-/** Normalise a rotation angle to 0|90|180|270. */
-function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
-  const wrapped = (((Math.round(angle / 90) * 90) % 360) + 360) % 360;
-  return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as 0 | 90 | 180 | 270;
-}
 
 /** Median of a numeric list (lower-middle for even counts). 0 for an empty list. */
 function median(values: number[]): number {
@@ -763,28 +763,6 @@ export async function makeEditableOcrPdf(
   let linesSkipped = 0;
 
   try {
-    // A `/Rotate`d page is refused BEFORE any work: a patch is painted with
-    // `addImage`, which places an unrotated bitmap, so on a rotated page the
-    // reconstruction would erase the scan and redraw it sideways. The searchable
-    // mode handles `/Rotate` (see `renderPageForOcr`); the editable one fails
-    // closed with the exact original bytes.
-    for (const pageNumber of targetPages) {
-      const rotation = doc.pageInfo(pageNumber).rotation;
-      if (normalizeRotation(rotation) !== 0) {
-        const error = `page ${pageNumber} is rotated (/Rotate=${rotation}); editable OCR supports rotation 0 only`;
-        engineLogger.warn("ocr-editable: " + error + "; leaving scan untouched");
-        return {
-          bytes: pdfBytes,
-          pagesProcessed: 0,
-          wordsAdded: 0,
-          masksAdded: 0,
-          linesSkipped: 0,
-          status: "failed",
-          error,
-        };
-      }
-    }
-
     // Embed a real Unicode font ONCE for the document and read its EXACT coverage.
     // Without a visible font we cannot lay editable text, and patching would only
     // remove scanned content — so abort and restore the original bytes.
@@ -806,28 +784,47 @@ export async function makeEditableOcrPdf(
     for (const pageNumber of targetPages) {
       const info = doc.pageInfo(pageNumber);
 
-      // Rotation is 0 (guarded above), so the unrotated `/MediaBox` frame IS the
-      // displayed one and the mappings below apply as they are.
+      // Rasterise and recognise exactly like the searchable mode: the displayed
+      // frame first, the engine's own frame when the displayed one reads poorly.
+      // The frame that was kept drives BOTH the geometry and the raster the
+      // patches are synthesised from, so pixels align 1:1 with the word boxes.
+      let rendered: OcrPageRaster;
+      try {
+        rendered = renderPageForOcr(giga, doc, pageNumber, scale);
+      } catch (err) {
+        const error = `page ${pageNumber}: ${err instanceof Error ? err.message : String(err)}`;
+        engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
+        return {
+          bytes: pdfBytes,
+          pagesProcessed: 0,
+          wordsAdded: 0,
+          masksAdded: 0,
+          linesSkipped: 0,
+          status: "failed",
+          error,
+        };
+      }
+      const recognition = await recognizePageForOcr(rendered, (png) =>
+        getOcrWords(png, model ? { model } : {}),
+      );
+      const words = recognition.words;
+      pagesProcessed += 1;
+
       const ctx: PdfPlacementContext = {
-        imageWidth: Math.round(info.width * scale),
-        imageHeight: Math.round(info.height * scale),
+        imageWidth: recognition.imageWidth,
+        imageHeight: recognition.imageHeight,
         pageWidth: info.width,
         pageHeight: info.height,
-        rotation: 0,
+        rotation: recognition.rotation,
       };
-
-      // Rasterise once: the SAME PNG feeds OCR recognition and the background
-      // sampling, so image pixels align 1:1 with the word boxes.
-      const png = doc.renderPage(pageNumber, scale);
-      const words = await getOcrWords(png, model ? { model } : {});
-      pagesProcessed += 1;
 
       const lines = groupWordsIntoLines(words);
       if (lines.length === 0) continue;
 
-      // Decode the rendered page once. Every line patch is synthesised from this
-      // same raster, so reconstruction adds no extra full-page renders.
-      const background = decodePage(giga, png);
+      // Decode the raster of the frame the boxes were read in — every line patch
+      // is synthesised from it, so reconstruction adds no extra full-page renders.
+      const framePng = recognition.frame === "displayed" ? rendered.png : rendered.source.png;
+      const background = decodePage(giga, framePng);
       if (!background) {
         const error = `could not decode rendered page ${pageNumber} for background reconstruction`;
         engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
@@ -842,13 +839,12 @@ export async function makeEditableOcrPdf(
         };
       }
 
-      // The raster must be the frame the mappings expect. A raster matching
-      // neither frame would place every patch and run beside the scan, so it is
-      // refused instead (fail closed).
-      try {
-        detectOcrRasterFrame(info, background, scale);
-      } catch (err) {
-        const error = `page ${pageNumber}: ${err instanceof Error ? err.message : String(err)}`;
+      // The decoded raster must be the frame the boxes are expressed in: any
+      // other raster would place every patch and run beside the scan.
+      if (background.width !== ctx.imageWidth || background.height !== ctx.imageHeight) {
+        const error =
+          `page ${pageNumber}: the ${background.width}x${background.height} raster does not match the ` +
+          `${ctx.imageWidth}x${ctx.imageHeight} frame the words were recognized in`;
         engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
         return {
           bytes: pdfBytes,
@@ -916,6 +912,13 @@ export async function makeEditableOcrPdf(
         // two to four times too tall, over the neighbouring content. Capping
         // every run at the line-level width fit keeps the replacement inside the
         // line's real extent without dropping the line.
+        // The line's extent ALONG the text direction and ACROSS it, in user space.
+        // For a rotated frame the two swap: with /Rotate 90 the text runs along
+        // user +y, so the axis-aligned box's height is the line's length.
+        const quarterTurn = ctx.rotation === 90 || ctx.rotation === 270;
+        const alongPt = quarterTurn ? pdfBox.h : pdfBox.w;
+        const acrossPt = quarterTurn ? pdfBox.w : pdfBox.h;
+
         const lineRunWidth = line.reduce((width, word) => {
           const hasNonAscii = [...word.text].some((char) => char.codePointAt(0)! > 0x7e);
           return (
@@ -931,7 +934,7 @@ export async function makeEditableOcrPdf(
         }, 0);
         const lineFontSizeCap =
           lineRunWidth > 0
-            ? (pdfBox.w / lineRunWidth) * (linesMergedHere ? 1 : LINE_ASPECT_TOLERANCE)
+            ? (alongPt / lineRunWidth) * (linesMergedHere ? 1 : LINE_ASPECT_TOLERANCE)
             : Number.POSITIVE_INFINITY;
         // A merged line's text is the concatenation of two visual lines, so it
         // rarely fits the single band it is drawn into. When it only fits at a
@@ -940,7 +943,7 @@ export async function makeEditableOcrPdf(
         // pixels alone. Keep the line only when it still reads at a credible size.
         const emRatio = OCR_FONT_ASCENT_RATIO + OCR_FONT_DESCENT_RATIO;
         if (linesMergedHere && emRatio > 0) {
-          const bandSize = pdfBox.h / emRatio;
+          const bandSize = acrossPt / emRatio;
           if (lineFontSizeCap < MERGED_MIN_SIZE_RATIO * bandSize) {
             linesSkipped += 1;
             continue;
@@ -965,7 +968,11 @@ export async function makeEditableOcrPdf(
 
         // Place every word BEFORE patching, so a line whose replacement could not
         // be drawn at a credible size is refused without touching a pixel.
-        const pointsPerPixel = ctx.pageWidth / ctx.imageWidth;
+        // Points per image pixel of the frame the boxes were read in — the
+        // displayed width is the page HEIGHT for a quarter turn.
+        const pointsPerPixel =
+          (ctx.rotation === 90 || ctx.rotation === 270 ? ctx.pageHeight : ctx.pageWidth) /
+          ctx.imageWidth;
         const placements = new Map<NativeOcrWord, PdfWordPlacement>();
         let tooSmall = false;
         for (const word of line) {
@@ -1034,7 +1041,8 @@ export async function makeEditableOcrPdf(
         placements: Map<NativeOcrWord, PdfWordPlacement>;
       }[] = [];
       for (const { line, pdfBox, inkByWord, placements } of pendingLines) {
-        const pad = Math.min(pdfBox.h * 0.1, 1.5);
+        const quarterTurn = ctx.rotation === 90 || ctx.rotation === 270;
+        const pad = Math.min((quarterTurn ? pdfBox.w : pdfBox.h) * 0.1, 1.5);
         const paddedBox = {
           x: pdfBox.x - pad,
           y: pdfBox.y - pad,
@@ -1080,7 +1088,18 @@ export async function makeEditableOcrPdf(
             linesSkipped += 1;
             continue;
           }
-          const patchPng = giga.rgbaToPng(patch, right - left, bottom - top);
+          // `addImage` paints an UNROTATED bitmap: when the boxes were read in the
+          // displayed frame, the patch must be turned back to the page's own
+          // frame before it is placed. The placement box comes from the same
+          // mapping, so the pixels land exactly on the glyphs they replace.
+          const placed =
+            ctx.rotation === 0
+              ? { rgba: patch, width: right - left, height: bottom - top }
+              : rotateRasterToDisplayedFrame(
+                  { rgba: patch, width: right - left, height: bottom - top },
+                  ((360 - ctx.rotation) % 360) as 0 | 90 | 180 | 270,
+                );
+          const patchPng = giga.rgbaToPng(placed.rgba, placed.width, placed.height);
           if (patchPng.length === 0) throw new Error("the engine returned an empty patch PNG");
           const patchBox = ocrWordToPdfBox(
             { left, top, width: right - left, height: bottom - top },
