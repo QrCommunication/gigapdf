@@ -772,7 +772,19 @@ export const TOOL_CONFIGS = {
     allowOutputName: true,
     maxTotalBytes: MAX_250MB,
     constants: [{ name: "format", value: "docx" }],
-    fields: [],
+    fields: [
+      {
+        type: "select" as const,
+        name: "layout",
+        labelKey: "layoutLabel",
+        descriptionKey: "layoutDescription",
+        defaultValue: "fixed",
+        options: [
+          { value: "fixed", labelKey: "layoutFixed" },
+          { value: "flow", labelKey: "layoutFlow" },
+        ],
+      },
+    ],
   },
 
   "pdf-to-excel": {
@@ -812,7 +824,19 @@ export const TOOL_CONFIGS = {
     allowOutputName: true,
     maxTotalBytes: MAX_250MB,
     constants: [{ name: "format", value: "pptx" }],
-    fields: [],
+    fields: [
+      {
+        type: "select" as const,
+        name: "layout",
+        labelKey: "layoutLabel",
+        descriptionKey: "layoutDescription",
+        defaultValue: "fixed",
+        options: [
+          { value: "fixed", labelKey: "layoutFixed" },
+          { value: "flow", labelKey: "layoutFlow" },
+        ],
+      },
+    ],
   },
 
   "pdf-to-odt": {
@@ -832,7 +856,19 @@ export const TOOL_CONFIGS = {
     allowOutputName: true,
     maxTotalBytes: MAX_250MB,
     constants: [{ name: "format", value: "odt" }],
-    fields: [],
+    fields: [
+      {
+        type: "select" as const,
+        name: "layout",
+        labelKey: "layoutLabel",
+        descriptionKey: "layoutDescription",
+        defaultValue: "fixed",
+        options: [
+          { value: "fixed", labelKey: "layoutFixed" },
+          { value: "flow", labelKey: "layoutFlow" },
+        ],
+      },
+    ],
   },
 
   "pdf-to-ods": {
@@ -874,7 +910,19 @@ export const TOOL_CONFIGS = {
     allowOutputName: true,
     maxTotalBytes: MAX_250MB,
     constants: [{ name: "format", value: "odp" }],
-    fields: [],
+    fields: [
+      {
+        type: "select" as const,
+        name: "layout",
+        labelKey: "layoutLabel",
+        descriptionKey: "layoutDescription",
+        defaultValue: "fixed",
+        options: [
+          { value: "fixed", labelKey: "layoutFixed" },
+          { value: "flow", labelKey: "layoutFlow" },
+        ],
+      },
+    ],
   },
 
   "pdf-to-html": {

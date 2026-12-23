@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.217",
+    date: "2026-12-23",
+    type: "minor",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "Converting a PDF to Word, PowerPoint, ODT or ODP now keeps the page exactly as it was: same pages, same positions, with editable text. On the reference files, 96 to 100 % of the words land where the source put them, against 3 to 89 % before.",
+      },
+      {
+        type: "fix",
+        description:
+          "A right-to-left page converted to ODT no longer mirrors its text when you copy it.",
+      },
+    ],
+  },
+  {
     version: "1.28.216",
     date: "2026-12-22",
     type: "patch",

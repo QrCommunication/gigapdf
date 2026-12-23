@@ -4700,7 +4700,11 @@
       "formatsHint": "Fichier PDF uniquement.",
       "actionButton": "Convertir en Word",
       "toastSuccess": "Document converti",
-      "toastError": "Échec de la conversion"
+      "toastError": "Échec de la conversion",
+      "layoutLabel": "Mise en page",
+      "layoutDescription": "« Fidèle » reproduit la page à l'identique. « Texte fluide » reconstruit un document réécrivable, sans garantir les positions.",
+      "layoutFixed": "Fidèle à la page (recommandé)",
+      "layoutFlow": "Texte fluide, réécrivable"
     },
     "pdfToExcel": {
       "title": "PDF vers Excel",
@@ -4716,7 +4720,11 @@
       "formatsHint": "Fichier PDF uniquement.",
       "actionButton": "Convertir en PowerPoint",
       "toastSuccess": "Document converti",
-      "toastError": "Échec de la conversion"
+      "toastError": "Échec de la conversion",
+      "layoutLabel": "Mise en page",
+      "layoutDescription": "« Fidèle » reproduit chaque diapositive à l'identique. « Texte fluide » reconstruit une présentation réécrivable, sans garantir les positions.",
+      "layoutFixed": "Fidèle à la diapositive (recommandé)",
+      "layoutFlow": "Texte fluide, réécrivable"
     },
     "pdfToOdt": {
       "title": "PDF vers ODT",
@@ -4724,7 +4732,11 @@
       "formatsHint": "Fichier PDF uniquement.",
       "actionButton": "Convertir en ODT",
       "toastSuccess": "Document converti",
-      "toastError": "Échec de la conversion"
+      "toastError": "Échec de la conversion",
+      "layoutLabel": "Mise en page",
+      "layoutDescription": "« Fidèle » reproduit la page à l'identique. « Texte fluide » reconstruit un document réécrivable, sans garantir les positions.",
+      "layoutFixed": "Fidèle à la page (recommandé)",
+      "layoutFlow": "Texte fluide, réécrivable"
     },
     "pdfToOds": {
       "title": "PDF vers ODS",
@@ -4740,7 +4752,11 @@
       "formatsHint": "Fichier PDF uniquement.",
       "actionButton": "Convertir en ODP",
       "toastSuccess": "Présentation convertie",
-      "toastError": "Échec de la conversion"
+      "toastError": "Échec de la conversion",
+      "layoutLabel": "Mise en page",
+      "layoutDescription": "« Fidèle » reproduit chaque diapositive à l'identique. « Texte fluide » reconstruit une présentation réécrivable, sans garantir les positions.",
+      "layoutFixed": "Fidèle à la diapositive (recommandé)",
+      "layoutFlow": "Texte fluide, réécrivable"
     },
     "pdfToHtml": {
       "title": "PDF vers HTML",

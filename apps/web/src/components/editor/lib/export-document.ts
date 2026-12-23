@@ -68,6 +68,16 @@ interface ExportableDoc {
   toOdt(): Uint8Array;
   toOds(): Uint8Array;
   toOdp(): Uint8Array;
+  /**
+   * Exact-layout exporters. A PDF is a fixed-layout document and the flowing
+   * export drops its geometry (measured on real files: 1.5 % to 36 % of the
+   * words stay in place), so these are preferred when the engine provides them.
+   * Absent on an older engine — the call then falls back to the flowing export.
+   */
+  toDocxFixed?(): Uint8Array;
+  toPptxFixed?(): Uint8Array;
+  toOdtFixed?(): Uint8Array;
+  toOdpFixed?(): Uint8Array;
   toHtml(): string;
   toRtf(): string;
   save(): Uint8Array;
@@ -83,25 +93,37 @@ interface ModelExporter {
   modelToEpub(model: Model): Uint8Array;
 }
 
+/** Layout requested for the document targets that have an exact-layout export. */
+export type ExportLayout = "fixed" | "flow";
+
 /** Run the right SDK method for `format`, returning a `BlobPart`. */
 function serialise(
   engine: ModelExporter,
   doc: ExportableDoc,
   format: ExportFormat,
+  layout: ExportLayout,
 ): BlobPart {
   switch (format) {
     case "docx":
-      return freshCopy(doc.toDocx());
+      return freshCopy(
+        layout === "fixed" && doc.toDocxFixed ? doc.toDocxFixed() : doc.toDocx(),
+      );
     case "xlsx":
       return freshCopy(doc.toXlsx());
     case "pptx":
-      return freshCopy(doc.toPptx());
+      return freshCopy(
+        layout === "fixed" && doc.toPptxFixed ? doc.toPptxFixed() : doc.toPptx(),
+      );
     case "odt":
-      return freshCopy(doc.toOdt());
+      return freshCopy(
+        layout === "fixed" && doc.toOdtFixed ? doc.toOdtFixed() : doc.toOdt(),
+      );
     case "ods":
       return freshCopy(doc.toOds());
     case "odp":
-      return freshCopy(doc.toOdp());
+      return freshCopy(
+        layout === "fixed" && doc.toOdpFixed ? doc.toOdpFixed() : doc.toOdp(),
+      );
     case "html":
       return doc.toHtml();
     case "rtf":
@@ -132,6 +154,7 @@ export async function exportDocumentAs(
   source: ArrayBuffer | Uint8Array,
   format: ExportFormat,
   loadEngine: EngineLoader = loadPdfEngine,
+  layout: ExportLayout = "fixed",
 ): Promise<Blob> {
   const engine = await loadEngine();
   // open → serialise → close in the same synchronous tick (no await between
@@ -140,7 +163,7 @@ export async function exportDocumentAs(
   // targets raise the model via the engine's `modelTo*` exporters.
   const doc = engine.open(toBytes(source)) as unknown as ExportableDoc;
   try {
-    const part = serialise(engine as unknown as ModelExporter, doc, format);
+    const part = serialise(engine as unknown as ModelExporter, doc, format, layout);
     return new Blob([part], { type: EXPORT_FORMATS[format].contentType });
   } finally {
     doc.close();

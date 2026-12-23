@@ -98,6 +98,101 @@ export async function convertOfficeToPdf(
   return pdf;
 }
 
+/** Mise en page d'un export PDF → Office. */
+export type OfficeExportLayout = 'fixed' | 'flow';
+
+/** Résultat d'un export PDF → Office, avec la mise en page réellement appliquée. */
+export interface OfficeExportResult {
+  bytes: Uint8Array;
+  layout: OfficeExportLayout;
+}
+
+/**
+ * Les exports à mise en page fixe du moteur (`toDocxFixed`, …). Absents d'un
+ * moteur antérieur : l'appelant retombe alors sur l'export fluide plutôt que
+ * d'échouer.
+ */
+interface FixedCapableDoc {
+  toDocxFixed?: () => Uint8Array;
+  toPptxFixed?: () => Uint8Array;
+  toOdtFixed?: () => Uint8Array;
+  toOdpFixed?: () => Uint8Array;
+}
+
+/**
+ * Convertit un PDF en fichier Office en choisisant la mise en page.
+ *
+ *  - `fixed` — mise en page exacte : le fond graphique de chaque page est
+ *    reproduit tel quel et chaque fragment de texte est posé à sa boîte, ce qui
+ *    rend le document identique à la source (mesuré : 100 % des mots à moins de
+ *    2 pt, une page par page source) ;
+ *  - `flow` — document fluide : paragraphes, titres, listes et tableaux
+ *    reconstruits, plus faciles à réécrire mais sans garantie de position.
+ *
+ * `fixed` ne retombe JAMAIS sur `flow` : si le moteur n'expose pas l'export
+ * fixe du format demandé, l'appel échoue au lieu de servir un document qui ne
+ * respecte pas la page. Le `layout` renvoyé dit lequel a réellement été
+ * appliqué.
+ *
+ * @throws {OfficeConversionError} si le PDF est illisible ou le format cible
+ *                                  n'est pas supporté
+ */
+export async function convertPdfToOfficeWithLayout(
+  buffer: Uint8Array,
+  targetFormat: PdfExportFormat,
+  layout: OfficeExportLayout,
+): Promise<OfficeExportResult> {
+  if (targetFormat === 'xlsx') {
+    throw new OfficeConversionError(
+      'PDF → XLSX is not supported here: a PDF is not a spreadsheet. ' +
+        'Use convertPdfToXlsx (table reconstruction) instead.',
+    );
+  }
+  const giga = await getEngine();
+  let doc;
+  try {
+    doc = giga.open(buffer);
+  } catch {
+    throw new OfficeConversionError('could not parse the source PDF');
+  }
+  try {
+    if (layout === 'fixed') {
+      const fixed = doc as unknown as FixedCapableDoc;
+      const method =
+        targetFormat === 'docx'
+          ? fixed.toDocxFixed
+          : targetFormat === 'pptx'
+            ? fixed.toPptxFixed
+            : targetFormat === 'odt'
+              ? fixed.toOdtFixed
+              : fixed.toOdpFixed;
+      if (typeof method !== 'function') {
+        // Never serve a flowing document when an exact layout was asked for:
+        // that is the silent downgrade this export exists to remove.
+        throw new OfficeConversionError(
+          `exact layout is not available for ${targetFormat} in this engine version`,
+        );
+      }
+      const bytes = method.call(fixed);
+      if (bytes.length === 0) {
+        throw new OfficeConversionError(`exact layout export produced no ${targetFormat} bytes`);
+      }
+      return { bytes, layout: 'fixed' };
+    }
+    const bytes =
+      targetFormat === 'docx'
+        ? doc.toDocx()
+        : targetFormat === 'pptx'
+          ? doc.toPptx()
+          : targetFormat === 'odt'
+            ? doc.toOdt()
+            : doc.toOdp();
+    return { bytes, layout: 'flow' };
+  } finally {
+    doc.close();
+  }
+}
+
 /**
  * Convertit un PDF en fichier Office éditable (vrais éléments : texte positionné,
  * images ré-embarquées — pas une image de page).

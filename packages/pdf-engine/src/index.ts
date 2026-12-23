@@ -279,13 +279,19 @@ export type {
 export {
   convertOfficeToPdf,
   convertPdfToOffice,
+  convertPdfToOfficeWithLayout,
   OfficeConversionError,
   OFFICE_IMPORT_FORMATS,
   PDF_EXPORT_FORMATS,
   isOfficeImportFormat,
   isPdfExportFormat,
 } from './convert/office-headless';
-export type { OfficeImportFormat, PdfExportFormat } from './convert/office-headless';
+export type {
+  OfficeExportLayout,
+  OfficeExportResult,
+  OfficeImportFormat,
+  PdfExportFormat,
+} from './convert/office-headless';
 
 // PDF → XLSX (custom table reconstruction)
 export { convertPdfToXlsx } from './convert/pdf-to-xlsx';

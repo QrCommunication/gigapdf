@@ -247,7 +247,7 @@ function FileToolRunner({ config }: ToolRunnerProps) {
     try {
       // PDF → Office: upload the file for a session id, then export as JSON.
       if (config.request?.kind === "uploadExport") {
-        const blob = await runUploadExport(config, queue[0]?.file);
+        const { blob } = await runUploadExport(config, queue[0]?.file, fieldValues);
         triggerBlobDownload(blob, finalName);
         toast({ title: t("toastSuccess"), description: finalName });
         return;
@@ -614,7 +614,11 @@ async function errorMessageFrom(response: Response, fallback: string): Promise<s
  * to the Python backend). Throws {@link ToolRequestError} on failure so the
  * caller can surface the message.
  */
-async function runUploadExport(config: ToolConfig, file: File | undefined): Promise<Blob> {
+async function runUploadExport(
+  config: ToolConfig,
+  file: File | undefined,
+  fieldValues: Record<string, string>,
+): Promise<{ blob: Blob }> {
   const settings = config.request?.uploadExport;
   if (!settings || !file) {
     throw new ToolRequestError("Missing file or upload configuration.");
@@ -654,6 +658,15 @@ async function runUploadExport(config: ToolConfig, file: File | undefined): Prom
   for (const constant of config.constants ?? []) {
     exportBody[constant.name] = constant.value;
   }
+  // Option fields (e.g. the export layout) travel with the export request, not
+  // with the upload: the upload only produces a session document id.
+  for (const field of config.fields) {
+    if (field.type === "file") continue;
+    const raw = fieldValues[field.name] ?? field.defaultValue ?? "";
+    const value = field.serialize ? field.serialize(raw) : raw;
+    if (value === "" && !field.required) continue;
+    exportBody[field.name] = value;
+  }
 
   const exportResponse = await fetch(config.endpoint, {
     method: "POST",
@@ -664,5 +677,5 @@ async function runUploadExport(config: ToolConfig, file: File | undefined): Prom
   if (!exportResponse.ok) {
     throw new ToolRequestError(await errorMessageFrom(exportResponse, "Conversion failed."));
   }
-  return exportResponse.blob();
+  return { blob: await exportResponse.blob() };
 }

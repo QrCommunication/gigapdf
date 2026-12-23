@@ -4700,7 +4700,11 @@
       "formatsHint": "PDF file only.",
       "actionButton": "Convert to Word",
       "toastSuccess": "Document converted",
-      "toastError": "Conversion failed"
+      "toastError": "Conversion failed",
+      "layoutLabel": "Layout",
+      "layoutDescription": "“Faithful” reproduces the page exactly. “Flowing text” rebuilds a re-writable document without guaranteeing positions.",
+      "layoutFixed": "Faithful to the page (recommended)",
+      "layoutFlow": "Flowing text, re-writable"
     },
     "pdfToExcel": {
       "title": "PDF to Excel",
@@ -4716,7 +4720,11 @@
       "formatsHint": "PDF file only.",
       "actionButton": "Convert to PowerPoint",
       "toastSuccess": "Document converted",
-      "toastError": "Conversion failed"
+      "toastError": "Conversion failed",
+      "layoutLabel": "Layout",
+      "layoutDescription": "“Faithful” reproduces every slide exactly. “Flowing text” rebuilds a re-writable presentation without guaranteeing positions.",
+      "layoutFixed": "Faithful to the slide (recommended)",
+      "layoutFlow": "Flowing text, re-writable"
     },
     "pdfToOdt": {
       "title": "PDF to ODT",
@@ -4724,7 +4732,11 @@
       "formatsHint": "PDF file only.",
       "actionButton": "Convert to ODT",
       "toastSuccess": "Document converted",
-      "toastError": "Conversion failed"
+      "toastError": "Conversion failed",
+      "layoutLabel": "Layout",
+      "layoutDescription": "“Faithful” reproduces the page exactly. “Flowing text” rebuilds a re-writable document without guaranteeing positions.",
+      "layoutFixed": "Faithful to the page (recommended)",
+      "layoutFlow": "Flowing text, re-writable"
     },
     "pdfToOds": {
       "title": "PDF to ODS",
@@ -4740,7 +4752,11 @@
       "formatsHint": "PDF file only.",
       "actionButton": "Convert to ODP",
       "toastSuccess": "Presentation converted",
-      "toastError": "Conversion failed"
+      "toastError": "Conversion failed",
+      "layoutLabel": "Layout",
+      "layoutDescription": "“Faithful” reproduces every slide exactly. “Flowing text” rebuilds a re-writable presentation without guaranteeing positions.",
+      "layoutFixed": "Faithful to the slide (recommended)",
+      "layoutFlow": "Flowing text, re-writable"
     },
     "pdfToHtml": {
       "title": "PDF to HTML",

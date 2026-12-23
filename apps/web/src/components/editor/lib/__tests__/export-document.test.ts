@@ -190,3 +190,67 @@ describe("exportDocumentAs", () => {
     expect(loader.open.mock.calls[0]?.[0]).toBeInstanceOf(Uint8Array);
   });
 });
+
+/**
+ * Un PDF est un document à mise en page fixe : l'export « fidèle » est le
+ * défaut, et l'export fluide reste accessible explicitement. Un moteur
+ * antérieur n'expose pas les exports fixes — le repli doit être silencieux.
+ */
+describe("exportDocumentAs — mise en page", () => {
+  it("préfère l'export fidèle quand le moteur l'expose", async () => {
+    const { doc, calls } = makeFakeDoc();
+    const withFixed = {
+      ...doc,
+      toDocxFixed: () => {
+        calls.method = "toDocxFixed";
+        return new Uint8Array([11]) as never;
+      },
+    };
+    const blob = await exportDocumentAs(BYTES, "docx", fakeLoader(withFixed));
+    expect(calls.method).toBe("toDocxFixed");
+    expect(blob.type).toBe(EXPORT_FORMATS.docx.contentType);
+  });
+
+  it("retombe sur l'export fluide quand le moteur n'a pas d'export fixe", async () => {
+    const { doc, calls } = makeFakeDoc();
+    await exportDocumentAs(BYTES, "docx", fakeLoader(doc));
+    expect(calls.method).toBe("toDocx");
+  });
+
+  it("respecte une demande explicite de mise en page fluide", async () => {
+    const { doc, calls } = makeFakeDoc();
+    const withFixed = {
+      ...doc,
+      toDocxFixed: () => {
+        calls.method = "toDocxFixed";
+        return new Uint8Array([11]) as never;
+      },
+    };
+    await exportDocumentAs(BYTES, "docx", fakeLoader(withFixed), "flow");
+    expect(calls.method).toBe("toDocx");
+  });
+
+  it("applique le choix aux quatre cibles document", async () => {
+    for (const [format, fixed, flowing] of [
+      ["docx", "toDocxFixed", "toDocx"],
+      ["pptx", "toPptxFixed", "toPptx"],
+      ["odt", "toOdtFixed", "toOdt"],
+      ["odp", "toOdpFixed", "toOdp"],
+    ] as const) {
+      const { doc, calls } = makeFakeDoc();
+      const withFixed = {
+        ...doc,
+        [fixed]: () => {
+          calls.method = fixed;
+          return new Uint8Array([12]) as never;
+        },
+      };
+      await exportDocumentAs(BYTES, format, fakeLoader(withFixed));
+      expect(calls.method, format).toBe(fixed);
+
+      const flowingDoc = makeFakeDoc();
+      await exportDocumentAs(BYTES, format, fakeLoader(flowingDoc.doc));
+      expect(flowingDoc.calls.method, format).toBe(flowing);
+    }
+  });
+});

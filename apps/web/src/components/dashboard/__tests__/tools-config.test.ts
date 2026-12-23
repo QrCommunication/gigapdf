@@ -163,3 +163,50 @@ describe("TOOL_CONFIGS.ocr — sélecteur d'écriture (scripts)", () => {
     },
   );
 });
+
+/**
+ * Les quatre outils PDF → Office exposent le choix de mise en page, par défaut
+ * « fidèle » : un PDF est un document à mise en page fixe, et l'export fluide
+ * perd la géométrie (mesuré sur des fichiers réels : 1,5 % à 36 % des mots
+ * restent en place). Le libellé doit exister dans les deux locales, sinon
+ * l'utilisateur voit une clé brute.
+ */
+describe("choix de mise en page des exports PDF → Office", () => {
+  const TOOLS = ["pdf-to-word", "pdf-to-powerpoint", "pdf-to-odt", "pdf-to-odp"] as const;
+
+  it("expose un champ select `layout` sur les quatre outils", () => {
+    for (const tool of TOOLS) {
+      const field = getToolConfig(tool).fields.find((f) => f.name === "layout");
+      expect(field, tool).toBeDefined();
+      expect(field?.type, tool).toBe("select");
+    }
+  });
+
+  it("propose exactement les deux mises en page, fidèle par défaut", () => {
+    for (const tool of TOOLS) {
+      const field = getToolConfig(tool).fields.find((f) => f.name === "layout");
+      expect(field?.defaultValue, tool).toBe("fixed");
+      const values = (field?.options ?? []).map((option) => option.value);
+      expect(values, tool).toEqual(["fixed", "flow"]);
+    }
+  });
+
+  it("chaque libellé existe en français et en anglais", () => {
+    const fr = loadMessages("fr");
+    const en = loadMessages("en");
+    for (const tool of TOOLS) {
+      const namespace = getToolConfig(tool).namespace;
+      const keys = ["layoutLabel", "layoutDescription", "layoutFixed", "layoutFlow"];
+      for (const locale of [fr, en]) {
+        const messages = namespace
+          .split(".")
+          .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], locale);
+        for (const key of keys) {
+          expect(typeof (messages as Record<string, unknown>)?.[key], `${tool}/${key}`).toBe(
+            "string",
+          );
+        }
+      }
+    }
+  });
+});

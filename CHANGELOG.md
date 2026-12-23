@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.216**; they were written as they
+> The entries below cover **1.28.197 → 1.28.217**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Library 0.127.27 — PDF → PowerPoint, ODT and ODP now keep the page.**
+  Every Office export writes one slide or page per source page, at the source
+  size, with the page graphics as a background and one editable text box per
+  text fragment at its exact box. Measured on real files (word positions and
+  pixels, LibreOffice render): pitch-deck → PowerPoint **81,6 % → 99,6 %** of
+  words in place, median error **11,8 pt → 0,10 pt**; pitch-deck → ODP
+  **89,3 % → 99,6 %**, 10,1 pt → **0,48 pt**; teum-mass → ODT **100 %**,
+  0,5 pt; the 21-page registration file → ODT **96,7 %**.
+- **PDF → Office defaults to the exact layout, and never downgrades.** Asking
+  for "Fidèle à la page" on a format the engine cannot render exactly now fails
+  with an explicit error instead of silently returning a flowing document; the
+  "Texte fluide" option stays available as a deliberate choice. The four
+  dashboard tools and the editor's export menu all use it.
 - **Library 0.127.26.** `page_blocks` no longer decodes, re-encodes and hashes
   the images of a page it cannot keep them for: **263 s → 4,1 s** on the
   14-page reference deck, 151 s → 0,6 s on its worst page. That is the pass the

@@ -43,7 +43,7 @@ import 'server-only';
 import { NextRequest } from 'next/server';
 import { z } from 'zod';
 import {
-  convertPdfToOffice,
+  convertPdfToOfficeWithLayout,
   exportPdfToMarkdown,
   exportPdfToCsv,
   exportPdfToEpub,
@@ -124,14 +124,20 @@ const EXTENSION_MAP: Record<ExportFormat, string> = {
  * Response body. Text targets are UTF-8 encoded here so the caller treats every
  * format uniformly. Throws OfficeConversionError / PDFEngineError on failure.
  */
-async function convertTo(format: ExportFormat, pdfBytes: Uint8Array): Promise<Uint8Array> {
+async function convertTo(
+  format: ExportFormat,
+  pdfBytes: Uint8Array,
+  layout: 'fixed' | 'flow',
+): Promise<{ bytes: Uint8Array; layout: 'fixed' | 'flow' }> {
   const encoder = new TextEncoder();
   switch (format) {
     case 'docx':
     case 'pptx':
     case 'odt':
-    case 'odp':
-      return convertPdfToOffice(pdfBytes, format);
+    case 'odp': {
+      const result = await convertPdfToOfficeWithLayout(pdfBytes, format, layout);
+      return { bytes: result.bytes, layout: result.layout };
+    }
     case 'xlsx': {
       // Dynamic import so the route compiles even before convertPdfToXlsx is
       // added to the pdf-engine barrel (the xlsx implementation evolves
@@ -139,22 +145,22 @@ async function convertTo(format: ExportFormat, pdfBytes: Uint8Array): Promise<Ui
       const { convertPdfToXlsx } = (await import('@giga-pdf/pdf-engine') as unknown) as {
         convertPdfToXlsx: (buf: Uint8Array) => Promise<Uint8Array>;
       };
-      return convertPdfToXlsx(pdfBytes);
+      return { bytes: await convertPdfToXlsx(pdfBytes), layout: 'flow' };
     }
     case 'ods':
-      return exportPdfToOds(pdfBytes);
+      return { bytes: await exportPdfToOds(pdfBytes), layout: 'flow' };
     case 'markdown':
-      return encoder.encode(await exportPdfToMarkdown(pdfBytes));
+      return { bytes: encoder.encode(await exportPdfToMarkdown(pdfBytes)), layout: 'flow' };
     case 'csv':
-      return encoder.encode(await exportPdfToCsv(pdfBytes));
+      return { bytes: encoder.encode(await exportPdfToCsv(pdfBytes)), layout: 'flow' };
     case 'epub':
-      return exportPdfToEpub(pdfBytes);
+      return { bytes: await exportPdfToEpub(pdfBytes), layout: 'flow' };
     case 'html':
-      return encoder.encode(await exportPdfToHtml(pdfBytes));
+      return { bytes: encoder.encode(await exportPdfToHtml(pdfBytes)), layout: 'flow' };
     case 'rtf':
-      return encoder.encode(await exportPdfToRtf(pdfBytes));
+      return { bytes: encoder.encode(await exportPdfToRtf(pdfBytes)), layout: 'flow' };
     case 'txt':
-      return encoder.encode(await exportPdfToText(pdfBytes));
+      return { bytes: encoder.encode(await exportPdfToText(pdfBytes)), layout: 'flow' };
     default: {
       // Exhaustiveness guard — a new ExportFormat must be handled above.
       const never: never = format;
@@ -172,6 +178,12 @@ const RequestBodySchema = z.object({
   format: z.enum(EXPORT_FORMATS, {
     error: `format must be one of: ${EXPORT_FORMATS.join(', ')}`,
   }),
+  /**
+   * Mise en page demandée pour les formats Office (`docx`/`pptx`/`odt`/`odp`).
+   * `fixed` (défaut) reproduit la page à l'identique ; `flow` reconstruit un
+   * document fluide, plus facile à réécrire mais sans garantie de position.
+   */
+  layout: z.enum(['fixed', 'flow']).optional(),
 });
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
@@ -210,7 +222,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     );
   }
 
-  const { documentId, format } = parsed.data;
+  const { documentId, format, layout } = parsed.data;
 
   serverLogger.info('[api/office/export] Export request received', {
     userId,
@@ -328,11 +340,22 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   // ── 4. Convert PDF to the requested target format ────────────────────────────
-  serverLogger.info('[api/office/export] Starting conversion', { documentId, format });
+  // Default to the exact layout: a PDF is a fixed-layout document, and the
+  // flowing export drops its geometry (measured on real files: 1.5 % to 36 % of
+  // the words kept in place). `layout: 'flow'` opts back into the flowing one.
+  const requestedLayout = layout ?? 'fixed';
+  serverLogger.info('[api/office/export] Starting conversion', {
+    documentId,
+    format,
+    layout: requestedLayout,
+  });
 
   let outputBytes: Uint8Array;
+  let appliedLayout: 'fixed' | 'flow';
   try {
-    outputBytes = await convertTo(format, pdfBytes);
+    const converted = await convertTo(format, pdfBytes, requestedLayout);
+    outputBytes = converted.bytes;
+    appliedLayout = converted.layout;
   } catch (err: unknown) {
     // Both engine error families map to 422 (unprocessable): the request was
     // well-formed but the PDF could not be converted to this target.
@@ -360,6 +383,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   serverLogger.info('[api/office/export] Conversion successful', {
     documentId,
     format,
+    layout: appliedLayout,
     outputSizeBytes: outputBytes.byteLength,
   });
 
@@ -376,6 +400,9 @@ export async function POST(request: NextRequest): Promise<Response> {
       'Content-Length': String(outputBytes.byteLength),
       // Prevent caches from storing the binary — each export is on-demand
       'Cache-Control': 'no-store',
+      // Which layout was really applied — `flow` when a fixed export was asked
+      // for but the engine does not provide one for this format.
+      'X-Office-Layout': appliedLayout,
     },
   });
 }

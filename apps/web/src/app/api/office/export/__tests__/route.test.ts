@@ -44,6 +44,7 @@ vi.mock('@/lib/content-disposition', async () => {
 
 // pdf-engine barrel — all pdf-engine exports used by the route
 const mockConvertPdfToOffice = vi.fn();
+const mockConvertPdfToOfficeWithLayout = vi.fn();
 const mockConvertPdfToXlsx = vi.fn();
 // Pre-conversion flatten step (openDocument → flatten* → saveDocument → close).
 const mockOpenDocument = vi.fn();
@@ -78,12 +79,21 @@ class PDFEncryptedErrorMock extends Error {
 
 vi.mock('@giga-pdf/pdf-engine', () => ({
   convertPdfToOffice: mockConvertPdfToOffice,
+  convertPdfToOfficeWithLayout: mockConvertPdfToOfficeWithLayout,
   convertPdfToXlsx: mockConvertPdfToXlsx,
   openDocument: mockOpenDocument,
   closeDocument: mockCloseDocument,
   saveDocument: mockSaveDocument,
   flattenForms: mockFlattenForms,
   flattenAnnotations: mockFlattenAnnotations,
+  // Text/ebook targets — only needed to prove the layout is ignored for them.
+  exportPdfToMarkdown: vi.fn().mockResolvedValue('# md'),
+  exportPdfToCsv: vi.fn().mockResolvedValue('a,b'),
+  exportPdfToEpub: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
+  exportPdfToHtml: vi.fn().mockResolvedValue('<p>x</p>'),
+  exportPdfToRtf: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
+  exportPdfToText: vi.fn().mockResolvedValue('text'),
+  exportPdfToOds: vi.fn().mockResolvedValue(new Uint8Array([1, 2, 3])),
   OfficeConversionError: OfficeConversionErrorMock,
   PDFEngineError: PDFEngineErrorMock,
   PDFEncryptedError: PDFEncryptedErrorMock,
@@ -160,6 +170,11 @@ describe('POST /api/office/export', () => {
     });
     // Default flatten step: opens, flattens and saves successfully.
     mockOpenDocument.mockResolvedValue(flattenHandle);
+    // Default layout-aware conversion: the fixed export is available.
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
     mockSaveDocument.mockResolvedValue(Buffer.from(fakePdfBytes()));
     // Re-import route to pick up fresh mocks
     const mod = await import('../route');
@@ -168,6 +183,67 @@ describe('POST /api/office/export', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  // ── Layout ────────────────────────────────────────────────────────────────
+
+  it('asks for the fixed layout by default', async () => {
+    mockPythonSuccess();
+    const res = await POST(buildRequest({ documentId: 'doc-1', format: 'docx' }));
+
+    expect(res.status).toBe(200);
+    expect(mockConvertPdfToOfficeWithLayout).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'docx',
+      'fixed',
+    );
+    expect(res.headers.get('X-Office-Layout')).toBe('fixed');
+  });
+
+  it('passes an explicit flowing layout through', async () => {
+    mockPythonSuccess();
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'flow',
+    });
+    const res = await POST(buildRequest({ documentId: 'doc-1', format: 'docx', layout: 'flow' }));
+
+    expect(res.status).toBe(200);
+    expect(mockConvertPdfToOfficeWithLayout).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'docx',
+      'flow',
+    );
+    expect(res.headers.get('X-Office-Layout')).toBe('flow');
+  });
+
+  it('reports the layout the engine really applied (fixed asked, flowing served)', async () => {
+    mockPythonSuccess();
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'flow',
+    });
+    const res = await POST(buildRequest({ documentId: 'doc-1', format: 'pptx' }));
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get('X-Office-Layout')).toBe('flow');
+  });
+
+  it('rejects an unknown layout with 400', async () => {
+    mockPythonSuccess();
+    const res = await POST(buildRequest({ documentId: 'doc-1', format: 'docx', layout: 'magic' }));
+
+    expect(res.status).toBe(400);
+    expect(mockConvertPdfToOfficeWithLayout).not.toHaveBeenCalled();
+  });
+
+  it('ignores the layout for a non-Office target', async () => {
+    mockPythonSuccess();
+    const res = await POST(buildRequest({ documentId: 'doc-1', format: 'markdown', layout: 'flow' }));
+
+    expect(res.status).toBe(200);
+    expect(mockConvertPdfToOfficeWithLayout).not.toHaveBeenCalled();
+    expect(res.headers.get('X-Office-Layout')).toBe('flow');
   });
 
   // ── Authentication ─────────────────────────────────────────────────────────
@@ -253,7 +329,10 @@ describe('POST /api/office/export', () => {
 
   it('returns 200 with docx Content-Type for format=docx', async () => {
     mockPythonSuccess();
-    mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
     const req = buildRequest({ documentId: 'abcdef12-rest', format: 'docx' });
     const res = await POST(req);
@@ -264,12 +343,19 @@ describe('POST /api/office/export', () => {
     );
     expect(res.headers.get('Content-Disposition')).toContain('attachment');
     expect(res.headers.get('Content-Disposition')).toContain('.docx');
-    expect(mockConvertPdfToOffice).toHaveBeenCalledWith(expect.any(Uint8Array), 'docx');
+    expect(mockConvertPdfToOfficeWithLayout).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'docx',
+      'fixed',
+    );
   });
 
   it('returns 200 with pptx Content-Type for format=pptx', async () => {
     mockPythonSuccess();
-    mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
     const req = buildRequest({ documentId: 'abcdef12-rest', format: 'pptx' });
     const res = await POST(req);
@@ -279,7 +365,11 @@ describe('POST /api/office/export', () => {
       'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     );
     expect(res.headers.get('Content-Disposition')).toContain('.pptx');
-    expect(mockConvertPdfToOffice).toHaveBeenCalledWith(expect.any(Uint8Array), 'pptx');
+    expect(mockConvertPdfToOfficeWithLayout).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'pptx',
+      'fixed',
+    );
   });
 
   it('returns 200 with xlsx Content-Type for format=xlsx', async () => {
@@ -299,7 +389,10 @@ describe('POST /api/office/export', () => {
 
   it('returns 200 with odt Content-Type for format=odt', async () => {
     mockPythonSuccess();
-    mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
     const req = buildRequest({ documentId: 'abcdef12-rest', format: 'odt' });
     const res = await POST(req);
@@ -307,12 +400,19 @@ describe('POST /api/office/export', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('application/vnd.oasis.opendocument.text');
     expect(res.headers.get('Content-Disposition')).toContain('.odt');
-    expect(mockConvertPdfToOffice).toHaveBeenCalledWith(expect.any(Uint8Array), 'odt');
+    expect(mockConvertPdfToOfficeWithLayout).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'odt',
+      'fixed',
+    );
   });
 
   it('returns 200 with odp Content-Type for format=odp', async () => {
     mockPythonSuccess();
-    mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
     const req = buildRequest({ documentId: 'abcdef12-rest', format: 'odp' });
     const res = await POST(req);
@@ -322,12 +422,19 @@ describe('POST /api/office/export', () => {
       'application/vnd.oasis.opendocument.presentation',
     );
     expect(res.headers.get('Content-Disposition')).toContain('.odp');
-    expect(mockConvertPdfToOffice).toHaveBeenCalledWith(expect.any(Uint8Array), 'odp');
+    expect(mockConvertPdfToOfficeWithLayout).toHaveBeenCalledWith(
+      expect.any(Uint8Array),
+      'odp',
+      'fixed',
+    );
   });
 
   it('uses first 8 chars of documentId in the filename', async () => {
     mockPythonSuccess();
-    mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+    mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
     const req = buildRequest({ documentId: '1234567890abcdef', format: 'docx' });
     const res = await POST(req);
@@ -342,7 +449,7 @@ describe('POST /api/office/export', () => {
 
   it('returns 422 when OfficeConversionError is thrown', async () => {
     mockPythonSuccess();
-    mockConvertPdfToOffice.mockRejectedValue(
+    mockConvertPdfToOfficeWithLayout.mockRejectedValue(
       new OfficeConversionErrorMock('conversion failed'),
     );
 
@@ -382,7 +489,7 @@ describe('POST /api/office/export', () => {
     // Nothing was opened, so nothing must be closed — and no degraded export
     // is attempted on the raw encrypted bytes.
     expect(mockCloseDocument).not.toHaveBeenCalled();
-    expect(mockConvertPdfToOffice).not.toHaveBeenCalled();
+    expect(mockConvertPdfToOfficeWithLayout).not.toHaveBeenCalled();
   });
 
   // ── WASM handle lifecycle (pre-conversion flatten step) ────────────────────
@@ -390,7 +497,10 @@ describe('POST /api/office/export', () => {
   describe('WASM handle lifecycle', () => {
     it('closes the flattened document after a successful export', async () => {
       mockPythonSuccess();
-      mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+      mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
       const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
       const res = await POST(req);
@@ -409,7 +519,10 @@ describe('POST /api/office/export', () => {
       mockFlattenForms.mockImplementation(() => {
         throw new Error('boom');
       });
-      mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+      mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
       const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
       const res = await POST(req);
@@ -421,7 +534,10 @@ describe('POST /api/office/export', () => {
     it('closes the flattened document even when saving it fails', async () => {
       mockPythonSuccess();
       mockSaveDocument.mockRejectedValue(new Error('boom'));
-      mockConvertPdfToOffice.mockResolvedValue(fakeOfficeBytes());
+      mockConvertPdfToOfficeWithLayout.mockResolvedValue({
+      bytes: fakeOfficeBytes(),
+      layout: 'fixed',
+    });
 
       const req = buildRequest({ documentId: 'doc-1', format: 'docx' });
       const res = await POST(req);
@@ -432,7 +548,7 @@ describe('POST /api/office/export', () => {
 
     it('closes the flattened document even when the conversion then fails', async () => {
       mockPythonSuccess();
-      mockConvertPdfToOffice.mockRejectedValue(
+      mockConvertPdfToOfficeWithLayout.mockRejectedValue(
         new OfficeConversionErrorMock('conversion failed'),
       );
 
