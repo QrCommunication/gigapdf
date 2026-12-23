@@ -859,6 +859,84 @@ def test_direct_share_wins_over_the_organisation_share(ged) -> None:
     ).status_code == 200
 
 
+def test_organisation_admin_level_grants_edit(ged) -> None:
+    """``access_level='admin'`` is honoured as an editing share.
+
+    The API only ever writes ``read``/``write``, but the column documents a
+    third level: an existing ``admin`` row must not silently degrade to
+    read-only.
+    """
+    doc_id = _org_doc(ged, access_level="admin", role="member")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}").status_code == 200
+    assert ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    ).status_code == 200
+
+
+def test_organisation_admin_level_does_not_bypass_the_role(ged) -> None:
+    """An ``admin`` share still needs the member to hold EDIT_DOCUMENTS."""
+    doc_id = _org_doc(ged, access_level="admin", role="viewer")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}").status_code == 200
+    assert ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    ).status_code == 403
+
+
+def test_organisation_unknown_access_level_grants_nothing(ged) -> None:
+    """An access level nobody produces must not fall back to read."""
+    doc_id = _org_doc(ged, access_level="owner", role="admin")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert _read_paths(ged, doc_id)["get"] == 403
+    assert ged.client.get(f"{SHARING_PREFIX}/shared-with-me").json()["data"]["documents"] == []
+
+
+def test_api_refuses_to_create_an_admin_share(ged) -> None:
+    """Only ``read`` and ``write`` can be created — ``admin`` is refused."""
+    doc_id = _org_doc(ged, access_level="read")
+    tenant_id = ged.scalar(
+        "SELECT tenant_id FROM tenant_documents WHERE document_id = :id", id=doc_id
+    )
+
+    ged.as_user(OWNER, OWNER_EMAIL)
+    response = ged.client.post(
+        f"/api/v1/tenant-documents/{tenant_id}/share",
+        json={"document_id": doc_id, "access_level": "admin"},
+    )
+    assert response.status_code == 400, response.text
+    assert ged.scalar(
+        "SELECT access_level FROM tenant_documents WHERE document_id = :id", id=doc_id
+    ) == "read"
+
+
+def test_can_access_endpoint_agrees_with_the_guard(ged) -> None:
+    """``/can-access`` must not disagree with what the guard applies."""
+    doc_id = _org_doc(ged, access_level="admin", role="member")
+    tenant_id = ged.scalar(
+        "SELECT tenant_id FROM tenant_documents WHERE document_id = :id", id=doc_id
+    )
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    payload = ged.client.get(
+        f"/api/v1/tenant-documents/{tenant_id}/can-access/{doc_id}"
+    ).json()["data"]
+
+    assert payload["has_access"] is True
+    assert payload["can_view"] is True
+    assert payload["can_edit"] is True
+    # …and the guard really grants it.
+    assert ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    ).status_code == 200
+
+
 def test_organisation_share_does_not_leak_into_search_or_listing(ged) -> None:
     """An organisation share stays out of the personal library and search."""
     _org_doc(ged, access_level="write")

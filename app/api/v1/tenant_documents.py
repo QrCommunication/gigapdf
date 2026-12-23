@@ -908,8 +908,14 @@ async def check_document_access(
                 meta=MetaInfo(request_id=get_request_id(), timestamp=now_utc()),
             )
 
-        can_view = has_permission(membership, TenantPermission.VIEW_DOCUMENTS)
-        can_edit = share.access_level == "write" and has_permission(
+        # Same rule as app.services.sharing.organization_access, which the
+        # access guard applies: `admin` is an editing level, and an unknown
+        # level grants nothing rather than falling back to read.
+        level = (share.access_level or "").strip().lower()
+        can_view = level in ("read", "write", "admin") and has_permission(
+            membership, TenantPermission.VIEW_DOCUMENTS
+        )
+        can_edit = level in ("write", "admin") and has_permission(
             membership, TenantPermission.EDIT_DOCUMENTS
         )
 

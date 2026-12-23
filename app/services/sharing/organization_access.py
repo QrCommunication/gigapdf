@@ -10,8 +10,10 @@ The rule is the one already served by ``GET /tenant-documents/{id}/can-access/
 
 * reading requires an ACTIVE membership in an ACTIVE organisation **and** the
   ``VIEW_DOCUMENTS`` permission;
-* editing additionally requires the share's ``access_level == "write"`` **and**
-  the ``EDIT_DOCUMENTS`` permission.
+* editing requires ``EDIT_DOCUMENTS`` on top of a share whose ``access_level``
+  is ``write`` **or** ``admin`` (the API only creates ``read``/``write``, but
+  an existing ``admin`` row is honoured rather than silently downgraded);
+* any other ``access_level`` grants nothing — no implicit read fallback.
 
 This module exists so the access guard, ``/sharing/shared-with-me`` and
 ``PermissionService.check_access`` cannot drift apart: they all call it.
@@ -58,15 +60,30 @@ class OrganizationShare:
     shared_at: datetime | None
 
 
+#: Share level → effective permission. ``admin`` is honoured as an editing
+#: share (it is documented on the column and can exist on a row written by an
+#: older version or by hand), but the API only ever creates ``read``/``write``.
+#: An unknown level grants NOTHING: falling back to "view" would hand read
+#: access to a row nobody meant to share.
+_ACCESS_LEVELS: dict[str, str] = {"read": "view", "write": "edit", "admin": "edit"}
+
+
 def _permission_for(membership: TenantMember, access_level: str) -> str | None:
-    """Effective permission of *membership* on a share of level *access_level*."""
+    """Effective permission of *membership* on a share of level *access_level*.
+
+    Returns ``"edit"``, ``"view"`` or ``None`` (no access). Reading needs
+    ``VIEW_DOCUMENTS``; editing additionally needs ``EDIT_DOCUMENTS``.
+    """
+    permission = _ACCESS_LEVELS.get((access_level or "").strip().lower())
+    if permission is None:
+        return None
     if not membership.has_permission(TenantPermission.VIEW_DOCUMENTS):
         return None
-    if access_level == "write" and membership.has_permission(
+    if permission == "edit" and not membership.has_permission(
         TenantPermission.EDIT_DOCUMENTS
     ):
-        return "edit"
-    return "view"
+        return "view"
+    return permission
 
 
 async def _active_memberships(
