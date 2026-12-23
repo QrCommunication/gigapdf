@@ -30,6 +30,16 @@ export interface OpenDocumentOptions {
 
 export interface SaveDocumentOptions {
   garbage?: 0 | 1 | 2 | 3 | 4;
+  /**
+   * Serialization mode:
+   *   - `true`      → object streams: non-stream objects are packed into
+   *     `/ObjStm` streams and the cross-reference is written as a `/XRef`
+   *     stream (ISO 32000-1 §7.5.7 / §7.5.8), every uncompressed stream being
+   *     Flate-compressed first. Smallest output.
+   *   - `false`     → plain serializer, streams left exactly as they are.
+   *   - `undefined` → Flate-compressed streams + subset embedded fonts, but a
+   *     CLASSIC cross-reference table (no object streams). Historical default.
+   */
   useObjectStreams?: boolean;
   updateMetadata?: boolean;
 }
@@ -121,20 +131,25 @@ export async function saveDocument(
   handle: PDFDocumentHandle,
   options: SaveDocumentOptions = {},
 ): Promise<Buffer> {
-  // `saveCompressed()` Flate-compresses every uncompressed stream and subsets
-  // embedded fonts, but writes a CLASSIC cross-reference table — it does NOT
-  // pack objects into object streams. The compact output (object streams + a
-  // cross-reference stream) comes from `_doc.saveOptimized({ objectStreams: true,
-  // xrefStreams: true })`, which is what a caller wanting the smallest file
-  // should reach for. `save` is the plain serializer, used when the caller opts
-  // out of compression entirely.
-  //
-  // NOTE: `useObjectStreams` is currently a misnomer — it selects
-  // `saveCompressed()` over `save()`, not object streams.
+  // Three serializations, selected by `useObjectStreams`:
+  //   true      → `_doc.saveOptimized({ objectStreams: true, xrefStreams: true })`
+  //               packs non-stream objects into `/ObjStm` object streams and
+  //               writes a `/XRef` cross-reference stream (ISO 32000-1
+  //               §7.5.7 / §7.5.8), after Flate-compressing every uncompressed
+  //               stream and subsetting embedded fonts — the most compact output.
+  //   false     → `_doc.save()`, the plain serializer: streams are written as
+  //               they are, no compression pass at all.
+  //   undefined → `_doc.saveCompressed()`: Flate-compresses every uncompressed
+  //               stream and subsets embedded fonts, but writes a CLASSIC
+  //               cross-reference table — no object streams. This is the
+  //               historical default, kept so that every caller that does not
+  //               pass the option keeps byte-identical output.
   const bytes =
-    options.useObjectStreams === false
-      ? handle._doc.save()
-      : handle._doc.saveCompressed();
+    options.useObjectStreams === true
+      ? handle._doc.saveOptimized({ objectStreams: true, xrefStreams: true })
+      : options.useObjectStreams === false
+        ? handle._doc.save()
+        : handle._doc.saveCompressed();
   dirtyMap.set(handle._doc, false);
   return Buffer.from(bytes);
 }

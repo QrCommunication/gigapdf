@@ -77,6 +77,12 @@ interface OpenPdfResult {
  */
 interface SavePdfOptions {
   garbage?: 0 | 1 | 2 | 3 | 4;
+  /**
+   * `true` → objects packed into `/ObjStm` object streams with a `/XRef`
+   * cross-reference stream; `false` → plain, uncompressed serialization;
+   * omitted → Flate-compressed streams with a classic cross-reference table
+   * (what `/api/pdf/save` returns when the field is not sent).
+   */
   useObjectStreams?: boolean;
 }
 

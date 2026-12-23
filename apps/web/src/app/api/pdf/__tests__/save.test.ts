@@ -152,6 +152,19 @@ describe('POST /api/pdf/save', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('application/pdf');
     expect(await bodyStartsWithPdf(res)).toBe(true);
+    // No `useObjectStreams` forwarded: the engine default (Flate + classic xref)
+    // is what this route has always returned when the field is absent.
+    expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, { garbage: 0 });
+  });
+
+  it('forwards an explicit useObjectStreams=true', async () => {
+    const res = await savePOST(
+      makeRequest([
+        { key: 'file', value: pdfFile() },
+        { key: 'useObjectStreams', value: 'true' },
+      ]),
+    );
+    expect(res.status).toBe(200);
     expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, {
       garbage: 0,
       useObjectStreams: true,

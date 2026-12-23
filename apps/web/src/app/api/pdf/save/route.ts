@@ -8,7 +8,11 @@
  * Form fields:
  *   file              — PDF file (required)
  *   garbage           — 0-4, compaction level (default 0)
- *   useObjectStreams   — "true" | "false" (default true)
+ *   useObjectStreams   — "true" | "false" (optional, forwarded only when present:
+ *                        omitted → Flate-compressed streams + classic xref table;
+ *                        "true"  → objects packed into `/ObjStm` object streams
+ *                                  with a `/XRef` cross-reference stream;
+ *                        "false" → plain, uncompressed serialization)
  */
 
 import { NextResponse } from 'next/server';
@@ -37,10 +41,18 @@ export async function POST(request: Request): Promise<Response> {
 
     const garbageRaw = formData.get('garbage');
     const garbage = garbageRaw !== null ? (Number(garbageRaw) as 0 | 1 | 2 | 3 | 4) : 0;
-    const useObjectStreams = formData.get('useObjectStreams') !== 'false';
+    // Only forwarded when the client sends it: an absent field keeps the engine
+    // default (Flate + classic xref), i.e. exactly what this route returned
+    // before `useObjectStreams: true` started meaning object streams.
+    const useObjectStreamsRaw = formData.get('useObjectStreams');
 
     handle = await openDocument(buffer);
-    const savedBytes = await saveDocument(handle, { garbage, useObjectStreams });
+    const savedBytes = await saveDocument(handle, {
+      garbage,
+      ...(useObjectStreamsRaw !== null
+        ? { useObjectStreams: useObjectStreamsRaw !== 'false' }
+        : {}),
+    });
 
     return new Response(new Uint8Array(savedBytes), {
       status: 200,

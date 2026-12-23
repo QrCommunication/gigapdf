@@ -1,9 +1,18 @@
 /**
- * Save optimizer — re-serialises a PDF with every stream Flate-compressed via
- * the WASM engine (`@qrcommunication/gigapdf-lib`).
+ * Save optimizer — re-serialises a PDF through the WASM engine
+ * (`@qrcommunication/gigapdf-lib`) with `GigaPdfDoc.saveCompressed()`.
  *
- * Native recompression pass (dedupe + drop unreferenced objects, re-deflate
- * streams). Linearization (fast web view) is not performed by the engine; the
+ * What it actually does: it re-opens the bytes, subsets embedded fonts and
+ * Flate-compresses every stream longer than 64 bytes that carries no `/Filter`
+ * yet (a stream is only replaced when compression actually shrinks it), then
+ * writes a CLASSIC cross-reference table. It does NOT deduplicate objects, does
+ * NOT drop unreferenced objects and does NOT pack objects into object streams:
+ * the whole object map is written back as-is, only renumbered 1..N (any
+ * pre-existing `/ObjStm` / `/XRef` stream of the input is dropped and rewritten
+ * by the serializer). Any engine failure is caught, logged as a warning, and the
+ * input bytes are returned untouched (`optimized: false`).
+ *
+ * Linearization (fast web view) is not performed by the engine; the
  * `linearize` option is kept for signature compatibility but ignored.
  */
 
