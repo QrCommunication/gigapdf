@@ -18,7 +18,6 @@ from __future__ import annotations
 from tests.integration.api.ged_audit_env import (
     PDF_BYTES_V2,
     PNG_BYTES,
-    SHARING_PREFIX,
     STORAGE_PREFIX,
 )
 
@@ -37,6 +36,26 @@ def test_import_indexes_name_and_extracted_text(ged) -> None:
     assert ged.search_ids("Contrat") == [doc["stored_document_id"]]
     assert ged.search_ids("resiliation") == [doc["stored_document_id"]]
     # A word that is in neither the name nor the text is not a match.
+    assert ged.search_ids("avenant") == []
+
+
+def test_search_ignores_accents(ged) -> None:
+    """« resiliation » must find « résiliation » — in the content AND the name.
+
+    The full-text index folds accents on both sides (stored material and
+    query), so a user who types without accents still finds the document.
+    """
+    ged.as_user(OWNER)
+    doc = ged.upload("Résumé.pdf", extracted_text="clause de résiliation anticipée")
+    doc_id = doc["stored_document_id"]
+
+    assert ged.search_ids("resiliation") == [doc_id]
+    assert ged.search_ids("résiliation") == [doc_id]
+    assert ged.search_ids("RÉSILIATION") == [doc_id]
+    # The name goes through the substring match, folded the same way.
+    assert ged.search_ids("resume") == [doc_id]
+    assert ged.search_ids("Résumé") == [doc_id]
+    # …and folding must not invent matches.
     assert ged.search_ids("avenant") == []
 
 
@@ -195,8 +214,7 @@ def test_permanently_deleted_document_is_gone_from_search(ged) -> None:
 def test_search_never_returns_another_users_document(ged) -> None:
     """Full-text and semantic search are scoped to the caller's own documents."""
     ged.as_user(OWNER)
-    doc = ged.upload("Secret.pdf", extracted_text="code nucleaire confidentiel")
-    doc_id = doc["stored_document_id"]
+    ged.upload("Secret.pdf", extracted_text="code nucleaire confidentiel")
 
     ged.as_user(OTHER)
     assert ged.search_ids("nucleaire") == []
@@ -208,8 +226,7 @@ def test_search_never_returns_another_users_document(ged) -> None:
 def test_search_does_not_leak_a_shared_document_to_a_stranger(ged) -> None:
     """Being shared a document does not make it appear in a stranger's search."""
     ged.as_user(OWNER)
-    doc = ged.upload("Partage.pdf", extracted_text="document partage")
-    doc_id = doc["stored_document_id"]
+    ged.upload("Partage.pdf", extracted_text="document partage")
 
     ged.as_user(OTHER, email="other@example.com")
     assert ged.search_ids("partage") == []
@@ -352,6 +369,35 @@ def test_search_excludes_trashed_but_trash_listing_still_searches(ged) -> None:
 
     ged.as_user(OTHER)
     assert ged.search_ids("supprime", trashed="true") == []
+
+
+def test_semantic_search_drops_irrelevant_blocks(ged) -> None:
+    """A query with nothing to do with the corpus must return nothing.
+
+    Cosine similarity is always defined, so without a relevance floor every
+    block of the user's documents came back — an unrelated query returned
+    arbitrary blocks with a score around 0.
+    """
+    ged.as_user(OWNER)
+    doc = ged.upload("Facture.pdf", extracted_text="FACTURE N 2026-0042 total 1250 euros")
+    doc_id = doc["stored_document_id"]
+
+    relevant = ged.semantic("facture")
+    assert [hit["document_id"] for hit in relevant["results"]] == [doc_id]
+    assert relevant["results"][0]["score"] >= relevant["min_score"]
+
+    noise = ged.semantic("recette de tarte aux pommes")
+    assert noise["results"] == []
+    assert noise["count"] == 0
+
+
+def test_semantic_search_reports_its_relevance_floor(ged) -> None:
+    """The floor is part of the contract: the client can filter on it."""
+    ged.as_user(OWNER)
+    ged.upload("Facture.pdf", extracted_text="FACTURE N 2026-0042")
+
+    payload = ged.semantic("facture")
+    assert payload["min_score"] == 0.25
 
 
 def test_semantic_search_limit_is_honoured(ged) -> None:

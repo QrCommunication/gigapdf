@@ -33,6 +33,8 @@ from app.middleware.error_handler import (
 from app.middleware.rate_limiter import RateLimitDep
 from app.middleware.request_id import get_request_id
 from app.models.database import (
+    ACCENTED_LETTERS,
+    UNACCENTED_LETTERS,
     DocumentLayers,
     DocumentVersion,
     Folder,
@@ -93,6 +95,20 @@ _EMBED_BATCH_SIZE = 128  # texts per fastembed batch
 # PostgreSQL text-search configuration: 'simple' (no stemming) because the
 # stored content is multilingual.
 _TSQUERY_CONFIG = literal_column("'simple'")
+
+
+def _fold_accents(expression):
+    """Fold case and accents exactly like the generated ``search_vector``.
+
+    The stored material is folded by the column's own expression
+    (:data:`app.models.database.SEARCH_VECTOR_EXPRESSION`); the query has to be
+    folded the same way or an unaccented search would never match. Both sides
+    use PostgreSQL's ``translate`` with the same character pair, so there is a
+    single implementation of the folding.
+    """
+    return func.translate(
+        func.lower(expression), ACCENTED_LETTERS, UNACCENTED_LETTERS
+    )
 
 
 def _normalize_tags(raw_tags: list[str]) -> list[str]:
@@ -1230,13 +1246,15 @@ async def list_stored_documents(
                 base_query = base_query.where(StoredDocument.folder_id.is_(None))
 
     # Search: name substring OR full-text match on the generated tsvector
-    # (name + extracted_text, 'simple' config — multilingual content).
+    # (name + extracted_text, 'simple' config — multilingual content). Both
+    # sides fold case + accents (see _fold_accents), so "resiliation" finds
+    # "résiliation".
     if search:
         base_query = base_query.where(
             or_(
-                StoredDocument.name.ilike(f"%{search}%"),
+                _fold_accents(StoredDocument.name).like(_fold_accents(f"%{search}%")),
                 StoredDocument.search_vector.bool_op("@@")(
-                    func.websearch_to_tsquery(_TSQUERY_CONFIG, search)
+                    func.websearch_to_tsquery(_TSQUERY_CONFIG, _fold_accents(search))
                 ),
             )
         )

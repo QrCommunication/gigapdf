@@ -39,6 +39,41 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, rela
 EMBEDDING_DIMENSION = 384
 
 
+# Accent folding for full-text search.
+#
+# The SAME pair of strings is applied to the stored material (the generated
+# ``search_vector`` column below) and to the query (app/api/v1/storage.py): if
+# the two ever diverge, an unaccented query stops matching. Both sides use
+# PostgreSQL's ``translate`` — an IMMUTABLE built-in, so it is allowed in a
+# generated column and needs no extension.
+#
+# Coverage: Latin-1 / Latin Extended-A letters (FR, EN, ES, PT, IT, DE…). A
+# full Unicode fold would need the ``unaccent`` extension; migration
+# 031_ged_accent_insensitive_search documents why the built-in was preferred.
+_ACCENT_FOLD: dict[str, str] = {
+    "à": "a", "â": "a", "ä": "a", "á": "a", "ã": "a", "å": "a",
+    "ç": "c",
+    "è": "e", "é": "e", "ê": "e", "ë": "e",
+    "ì": "i", "í": "i", "î": "i", "ï": "i",
+    "ñ": "n",
+    "ò": "o", "ó": "o", "ô": "o", "ö": "o", "õ": "o",
+    "ù": "u", "ú": "u", "û": "u", "ü": "u",
+    "ý": "y", "ÿ": "y",
+}
+#: Characters folded by the search index, in the order ``translate`` maps them.
+ACCENTED_LETTERS = "".join(_ACCENT_FOLD)
+#: Their unaccented counterpart — same length, aligned position by position.
+UNACCENTED_LETTERS = "".join(_ACCENT_FOLD.values())
+
+# Expression of the generated ``search_vector`` column. Case is folded by
+# ``lower()`` (the 'simple' config would do it too) and accents by
+# ``translate()``, so "resiliation" matches "résiliation".
+SEARCH_VECTOR_EXPRESSION = (
+    "to_tsvector('simple', translate(lower("
+    "coalesce(name, '') || ' ' || coalesce(extracted_text, '')), "
+    f"'{ACCENTED_LETTERS}', '{UNACCENTED_LETTERS}'))"
+)
+
 
 def _db_cascaded_backref(name: str):
     """Backref for a child whose FK to stored_documents is ON DELETE CASCADE.
@@ -120,10 +155,7 @@ class StoredDocument(Base):
     # never written by the application (Computed excludes it from INSERT/UPDATE).
     search_vector: Mapped[str | None] = mapped_column(
         TSVECTOR,
-        Computed(
-            "to_tsvector('simple', coalesce(name, '') || ' ' || coalesce(extracted_text, ''))",
-            persisted=True,
-        ),
+        Computed(SEARCH_VECTOR_EXPRESSION, persisted=True),
         nullable=True,
         deferred=True,
     )

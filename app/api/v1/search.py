@@ -34,6 +34,20 @@ _SNIPPET_MAX_CHARS = 280
 # Hard cap on the requested result count.
 _MAX_LIMIT = 100
 
+# Relevance floor, expressed as a cosine **similarity** (score = 1 - distance).
+#
+# Cosine similarity is defined for every pair of vectors, so without a floor
+# every indexed block came back — an unrelated query returned arbitrary blocks
+# with a score around 0. The value is measured, not guessed: with the model in
+# use (paraphrase-multilingual-MiniLM-L12-v2, L2-normalised) and 15 relevant
+# query/passage pairs against 15 same-domain but unrelated pairs plus a
+# completely unrelated query, 0.25 is the highest floor that keeps **every**
+# relevant pair (weakest: 0.260) while dropping every unrelated one (strongest
+# unrelated: 0.101; strongest same-domain mismatch: 0.549, which is genuinely
+# adjacent content). ``scripts/measure_semantic_threshold.py`` re-measures it —
+# re-run it if the embedding model changes.
+_MIN_SIMILARITY = 0.25
+
 
 class SemanticSearchRequest(BaseModel):
     """Request body for semantic search."""
@@ -64,6 +78,10 @@ OCR blocks were indexed (`POST /api/v1/storage/documents/{id}/ocr-blocks`).
 Results are ranked by cosine similarity and scoped to documents **owned** by the
 caller (trashed documents excluded). Each match carries the document, page and
 bounding box so the UI can jump straight to the location.
+
+Only blocks whose similarity reaches the relevance floor are returned: a
+query that has nothing to do with the corpus returns an empty result set
+instead of arbitrary blocks scored ~0. The floor is reported as `min_score`.
 
 If the embedding model is unavailable, an empty result set is returned (HTTP 200).
 
@@ -109,6 +127,7 @@ async def semantic_search(
                 StoredDocument.owner_id == user.user_id,  # IDOR guard
                 ~StoredDocument.is_deleted,
                 OcrBlock.embedding.is_not(None),
+                distance <= 1.0 - _MIN_SIMILARITY,  # relevance floor
             )
             .order_by(distance)
             .limit(request.limit)
@@ -138,6 +157,7 @@ async def semantic_search(
             "query": request.query,
             "results": results,
             "count": len(results),
+            "min_score": _MIN_SIMILARITY,
             "semantic_search_available": query_vector is not None,
         },
         meta=MetaInfo(
