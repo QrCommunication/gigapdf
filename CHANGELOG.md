@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.217**; they were written as they
+> The entries below cover **1.28.197 → 1.28.218**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -26,6 +26,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connexion Google »**. `POST /api/auth/check-email` gives the forms the same
   answer before they submit (never any account data, rate limited to 12 per
   minute per IP so it cannot be used to harvest a list). 10 route tests.
+
+### Fixed
+
+- **A sign-up is no longer a dead end when the mail provider refuses the
+  message.** The verification link only ever existed inside the outgoing mail:
+  the mailer reports a provider failure by returning `false`, the auth callback
+  ignored it, the API answered 200 and the page promised an e-mail — leaving an
+  account that `requireEmailVerification` refuses to ever let in. The token is
+  now stored before the send is attempted, the response says whether the mail
+  really went out, and the page tells the truth instead of promising one. The
+  link stays usable, and a failed resend answers 400 instead of pretending.
+  24 tests, including the real chain on a real Postgres.
 
 ### Changed
 

@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.218",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "Signing up no longer leaves you stuck when the confirmation e-mail cannot be sent: the activation link is kept, and the page tells you what really happened instead of promising a message that never arrives.",
+      },
+    ],
+  },
+  {
     version: "1.28.217",
     date: "2026-12-23",
     type: "minor",
