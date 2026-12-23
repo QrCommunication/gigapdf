@@ -528,8 +528,10 @@ describe("makeEditableOcrPdf — visible patch + text wiring (mocked)", () => {
       rgba[i * 4 + 3] = 255;
     }
     for (const word of words) {
-      for (let y = word.y; y < word.y + word.h; y++) {
-        for (let x = word.x; x < word.x + word.w; x++) {
+      // Glyph-like strokes: a solid block filling the word box is a graphic zone
+      // (the patch safety gates refuse it), a real text line is not.
+      for (let x = word.x + 4; x < word.x + word.w - 4; x += 12) {
+        for (let y = word.y + 3; y < word.y + word.h - 3; y++) {
           const index = (y * 1200 + x) * 4;
           rgba[index] = 0;
           rgba[index + 1] = 0;
@@ -650,8 +652,11 @@ describe("makeEditableOcrPdf — visible patch + text wiring (mocked)", () => {
 
   it("uses conservative non-ASCII advances so Cyrillic runs cannot overflow their patches", async () => {
     const calls: string[] = [];
+    // The box is wide enough for the conservative advance to bind only mildly
+    // (ratio ≥ MIN_REPLACEMENT_SIZE_RATIO); a run that would have to shrink far
+    // below the scanned glyphs is refused instead — see the safety suite.
     const words = [
-      { text: "шшшш", x: 50, y: 50, w: 20, h: 20, confidence: 0.9, model: "cyrillic" },
+      { text: "шшшш", x: 50, y: 50, w: 80, h: 20, confidence: 0.9, model: "cyrillic" },
     ];
     const doc = makeMockDoc({ calls, words });
     mockPipeline(doc, words);
@@ -660,13 +665,15 @@ describe("makeEditableOcrPdf — visible patch + text wiring (mocked)", () => {
     const result = await makeEditableOcrPdf(new Uint8Array([0]), { dpi: 144 });
 
     expect(result.status).toBe("ok");
-    const expected = ocrWordToVisiblePlacement({ left: 50, top: 50, width: 20, height: 20 }, ctx, {
+    const expected = ocrWordToVisiblePlacement({ left: 50, top: 50, width: 80, height: 20 }, ctx, {
       ascentRatio: ASC,
       descentRatio: DESC,
       runWidthPerPt: 4.8,
     });
     const size = doc.addText.mock.calls[0]![3] as number;
     expect(size).toBeCloseTo(expected.fontSize, 5);
+    // The conservative advance binds (the AFM mock would not shrink at all).
+    expect(size).toBeLessThan(20 / EM);
   });
 
   it("rolls back instead of patching a sub-point word without drawing it", async () => {

@@ -22,6 +22,7 @@
 import { getEngine } from '../wasm';
 import { getOcrWords } from '../ocr-engine';
 import { engineLogger } from '../utils/logger';
+import { renderPageForOcr } from './ocr-searchable';
 import type { OcrWordBox, PdfPlacementContext } from './ocr-searchable';
 
 /** One OCR block: text + bounding box in PDF points (bottom-left origin, y up). */
@@ -52,16 +53,6 @@ export interface ExtractOcrBlocksResult {
   blocks: OcrBlock[];
   /** Number of pages that went through OCR. */
   pagesProcessed: number;
-}
-
-/** Normalise a rotation angle to 0|90|180|270. */
-function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
-  const wrapped = (((Math.round(angle / 90) * 90) % 360) + 360) % 360;
-  return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as
-    | 0
-    | 90
-    | 180
-    | 270;
 }
 
 /**
@@ -318,23 +309,19 @@ export async function extractOcrBlocks(
 
     for (const pageNumber of targetPages) {
       const info = doc.pageInfo(pageNumber);
-      const rotation = normalizeRotation(info.rotation);
 
-      // The engine rasterises POST-rotation, so the image axes follow the
-      // displayed page. Reconstruct the rasterised image dimensions.
-      const displayedW = rotation === 90 || rotation === 270 ? info.height : info.width;
-      const displayedH = rotation === 90 || rotation === 270 ? info.width : info.height;
+      // Rasterise in the DISPLAYED frame (the engine renders the unrotated
+      // `/MediaBox`), so the boxes below are displayed-frame pixels.
+      const rendered = renderPageForOcr(giga, doc, pageNumber, scale);
       const ctx: PdfPlacementContext = {
-        imageWidth: Math.round(displayedW * scale),
-        imageHeight: Math.round(displayedH * scale),
+        imageWidth: rendered.width,
+        imageHeight: rendered.height,
         pageWidth: info.width,
         pageHeight: info.height,
-        rotation,
+        rotation: rendered.rotation,
       };
 
-      // Rasterise to PNG (main engine, POST-rotation) then recognise host-side.
-      const png = doc.renderPage(pageNumber, scale);
-      const words: EngineOcrWord[] = await getOcrWords(png);
+      const words: EngineOcrWord[] = await getOcrWords(rendered.png);
       pagesProcessed += 1;
 
       const pageBlocks =

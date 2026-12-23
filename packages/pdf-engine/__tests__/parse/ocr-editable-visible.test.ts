@@ -71,7 +71,11 @@ async function buildScan(words: NativeOcrWord[], formRule = false): Promise<Uint
       { left: w.x, top: w.y, width: w.w, height: w.h } as OcrWordBox,
       ctx
     );
-    seed.addRectangle(2, box.x, box.y, box.w, box.h, null, 0x000000, 0, 1);
+    // Glyph-like strokes rather than one solid block: a solid block is a graphic
+    // zone, which the patch safety gates refuse (D5).
+    for (let x = box.x + 3; x < box.x + box.w - 2; x += 10) {
+      seed.addRectangle(2, x, box.y + 3, 2, box.h - 6, null, 0x000000, 0, 1);
+    }
   }
   const png = seed.renderPage(2, 2);
   seed.close();
@@ -222,15 +226,15 @@ describe("makeEditableOcrPdf — real-engine visible text", () => {
     expect(bluePixels).toBeGreaterThan(20);
   }, 120_000);
 
-  it("shrinks a too-wide run to fit the word bbox width (no horizontal overflow) — finding (2)", async () => {
-    // 10 'W' glyphs in a narrow 120 px (60 pt) box: at the vertical-fit size the
-    // run would be ~200 pt wide and overflow the patch. The visible placement must
-    // shrink the font so the advance fits 60 pt.
-    const narrow: NativeOcrWord[] = [
-      { text: "WWWWWWWWWW", x: 200, y: 200, w: 120, h: 48, confidence: 0.9, model: "latin" },
+  it("shrinks a mildly too-wide run to fit the word bbox width (no horizontal overflow)", async () => {
+    // 10 'W' glyphs in a 380 px (190 pt) box: at the vertical-fit size the run
+    // would be ~203 pt wide, so the visible placement shrinks the font until the
+    // advance fits — while staying above MIN_REPLACEMENT_SIZE_RATIO.
+    const wide: NativeOcrWord[] = [
+      { text: "WWWWWWWWWW", x: 200, y: 200, w: 380, h: 48, confidence: 0.9, model: "latin" },
     ];
-    vi.mocked(getOcrWords).mockResolvedValue(narrow);
-    const scanBytes = await buildScan(narrow);
+    vi.mocked(getOcrWords).mockResolvedValue(wide);
+    const scanBytes = await buildScan(wide);
 
     const result = await makeEditableOcrPdf(scanBytes, { dpi: 144 });
     expect(result.status).toBe("ok");
@@ -241,11 +245,29 @@ describe("makeEditableOcrPdf — real-engine visible text", () => {
     const el = out.textElements(1).find((e) => e.text === "WWWWWWWWWW");
     expect(el).toBeDefined();
     expect(el!.renderingMode).toBe(0);
-    const wPt = 120 * 0.5; // 60 pt
+    const wPt = 380 * 0.5; // 190 pt
     // The run advance fits the bbox width (engine width == helveticaWidth, exact).
     expect(el!.width).toBeLessThanOrEqual(wPt + 1);
     // Shrunk below the vertical-fit size (24 / EM ≈ 21.48).
     expect(el!.fontSize).toBeLessThan(24 / EM - 1);
     out.close();
+  }, 120_000);
+
+  it("refuses a run that could only be drawn far smaller than the scanned glyphs", async () => {
+    // 10 'W' glyphs in a narrow 120 px (60 pt) box: at the vertical-fit size the
+    // run would be ~203 pt wide, so fitting it would draw the replacement at ~30 %
+    // of the scanned glyph height — visibly smaller than the text it replaces.
+    // The line is left as scanned pixels instead of being damaged.
+    const narrow: NativeOcrWord[] = [
+      { text: "WWWWWWWWWW", x: 200, y: 200, w: 120, h: 48, confidence: 0.9, model: "latin" },
+    ];
+    vi.mocked(getOcrWords).mockResolvedValue(narrow);
+    const scanBytes = await buildScan(narrow);
+
+    const result = await makeEditableOcrPdf(scanBytes, { dpi: 144 });
+    expect(result.status).toBe("noop");
+    expect(result.wordsAdded).toBe(0);
+    expect(result.masksAdded).toBe(0);
+    expect(result.linesSkipped).toBe(1);
   }, 120_000);
 });

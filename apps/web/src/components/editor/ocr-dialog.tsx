@@ -132,6 +132,11 @@ export function OcrDialog({
   // textuelles) : le blob renvoyé est inchangé — erreur affichée dans le dialog,
   // sans appliquer ni fermer.
   const [binaryNoText, setBinaryNoText] = useState(false);
+  // Lignes reconnues mais laissées en pixels scannés parce qu'aucun patch n'a pu
+  // être écrit sans abîmer la page (tampon, signature, zone graphique, résidu
+  // d'encre). Un résultat à 0 mot avec ce compteur > 0 n'est pas « aucun texte
+  // reconnu » : le message doit le dire.
+  const [binarySkippedLines, setBinarySkippedLines] = useState(0);
 
   const [binaryProgress, setBinaryProgress] = useState<{ completed: number; total: number } | null>(null);
 
@@ -163,6 +168,7 @@ export function OcrDialog({
       makeSearchable.reset();
       makeEditable.reset();
       setBinaryNoText(false);
+      setBinarySkippedLines(0);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -195,6 +201,7 @@ export function OcrDialog({
 
     if (isBinaryMode) {
       setBinaryNoText(false);
+      setBinarySkippedLines(0);
       // Restrict the OCR engine to the chosen writing system's bundled model(s).
       const scripts = SCRIPTS_FOR_CHOICE[script];
       // Handwriting recognition is Latin-only — never send it for other scripts.
@@ -234,6 +241,7 @@ export function OcrDialog({
       // l'appliquer/le télécharger comme un succès — le dialog reste ouvert avec
       // une erreur honnête (même garde que useAutoOcr), quel que soit le mode binaire.
       if (isBinaryMode && result.wordsAdded <= 0) {
+        setBinarySkippedLines(result.linesSkipped ?? 0);
         setBinaryNoText(true);
         return;
       }
@@ -362,6 +370,7 @@ export function OcrDialog({
                       onChange={() => {
                         setOutputMode(option.value);
                         setBinaryNoText(false);
+                        setBinarySkippedLines(0);
                       }}
                       className="accent-primary mt-0.5"
                     />
@@ -539,9 +548,11 @@ export function OcrDialog({
           )}
           {binaryNoText && (
             <p className="text-destructive text-sm" role="alert">
-              {outputMode === "searchable"
-                ? "L'OCR n'a produit aucun texte cherchable (0 mot ajouté) — le document est inchangé. Essayez un autre script ou une qualité (DPI) supérieure."
-                : "L'OCR n'a produit aucun texte éditable (0 mot ajouté) — le document est inchangé. Essayez un autre script ou une qualité (DPI) supérieure."}
+              {binarySkippedLines > 0
+                ? `L'OCR a reconnu ${binarySkippedLines} ligne(s) mais aucune n'a pu être rendue éditable sans abîmer la page (tampon, signature, zone graphique, résidu d'encre) — le document est inchangé.`
+                : outputMode === "searchable"
+                  ? "L'OCR n'a produit aucun texte cherchable (0 mot ajouté) — le document est inchangé. Essayez un autre script ou une qualité (DPI) supérieure."
+                  : "L'OCR n'a produit aucun texte éditable (0 mot ajouté) — le document est inchangé. Essayez un autre script ou une qualité (DPI) supérieure."}
             </p>
           )}
           {ocr.data && (

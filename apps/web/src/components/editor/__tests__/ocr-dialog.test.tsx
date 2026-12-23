@@ -108,6 +108,36 @@ describe("OcrDialog — editable avec wordsAdded = 0 (blob inchangé)", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
+  it("annonce les lignes laissées en pixels quand AUCUNE n'a pu être rendue éditable sans risque", async () => {
+    // 0 mot ajouté + linesSkipped > 0 : le texte a bien été reconnu, mais aucun
+    // patch n'a pu être écrit sans abîmer la page (tampon, signature, zone
+    // graphique, résidu d'encre). Le message ne doit pas dire « aucun texte ».
+    mockMakeEditable.mockResolvedValue({
+      blob: unchangedBlob,
+      pagesProcessed: 1,
+      wordsAdded: 0,
+      masksAdded: 0,
+      linesSkipped: 4,
+    });
+    const props = baseProps({ onApplied: vi.fn() });
+    render(<OcrDialog {...props} />);
+
+    selectModeAndSubmit("editable", "editableButton");
+
+    await waitFor(() => {
+      expect(mockMakeEditable).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText(/aucune n'a pu être rendue éditable sans abîmer la page/i),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/aucun texte éditable/i)).not.toBeInTheDocument();
+    expect(props.onApplied).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
   it("ne télécharge PAS le blob et ne ferme PAS le dialog sans onApplied (fallback download)", async () => {
     const props = baseProps();
     render(<OcrDialog {...props} />);

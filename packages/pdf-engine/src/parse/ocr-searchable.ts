@@ -6,10 +6,11 @@
  * Strategy (ocrmypdf-style, fully offline via the WASM engine):
  *   1. Detect pages WITHOUT extractable text via the engine's structured text
  *      (`extractPlainText`). `force: true` processes every page.
- *   2. Rasterise the page to a PNG with the main engine (`renderPage`,
- *      POST-rotation) and send the bitmap to the host OCR microservice, which
- *      returns recognized word boxes in PIXELS (top-left origin, y down). The
- *      requested writing systems pick the forced recognizer (`X-Ocr-Model`).
+ *   2. Rasterise the page to a PNG in the DISPLAYED frame (`renderPageForOcr` —
+ *      the engine renders the UNROTATED `/MediaBox`, so a `/Rotate`d page is
+ *      rotated losslessly first) and send the bitmap to the host OCR microservice,
+ *      which returns recognized word boxes in PIXELS (top-left origin, y down).
+ *      The requested writing systems pick the forced recognizer (`X-Ocr-Model`).
  *   4. Convert each word bbox from image pixels to PDF user space (bottom-left
  *      origin, y up), honouring /Rotate.
  *   5. Add each word via the WASM engine `addTextLayer` (text render mode 3 —
@@ -116,7 +117,11 @@ export interface PdfPlacementContext {
   pageWidth: number;
   /** Page height in PDF points (user space, UNrotated MediaBox). */
   pageHeight: number;
-  /** Page /Rotate flag. The rendered image shows the page POST-rotation. */
+  /**
+   * Page /Rotate flag. The raster described by `imageWidth`/`imageHeight` must
+   * show the page AS DISPLAYED (`/Rotate` applied) — {@link renderPageForOcr}
+   * guarantees it.
+   */
   rotation: 0 | 90 | 180 | 270;
 }
 
@@ -137,8 +142,9 @@ export interface PdfWordPlacement {
  * y up), accounting for the page /Rotate flag.
  *
  * scale = displayedPageWidthPt / imageWidthPx, where the displayed width is
- * pageHeight for /Rotate 90|270 (the engine rasterises POST-rotation, so the
- * image axes follow the displayed page, not the user-space MediaBox).
+ * pageHeight for /Rotate 90|270: the raster shows the page AS DISPLAYED, so the
+ * image axes follow the displayed page, not the user-space MediaBox. The engine
+ * renders the UNROTATED frame, so callers must go through {@link renderPageForOcr}.
  *
  * The baseline is anchored at the BOTTOM of the word bbox — close enough
  * for an invisible layer whose only job is search/selection geometry.
@@ -278,6 +284,186 @@ function normalizeRotation(angle: number): 0 | 90 | 180 | 270 {
   return (wrapped === 90 || wrapped === 180 || wrapped === 270 ? wrapped : 0) as 0 | 90 | 180 | 270;
 }
 
+// ── Render frame ─────────────────────────────────────────────────────────────
+//
+// The OCR geometry below maps word boxes from the raster the recognizer saw to
+// PDF user space, and every mapping assumes the raster shows the page AS
+// DISPLAYED (`/Rotate` applied). The engine's `renderPage` does NOT do that: it
+// rasterises the UNROTATED `/MediaBox` frame, so on a `/Rotate 90` page the boxes
+// came back in a frame the mapping did not expect and the layer landed beside the
+// text it was supposed to cover (measured: median 404 pt away, 0 % of runs within
+// 10 pt of their ink).
+//
+// The frame is therefore DETECTED from the raster dimensions and the raster is
+// rotated (losslessly — quarter turns permute pixels, nothing is resampled) when
+// it is not the displayed one. A raster matching neither frame is refused instead
+// of silently producing a misplaced layer.
+
+/** The frame a page raster was rendered in, relative to the page `/Rotate`. */
+export type OcrRasterFrame = "unrotated" | "displayed";
+
+/** A decoded page raster: raw RGBA pixels + dimensions (top-left origin). */
+export interface OcrRaster {
+  width: number;
+  height: number;
+  rgba: Uint8Array;
+}
+
+/** How far a raster dimension may drift from the expected one (rounding). */
+const FRAME_TOLERANCE_PX = 1;
+
+/**
+ * Which frame `raster` was rendered in, from its dimensions against the page
+ * `/MediaBox` and the render `scale`.
+ *
+ * `displayed` means the raster already shows the page as a viewer displays it —
+ * the frame every pixel→user-space mapping here expects. `unrotated` means it
+ * shows the raw `/MediaBox` frame and must be rotated before recognition.
+ *
+ * Throws (fail closed) when the raster matches neither frame: a layer written
+ * from an unknown frame would be misplaced, which is worse than no layer.
+ *
+ * A square page with a non-zero `/Rotate` renders to the same dimensions in both
+ * frames, so the dimensions cannot tell them apart; such a raster is reported as
+ * `unrotated`, the frame the engine actually renders. Pure.
+ */
+export function detectOcrRasterFrame(
+  page: { width: number; height: number; rotation: number },
+  raster: { width: number; height: number },
+  scale: number,
+): OcrRasterFrame {
+  if (!Number.isFinite(scale) || scale <= 0) {
+    throw new Error(`detectOcrRasterFrame: invalid render scale ${String(scale)}`);
+  }
+  if (
+    !Number.isInteger(raster.width) ||
+    !Number.isInteger(raster.height) ||
+    raster.width <= 0 ||
+    raster.height <= 0
+  ) {
+    throw new Error(
+      `detectOcrRasterFrame: invalid raster ${raster.width}x${raster.height}`,
+    );
+  }
+  const rotation = normalizeRotation(page.rotation);
+  const unrotatedWidth = Math.round(page.width * scale);
+  const unrotatedHeight = Math.round(page.height * scale);
+  const quarterTurn = rotation === 90 || rotation === 270;
+  const displayedWidth = quarterTurn ? unrotatedHeight : unrotatedWidth;
+  const displayedHeight = quarterTurn ? unrotatedWidth : unrotatedHeight;
+  const matches = (width: number, height: number): boolean =>
+    Math.abs(raster.width - width) <= FRAME_TOLERANCE_PX &&
+    Math.abs(raster.height - height) <= FRAME_TOLERANCE_PX;
+
+  if (matches(displayedWidth, displayedHeight)) return "displayed";
+  if (matches(unrotatedWidth, unrotatedHeight)) return "unrotated";
+  throw new Error(
+    `detectOcrRasterFrame: the ${raster.width}x${raster.height} raster matches neither the ` +
+      `unrotated (${unrotatedWidth}x${unrotatedHeight}) nor the displayed ` +
+      `(${displayedWidth}x${displayedHeight}) frame of a ${page.width}x${page.height} pt page ` +
+      `at scale ${scale} (/Rotate ${rotation})`,
+  );
+}
+
+/**
+ * Rotate a page raster so it shows the page AS DISPLAYED (`/Rotate` applied).
+ *
+ * Quarter turns are a pure pixel permutation — no resampling, no interpolation,
+ * no colour change — so the rotated raster is pixel-exact. `/Rotate 90` displays
+ * the page turned clockwise, hence the clockwise permutation here. Pure.
+ */
+export function rotateRasterToDisplayedFrame(
+  raster: OcrRaster,
+  rotation: 0 | 90 | 180 | 270,
+): OcrRaster {
+  const { width, height, rgba } = raster;
+  if (
+    !Number.isInteger(width) ||
+    !Number.isInteger(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    rgba.length !== width * height * 4
+  ) {
+    throw new Error(
+      `rotateRasterToDisplayedFrame: invalid raster ${width}x${height} (${rgba.length} bytes)`,
+    );
+  }
+  if (rotation === 0) return raster;
+
+  const quarterTurn = rotation === 90 || rotation === 270;
+  const outWidth = quarterTurn ? height : width;
+  const outHeight = quarterTurn ? width : height;
+  const out = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const source = (y * width + x) * 4;
+      let targetX: number;
+      let targetY: number;
+      if (rotation === 90) {
+        // clockwise: (x, y) → (H-1-y, x)
+        targetX = height - 1 - y;
+        targetY = x;
+      } else if (rotation === 270) {
+        // counter-clockwise: (x, y) → (y, W-1-x)
+        targetX = y;
+        targetY = width - 1 - x;
+      } else {
+        targetX = width - 1 - x;
+        targetY = height - 1 - y;
+      }
+      const target = (targetY * outWidth + targetX) * 4;
+      out[target] = rgba[source]!;
+      out[target + 1] = rgba[source + 1]!;
+      out[target + 2] = rgba[source + 2]!;
+      out[target + 3] = rgba[source + 3]!;
+    }
+  }
+  return { width: outWidth, height: outHeight, rgba: out };
+}
+
+/**
+ * Rasterise `pageNumber` for recognition and return the PNG in the DISPLAYED
+ * frame, with the dimensions the pixel→user-space mappings must use.
+ *
+ * Throws (fail closed) when the raster cannot be decoded or its frame cannot be
+ * determined — the caller must never write a text layer from an unknown frame.
+ */
+export function renderPageForOcr(
+  giga: {
+    decodePng(png: Uint8Array): { width: number; height: number; rgba: Uint8Array } | null;
+    rgbaToPng(rgba: Uint8Array, width: number, height: number): Uint8Array;
+  },
+  doc: {
+    pageInfo(page: number): { width: number; height: number; rotation: number };
+    renderPage(page: number, scale: number): Uint8Array;
+  },
+  pageNumber: number,
+  scale: number,
+): { png: Uint8Array; width: number; height: number; rotation: 0 | 90 | 180 | 270 } {
+  const info = doc.pageInfo(pageNumber);
+  const rotation = normalizeRotation(info.rotation);
+  const png = doc.renderPage(pageNumber, scale);
+  const decoded = giga.decodePng(png);
+  if (!decoded) {
+    throw new Error(`renderPageForOcr: the engine could not decode the raster of page ${pageNumber}`);
+  }
+  const frame = detectOcrRasterFrame(info, decoded, scale);
+  if (frame === "displayed") {
+    return { png, width: decoded.width, height: decoded.height, rotation };
+  }
+  const rotated = rotateRasterToDisplayedFrame(
+    { width: decoded.width, height: decoded.height, rgba: new Uint8Array(decoded.rgba) },
+    rotation,
+  );
+  const rotatedPng = giga.rgbaToPng(rotated.rgba, rotated.width, rotated.height);
+  if (rotatedPng.length === 0) {
+    throw new Error(
+      `renderPageForOcr: the engine could not encode the rotated raster of page ${pageNumber}`,
+    );
+  }
+  return { png: rotatedPng, width: rotated.width, height: rotated.height, rotation };
+}
+
 // Recognition moved host-side: there is no longer a per-script model registry to
 // preload. The requested writing systems are mapped to a single service model
 // (forced via `X-Ocr-Model`) at call time by `scriptTokensToOcrModel`.
@@ -325,25 +511,19 @@ export async function makeSearchablePdf(
   try {
     for (const pageNumber of targetPages) {
       const info = doc.pageInfo(pageNumber);
-      const rotation = normalizeRotation(info.rotation);
 
-      // The engine rasterises the page POST-rotation, so the image axes follow
-      // the displayed page. Reconstruct the rasterised image dimensions.
-      const displayedW = rotation === 90 || rotation === 270 ? info.height : info.width;
-      const displayedH = rotation === 90 || rotation === 270 ? info.width : info.height;
-      const imageWidth = Math.round(displayedW * scale);
-      const imageHeight = Math.round(displayedH * scale);
-
-      const png = doc.renderPage(pageNumber, scale);
-      const words = await getOcrWords(png, model ? { model } : {});
+      // Rasterise in the DISPLAYED frame: the recognizer must read the page as a
+      // viewer shows it, and the mappings below expect displayed-frame pixels.
+      const rendered = renderPageForOcr(giga, doc, pageNumber, scale);
+      const words = await getOcrWords(rendered.png, model ? { model } : {});
       pagesProcessed += 1;
 
       const ctx: PdfPlacementContext = {
-        imageWidth,
-        imageHeight,
+        imageWidth: rendered.width,
+        imageHeight: rendered.height,
         pageWidth: info.width,
         pageHeight: info.height,
-        rotation,
+        rotation: rendered.rotation,
       };
 
       const runs: { x: number; y: number; size: number; text: string; rotation: number }[] = [];

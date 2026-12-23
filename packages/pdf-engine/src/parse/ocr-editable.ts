@@ -12,8 +12,11 @@
  *   1. Select pages WITHOUT extractable text (or every page with `force`).
  *   2. Map the requested scripts to a single forced OCR-service recognizer.
  *   3. For each page:
- *        a. `renderPage` → PNG (POST-rotation). The SAME PNG feeds OCR and
- *           background sampling, so image pixels align with the word boxes.
+ *        a. `renderPage` → PNG. The SAME PNG feeds OCR and background sampling,
+ *           so image pixels align with the word boxes. A `/Rotate`d page is
+ *           REFUSED (fail closed): a patch is placed with `addImage`, which
+ *           paints an unrotated bitmap, so an editable layer on a rotated page
+ *           would erase the scan and redraw it sideways.
  *        b. `getOcrWords(png)` → word boxes in image pixels.
  *        c. Group words into LINES.
  *        d. For each line, synthesise a pixel-aligned crop from four robust median
@@ -27,8 +30,11 @@
  *           em-box to the bbox height and shrinks wide runs to fit the bbox width.
  *   4. After a re-parse, the runs surface as ordinary editable text elements.
  *
- * A line is patched + redrawn only when the embedded font carries every glyph.
- * Other lines keep their exact scanned pixels — no `.notdef` tofu or blank zone.
+ * A line is patched + redrawn only when the embedded font carries every glyph AND
+ * the patch passes {@link assessRasterPatch} AND the replacement can be drawn at a
+ * credible size. Every other line keeps its exact scanned pixels — no `.notdef`
+ * tofu, no blank zone, no half-erased glyph, no rectangle painted over a stamp or
+ * a signature. Such lines are counted in `linesSkipped`.
  * The ring/page background samples are retained as contrast references for ink
  * colour estimation; they are no longer painted over the scan.
  *
@@ -45,12 +51,14 @@ import { engineLogger } from "../utils/logger";
 import { loadBundledFontBytes } from "../utils/bundled-fonts";
 import { extractPlainText } from "./structured-text";
 import {
+  detectOcrRasterFrame,
   filterPagesByRange,
   ocrWordToVisiblePlacement,
   textExtractionOptionsForOcr,
   type MakeSearchablePdfOptions,
   type OcrWordBox,
   type PdfPlacementContext,
+  type PdfWordPlacement,
 } from "./ocr-searchable";
 import { ocrWordToPdfBox, pdfBoxToImageRect } from "./ocr-blocks";
 import { synthesizeAxisAlignedRasterPatch } from "../render/raster-patch";
@@ -67,18 +75,22 @@ export interface MakeEditableOcrPdfResult {
   /** Number of reconstructed background patches (legacy field name retained for API compatibility). */
   masksAdded: number;
   /**
-   * Recognized lines left as scanned pixels because their box could not be
-   * placed safely — a box the recognizer merged with the line under it, which
-   * would otherwise be erased and redrawn two to four times too tall. The page
-   * is intact but those lines are NOT editable, so a caller that reports a
-   * success must surface this count instead of implying full editability.
+   * Recognized lines left as scanned pixels because they could not be replaced
+   * safely — a box the recognizer merged with the line under it (which would
+   * otherwise be erased and redrawn two to four times too tall), a patch that
+   * would paint over a stamp, a signature or a graphic zone, a patch that would
+   * leave ink behind or darken the paper into a halo, or a replacement that
+   * could only be drawn far smaller than the scanned glyphs. The page is intact
+   * but those lines are NOT editable, so a caller that reports a success must
+   * surface this count instead of implying full editability.
    */
   linesSkipped: number;
   /**
    * Explicit outcome — never a fake success:
    *  - `ok`: visible text + reconstructed patches were baked and saved.
    *  - `noop`: nothing was renderable/changed; `bytes` is the EXACT original input
-   *    (no rewrite), counts are 0.
+   *    (no rewrite), counts are 0 — except `linesSkipped`, which reports how many
+   *    recognized lines were left as scanned pixels.
    *  - `failed`: the operation was aborted; `bytes` is the EXACT original input
    *    restored atomically so no partial PDF is ever returned. See {@link error}.
    */
@@ -301,6 +313,304 @@ export function samplePageBackground(image: DecodedPage | null): number | null {
   return (median(reds) << 16) | (median(greens) << 8) | median(blues);
 }
 
+// ── Patch safety (D5) ────────────────────────────────────────────────────────
+//
+// Measured on a real scan before these gates existed: `status: "ok"` with 33
+// patches, yet a 387 px ink residue inside the stamp, a grey halo, and background
+// rectangles painted over the stamp and the handwritten signature with wrong text
+// on top. A patch is therefore VERIFIED before it is written; a line whose patch
+// cannot be verified clean is left as scanned pixels (`linesSkipped`) instead of
+// being damaged.
+
+/**
+ * How far a pixel may sit from the page paper and still count as CLEAN paper
+ * (anti-aliased glyph edges are further away and are erased on purpose).
+ */
+const CLEAN_PAPER_TOLERANCE = 12;
+
+/** Luma shift on clean paper above which the patch paints a visible halo. */
+const HALO_DELTA_LUMA = 24;
+
+/** A patch may not leave a single original ink pixel behind. */
+const MAX_RESIDUAL_INK_PX = 0;
+
+/** A patch may not shift a single clean-paper pixel into a halo. */
+const MAX_HALO_PX = 0;
+
+/**
+ * Largest connected ink blob a TEXT line may hold, as a share of the patch height
+ * squared. Glyph strokes stay far below this (measured: ≤ 0.14); a stamp or a
+ * signature flourish blows past it (measured: 0.37 – 0.80). Form rules (solid ink
+ * runs across the whole patch) are excluded — they are restored on purpose.
+ */
+const MAX_BLOB_AREA_RATIO = 0.25;
+
+/**
+ * Ink share of the patch above which the zone is a solid graphic rather than a
+ * text line. Measured on the reference scan: text lines 5 – 26 %, stamp 42 %.
+ */
+const MAX_INK_COVERAGE = 0.35;
+
+/** Median channel spread above which the ink is not a plain print/pen black. */
+const MAX_INK_CHROMA = 40;
+
+/**
+ * Ink share above which COLOURED ink is treated as a stamp or a signature rather
+ * than coloured text: a blue-pen text line stays thin (measured ≤ 14 %), a stamp
+ * does not. Coloured text below this share keeps being replaced, as before.
+ */
+const COLOURED_INK_MIN_COVERAGE = 0.15;
+
+/** How far the patch paper may sit from the page paper (tinted zone → graphic). */
+const MAX_PAPER_DEVIATION = 20;
+
+/** Paper texture (luma std-dev) above which the zone is not plain paper. */
+const MAX_PAPER_LUMA_SD = 25;
+
+/**
+ * Smallest replacement size, relative to the size the scanned box implies
+ * (`boxHeightPt / emRatio`). Below this the replacement is visibly smaller than
+ * the glyphs it replaces (measured worst case: 0.73).
+ */
+export const MIN_REPLACEMENT_SIZE_RATIO = 0.9;
+
+/** Why a candidate patch was refused. */
+export type PatchRefusalReason = "graphic-zone" | "residual-ink" | "halo";
+
+/** The verdict of {@link assessRasterPatch}, with every measured quantity. */
+export interface PatchAssessment {
+  /** Whether the patch may be written. */
+  safe: boolean;
+  /** First failing check, when `safe` is false. */
+  reason?: PatchRefusalReason;
+  /** Original ink pixels that survive inside the patch. */
+  residualInk: number;
+  /** Paper pixels the patch turns grey. */
+  haloPixels: number;
+  /** Largest connected ink blob ÷ patch height² (form rules excluded). */
+  largestBlobRatio: number;
+  /** Share of the patch covered by ink. */
+  inkCoverage: number;
+  /** Median (max − min) channel spread of the ink inside the patch. */
+  inkChroma: number;
+  /** Mean luma of the non-ink pixels inside the patch. */
+  paperLuma: number;
+  /** Std-dev of the luma of the non-ink pixels inside the patch. */
+  paperLumaSd: number;
+}
+
+/** Mean of a numeric list (0 for an empty list). */
+function mean(values: number[]): number {
+  if (values.length === 0) return 0;
+  let sum = 0;
+  for (const value of values) sum += value;
+  return sum / values.length;
+}
+
+/** Population standard deviation of a numeric list (0 for fewer than 2 values). */
+function standardDeviation(values: number[]): number {
+  if (values.length < 2) return 0;
+  const average = mean(values);
+  let sum = 0;
+  for (const value of values) sum += (value - average) ** 2;
+  return Math.sqrt(sum / values.length);
+}
+
+/** Luma (0..255) of an `0xRRGGBB` colour. */
+function rgbLuma(rgb: number): number {
+  return (((rgb >> 16) & 0xff) + ((rgb >> 8) & 0xff) + (rgb & 0xff)) / 3;
+}
+
+/**
+ * Decide whether a synthesised patch may be painted over `rect`.
+ *
+ * `page` is the raster the patch will REPLACE (the current page state, so a
+ * later line sees the reconstruction of an earlier one), `patch` the candidate
+ * crop (RGBA, `rect.width × rect.height`) and `pageBackgroundLuma` the page's
+ * paper luma. Pure — unit-tested with inline fixtures.
+ *
+ * Refuses, in this order:
+ *   - `graphic-zone` — the zone is not text on paper: a blob far larger than any
+ *     glyph (stamp, signature flourish, solid graphic), an ink share no text line
+ *     reaches, dense coloured ink (a stamp or a signature — thin coloured text is
+ *     still replaced), a tinted paper, or a paper texture the reconstruction
+ *     could not reproduce;
+ *   - `residual-ink` — the patch leaves original ink behind (half-erased glyphs).
+ *     Rows/columns that are a solid ink run across the whole rect in `page` are
+ *     excluded: those are form rules the reconstruction restores on purpose;
+ *   - `halo` — the patch moves a clean paper pixel visibly away from the paper.
+ *
+ * Ink is read against the page polarity, so a dark scan (light glyphs) is
+ * assessed like a light one. Throws on malformed input rather than assessing
+ * garbage.
+ */
+export function assessRasterPatch(
+  page: { width: number; height: number; rgba: Uint8Array },
+  patch: Uint8Array,
+  rect: { left: number; top: number; width: number; height: number },
+  pageBackgroundLuma: number,
+): PatchAssessment {
+  const { left, top, width, height } = rect;
+  const integers = [left, top, width, height].every((value) => Number.isInteger(value));
+  if (
+    !integers ||
+    width <= 0 ||
+    height <= 0 ||
+    left < 0 ||
+    top < 0 ||
+    left + width > page.width ||
+    top + height > page.height
+  ) {
+    throw new Error(
+      `assessRasterPatch: the rect ${left},${top} ${width}x${height} leaves the ${page.width}x${page.height} raster`,
+    );
+  }
+  if (patch.length !== width * height * 4) {
+    throw new Error(
+      `assessRasterPatch: the patch holds ${patch.length} bytes, expected ${width * height * 4}`,
+    );
+  }
+  if (!Number.isFinite(pageBackgroundLuma)) {
+    throw new Error("assessRasterPatch: the page background luma must be finite");
+  }
+
+  const pageLumaAt = (x: number, y: number): number => {
+    const i = (y * page.width + x) * 4;
+    return (page.rgba[i]! + page.rgba[i + 1]! + page.rgba[i + 2]!) / 3;
+  };
+  const patchLumaAt = (x: number, y: number): number => {
+    const i = (y * width + x) * 4;
+    return (patch[i]! + patch[i + 1]! + patch[i + 2]!) / 3;
+  };
+
+  // Ink is read against the page polarity: dark glyphs on light paper, or light
+  // glyphs on a dark scan (both are supported by the pipeline).
+  const darkPage = pageBackgroundLuma < INK_LUMA_THRESHOLD;
+  const isInkLuma = (luma: number): boolean =>
+    darkPage ? luma > INK_LUMA_THRESHOLD : luma < INK_LUMA_THRESHOLD;
+
+  // A row/column that is ink across the WHOLE rect in the page is a form rule:
+  // restoring it is intentional, so it must not count as residue.
+  const ruleRow = new Uint8Array(height);
+  for (let y = 0; y < height; y++) {
+    let solid = true;
+    for (let x = 0; x < width && solid; x++) {
+      if (!isInkLuma(pageLumaAt(left + x, top + y))) solid = false;
+    }
+    ruleRow[y] = solid ? 1 : 0;
+  }
+  const ruleColumn = new Uint8Array(width);
+  for (let x = 0; x < width; x++) {
+    let solid = true;
+    for (let y = 0; y < height && solid; y++) {
+      if (!isInkLuma(pageLumaAt(left + x, top + y))) solid = false;
+    }
+    ruleColumn[x] = solid ? 1 : 0;
+  }
+
+  let residualInk = 0;
+  let haloPixels = 0;
+  let inkPixels = 0;
+  let largestBlob = 0;
+  const chromas: number[] = [];
+  const paperLumas: number[] = [];
+  const visited = new Uint8Array(width * height);
+
+  /** Ink that is NOT part of a form rule (rules are restored on purpose). */
+  const isGlyphInk = (x: number, y: number): boolean =>
+    isInkLuma(pageLumaAt(left + x, top + y)) && !ruleRow[y] && !ruleColumn[x];
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const pageIndex = ((top + y) * page.width + (left + x)) * 4;
+      const red = page.rgba[pageIndex]!;
+      const green = page.rgba[pageIndex + 1]!;
+      const blue = page.rgba[pageIndex + 2]!;
+      const luma = (red + green + blue) / 3;
+      const patched = patchLumaAt(x, y);
+
+      if (isInkLuma(luma)) {
+        inkPixels++;
+        // A form rule is restored on purpose, so its colour must not make the
+        // line look like a coloured stamp.
+        if (!ruleRow[y] && !ruleColumn[x]) {
+          chromas.push(Math.max(red, green, blue) - Math.min(red, green, blue));
+        }
+        if (isInkLuma(patched) && !ruleRow[y] && !ruleColumn[x]) residualInk++;
+
+        // Largest 4-connected ink blob (iterative flood fill).
+        const seed = y * width + x;
+        if (!visited[seed] && isGlyphInk(x, y)) {
+          visited[seed] = 1;
+          let size = 0;
+          const stack: number[] = [seed];
+          while (stack.length > 0) {
+            const index = stack.pop()!;
+            size++;
+            const cx = index % width;
+            const cy = (index - cx) / width;
+            const neighbours = [
+              cx > 0 ? index - 1 : -1,
+              cx < width - 1 ? index + 1 : -1,
+              cy > 0 ? index - width : -1,
+              cy < height - 1 ? index + width : -1,
+            ];
+            for (const neighbour of neighbours) {
+              if (neighbour < 0 || visited[neighbour]) continue;
+              const nx = neighbour % width;
+              const ny = (neighbour - nx) / width;
+              if (!isGlyphInk(nx, ny)) continue;
+              visited[neighbour] = 1;
+              stack.push(neighbour);
+            }
+          }
+          if (size > largestBlob) largestBlob = size;
+        }
+      } else {
+        paperLumas.push(luma);
+        // Halo: the patch moved a CLEAN paper pixel visibly away from the paper.
+        // Anti-aliased glyph edges are not clean paper — erasing them is correct.
+        if (
+          Math.abs(luma - pageBackgroundLuma) <= CLEAN_PAPER_TOLERANCE &&
+          Math.abs(patched - luma) > HALO_DELTA_LUMA
+        ) {
+          haloPixels++;
+        }
+      }
+    }
+  }
+
+  const paperLuma = mean(paperLumas);
+  const paperLumaSd = standardDeviation(paperLumas);
+  const inkChroma = median(chromas);
+  const largestBlobRatio = largestBlob / (height * height);
+  const inkCoverage = inkPixels / (width * height);
+
+  const graphicZone =
+    largestBlobRatio > MAX_BLOB_AREA_RATIO ||
+    inkCoverage > MAX_INK_COVERAGE ||
+    (inkChroma > MAX_INK_CHROMA && inkCoverage > COLOURED_INK_MIN_COVERAGE) ||
+    Math.abs(paperLuma - pageBackgroundLuma) > MAX_PAPER_DEVIATION ||
+    paperLumaSd > MAX_PAPER_LUMA_SD;
+  const residual = residualInk > MAX_RESIDUAL_INK_PX;
+  const halo = haloPixels > MAX_HALO_PX;
+
+  const assessment: PatchAssessment = {
+    safe: !graphicZone && !residual && !halo,
+    residualInk,
+    haloPixels,
+    largestBlobRatio,
+    inkCoverage,
+    inkChroma,
+    paperLuma,
+    paperLumaSd,
+  };
+  if (graphicZone) assessment.reason = "graphic-zone";
+  else if (residual) assessment.reason = "residual-ink";
+  else if (halo) assessment.reason = "halo";
+  return assessment;
+}
+
 /**
  * Whether the embedded font can render EVERY character of EVERY word in a line.
  * `covered` is the font's Unicode coverage set, or `null` when coverage could not
@@ -454,6 +764,28 @@ export async function makeEditableOcrPdf(
   let linesMerged = 0;
 
   try {
+    // A `/Rotate`d page is refused BEFORE any work: a patch is painted with
+    // `addImage`, which places an unrotated bitmap, so on a rotated page the
+    // reconstruction would erase the scan and redraw it sideways. The searchable
+    // mode handles `/Rotate` (see `renderPageForOcr`); the editable one fails
+    // closed with the exact original bytes.
+    for (const pageNumber of targetPages) {
+      const rotation = doc.pageInfo(pageNumber).rotation;
+      if (normalizeRotation(rotation) !== 0) {
+        const error = `page ${pageNumber} is rotated (/Rotate=${rotation}); editable OCR supports rotation 0 only`;
+        engineLogger.warn("ocr-editable: " + error + "; leaving scan untouched");
+        return {
+          bytes: pdfBytes,
+          pagesProcessed: 0,
+          wordsAdded: 0,
+          masksAdded: 0,
+          linesSkipped: 0,
+          status: "failed",
+          error,
+        };
+      }
+    }
+
     // Embed a real Unicode font ONCE for the document and read its EXACT coverage.
     // Without a visible font we cannot lay editable text, and patching would only
     // remove scanned content — so abort and restore the original bytes.
@@ -474,22 +806,19 @@ export async function makeEditableOcrPdf(
 
     for (const pageNumber of targetPages) {
       const info = doc.pageInfo(pageNumber);
-      const rotation = normalizeRotation(info.rotation);
 
-      // The engine rasterises POST-rotation, so the image axes follow the
-      // displayed page. Reconstruct the rasterised image dimensions.
-      const displayedW = rotation === 90 || rotation === 270 ? info.height : info.width;
-      const displayedH = rotation === 90 || rotation === 270 ? info.width : info.height;
+      // Rotation is 0 (guarded above), so the unrotated `/MediaBox` frame IS the
+      // displayed one and the mappings below apply as they are.
       const ctx: PdfPlacementContext = {
-        imageWidth: Math.round(displayedW * scale),
-        imageHeight: Math.round(displayedH * scale),
+        imageWidth: Math.round(info.width * scale),
+        imageHeight: Math.round(info.height * scale),
         pageWidth: info.width,
         pageHeight: info.height,
-        rotation,
+        rotation: 0,
       };
 
-      // Rasterise once (POST-rotation): the SAME PNG feeds OCR recognition and
-      // the background sampling, so image pixels align 1:1 with the word boxes.
+      // Rasterise once: the SAME PNG feeds OCR recognition and the background
+      // sampling, so image pixels align 1:1 with the word boxes.
       const png = doc.renderPage(pageNumber, scale);
       const words = await getOcrWords(png, model ? { model } : {});
       pagesProcessed += 1;
@@ -514,6 +843,27 @@ export async function makeEditableOcrPdf(
         };
       }
 
+      // The raster must be the frame the mappings expect. A raster matching
+      // neither frame would place every patch and run beside the scan, so it is
+      // refused instead (fail closed).
+      try {
+        detectOcrRasterFrame(info, background, scale);
+      } catch (err) {
+        const error = `page ${pageNumber}: ${err instanceof Error ? err.message : String(err)}`;
+        engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
+        return {
+          bytes: pdfBytes,
+          pagesProcessed: 0,
+          wordsAdded: 0,
+          masksAdded: 0,
+          linesSkipped: 0,
+          status: "failed",
+          error,
+        };
+      }
+
+      const pageBackgroundLuma = rgbLuma(samplePageBackground(background) ?? WHITE_RGB);
+
       // 2a. Read every line's background/ink from the ORIGINAL raster before any
       //     patch mutates it, then reconstruct each renderable line. This preserves
       //     coloured ink even when padded line rectangles overlap.
@@ -521,7 +871,7 @@ export async function makeEditableOcrPdf(
         line: NativeOcrWord[];
         pdfBox: ReturnType<typeof ocrWordToPdfBox>;
         inkByWord: Map<NativeOcrWord, number>;
-        lineFontSizeCap: number;
+        placements: Map<NativeOcrWord, PdfWordPlacement>;
       }[] = [];
       for (const line of lines) {
         if (!lineIsRenderable(line, covered)) continue;
@@ -598,24 +948,94 @@ export async function makeEditableOcrPdf(
             continue;
           }
         }
+
+        // Sample the line background and every word's ink from the ORIGINAL raster
+        // (before any patch mutates it), so coloured ink survives even when padded
+        // line rectangles overlap.
         const fill =
           sampleLineBackground(background, pdfBox, ctx) ??
           samplePageBackground(background) ??
           WHITE_RGB;
         const inkByWord = new Map<NativeOcrWord, number>();
+        const wordHasInk = new Map<NativeOcrWord, boolean>();
         for (const word of line) {
           const wordRect = { left: word.x, top: word.y, width: word.w, height: word.h };
-          inkByWord.set(word, sampleInkColor(background, wordRect, fill) ?? BLACK_RGB);
+          const sampled = sampleInkColor(background, wordRect, fill);
+          wordHasInk.set(word, sampled !== null);
+          inkByWord.set(word, sampled ?? BLACK_RGB);
         }
-        pendingLines.push({ line, pdfBox, inkByWord, lineFontSizeCap });
+
+        // Place every word BEFORE patching, so a line whose replacement could not
+        // be drawn at a credible size is refused without touching a pixel.
+        const pointsPerPixel = ctx.pageWidth / ctx.imageWidth;
+        const placements = new Map<NativeOcrWord, PdfWordPlacement>();
+        let tooSmall = false;
+        for (const word of line) {
+          const wordRect = { left: word.x, top: word.y, width: word.w, height: word.h };
+          // Helvetica's AFM advances are exact for Liberation Sans ASCII runs.
+          // For non-ASCII text the core falls back to 556/1000 em and can badly
+          // underestimate wide Cyrillic/Greek glyphs, so use a conservative 1.2 em
+          // per non-ASCII code point and keep exact AFM widths for ASCII characters.
+          const hasNonAscii = [...word.text].some((char) => char.codePointAt(0)! > 0x7e);
+          const runWidthPerPt = hasNonAscii
+            ? [...word.text].reduce((width, char) => {
+                const codePoint = char.codePointAt(0)!;
+                return width + (codePoint > 0x7e ? 1.2 : giga.helveticaWidth(100, char) / 100);
+              }, 0)
+            : giga.helveticaWidth(100, word.text) / 100;
+          const placement = ocrWordToVisiblePlacement(wordRect, ctx, {
+            ascentRatio: OCR_FONT_ASCENT_RATIO,
+            descentRatio: OCR_FONT_DESCENT_RATIO,
+            runWidthPerPt,
+          });
+          if (placement.fontSize > lineFontSizeCap) {
+            placement.fontSize = lineFontSizeCap;
+          }
+          if (placement.fontSize < 1) {
+            const error = `visible font size below 1pt for "${word.text}" on page ${pageNumber}`;
+            engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
+            return {
+              bytes: pdfBytes,
+              pagesProcessed: 0,
+              wordsAdded: 0,
+              masksAdded: 0,
+              linesSkipped: 0,
+              status: "failed",
+              error,
+            };
+          }
+          // The size the scanned box implies — the replacement must not be drawn
+          // visibly smaller than the glyphs it replaces. A word box holding no
+          // scanned ink has no glyph size to respect.
+          const impliedSize = emRatio > 0 ? (word.h * pointsPerPixel) / emRatio : 0;
+          if (
+            wordHasInk.get(word) === true &&
+            impliedSize > 0 &&
+            placement.fontSize / impliedSize < MIN_REPLACEMENT_SIZE_RATIO
+          ) {
+            tooSmall = true;
+            break;
+          }
+          placements.set(word, placement);
+        }
+        if (tooSmall) {
+          engineLogger.info("ocr-editable: line left as scanned pixels (replacement too small)", {
+            pageNumber,
+            text: line.map((word) => word.text).join(" "),
+          });
+          linesSkipped += 1;
+          continue;
+        }
+
+        pendingLines.push({ line, pdfBox, inkByWord, placements });
       }
 
       const patchedLines: {
         line: NativeOcrWord[];
         inkByWord: Map<NativeOcrWord, number>;
-        lineFontSizeCap: number;
+        placements: Map<NativeOcrWord, PdfWordPlacement>;
       }[] = [];
-      for (const { line, pdfBox, inkByWord, lineFontSizeCap } of pendingLines) {
+      for (const { line, pdfBox, inkByWord, placements } of pendingLines) {
         const pad = Math.min(pdfBox.h * 0.1, 1.5);
         const paddedBox = {
           x: pdfBox.x - pad,
@@ -640,6 +1060,28 @@ export async function makeEditableOcrPdf(
             right - left,
             bottom - top,
           );
+          // Verify the reconstruction BEFORE writing it: a patch that would paint
+          // over a stamp or a signature, leave a glyph fragment behind or darken
+          // the paper into a grey rectangle is refused, and the line keeps its
+          // scanned pixels (nothing is erased without a clean replacement).
+          const assessment = assessRasterPatch(
+            background,
+            patch,
+            { left, top, width: right - left, height: bottom - top },
+            pageBackgroundLuma,
+          );
+          if (!assessment.safe) {
+            engineLogger.info("ocr-editable: line left as scanned pixels (unsafe patch)", {
+              pageNumber,
+              reason: assessment.reason,
+              residualInk: assessment.residualInk,
+              haloPixels: assessment.haloPixels,
+              largestBlobRatio: assessment.largestBlobRatio,
+              text: line.map((word) => word.text).join(" "),
+            });
+            linesSkipped += 1;
+            continue;
+          }
           const patchPng = giga.rgbaToPng(patch, right - left, bottom - top);
           if (patchPng.length === 0) throw new Error("the engine returned an empty patch PNG");
           const patchBox = ocrWordToPdfBox(
@@ -683,38 +1125,19 @@ export async function makeEditableOcrPdf(
           };
         }
         masksAdded += 1;
-        patchedLines.push({ line, inkByWord, lineFontSizeCap });
+        patchedLines.push({ line, inkByWord, placements });
       }
 
       // 2b. Draw REAL VISIBLE text (render mode 0) on top of the patches, one run
       //     per word, in the embedded Unicode font. The placement fits the em-box
       //     to the bbox height (descenders inside the patch) and shrinks the font
-      //     to fit the bbox width. Only words whose line patch succeeded are drawn.
-      //     Ink colours come from the immutable pre-patch samples above.
-      for (const { line, inkByWord, lineFontSizeCap } of patchedLines) {
+      //     to fit the bbox width. Only words whose line patch was verified clean
+      //     are drawn. Ink colours come from the immutable pre-patch samples above.
+      for (const { line, inkByWord, placements } of patchedLines) {
         for (const word of line) {
-          const wordRect = { left: word.x, top: word.y, width: word.w, height: word.h };
-          // Helvetica's AFM advances are exact for Liberation Sans ASCII runs.
-          // For non-ASCII text the core falls back to 556/1000 em and can badly
-          // underestimate wide Cyrillic/Greek glyphs, so use a conservative 1.2 em
-          // per non-ASCII code point and keep exact AFM widths for ASCII characters.
-          const hasNonAscii = [...word.text].some((char) => char.codePointAt(0)! > 0x7e);
-          const runWidthPerPt = hasNonAscii
-            ? [...word.text].reduce((width, char) => {
-                const codePoint = char.codePointAt(0)!;
-                return width + (codePoint > 0x7e ? 1.2 : giga.helveticaWidth(100, char) / 100);
-              }, 0)
-            : giga.helveticaWidth(100, word.text) / 100;
-          const placement = ocrWordToVisiblePlacement(wordRect, ctx, {
-            ascentRatio: OCR_FONT_ASCENT_RATIO,
-            descentRatio: OCR_FONT_DESCENT_RATIO,
-            runWidthPerPt,
-          });
-          if (placement.fontSize > lineFontSizeCap) {
-            placement.fontSize = lineFontSizeCap;
-          }
-          if (placement.fontSize < 1) {
-            const error = `visible font size below 1pt for "${word.text}" on page ${pageNumber}`;
+          const placement = placements.get(word);
+          if (!placement) {
+            const error = `no placement for "${word.text}" on page ${pageNumber}`;
             engineLogger.error("ocr-editable: " + error + "; rolling back to original bytes");
             return {
               bytes: pdfBytes,
@@ -774,7 +1197,7 @@ export async function makeEditableOcrPdf(
           error,
         };
       }
-      return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, linesSkipped: 0, status: "noop" };
+      return { bytes: pdfBytes, pagesProcessed: 0, wordsAdded: 0, masksAdded: 0, linesSkipped, status: "noop" };
     }
 
     const bytes = doc.saveCompressed();
