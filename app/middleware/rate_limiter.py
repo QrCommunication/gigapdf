@@ -6,10 +6,12 @@ to protect API endpoints from abuse.
 
 Scope (who is rate limited):
   Rate limiting targets ONLY API-key consumers (``X-API-Key`` → programmatic
-  usage) and the ``auth`` category (login / PDF unlock → brute-force).  ALL
-  other traffic — interactive app sessions (cookie/JWT) and ordinary browsing
-  — is EXEMPT: a logged-in user fires many legitimate requests (dashboard
-  widgets, navigation, polling, editor) and must never receive a 429.  See
+  usage), the ``auth`` category (login / PDF unlock → brute-force) and the
+  anonymous public share-link routes (``public_link`` /
+  ``public_link_download`` → per-IP budget, see ``RATE_LIMITS``).  ALL other
+  traffic — interactive app sessions (cookie/JWT) and ordinary browsing — is
+  EXEMPT: a logged-in user fires many legitimate requests (dashboard widgets,
+  navigation, polling, editor) and must never receive a 429.  See
   ``_should_rate_limit``.
 
 Rate limit key strategy (for the requests that ARE limited):
@@ -80,6 +82,13 @@ RATE_LIMITS = {
     "ocr": (5, 60),  # 5 OCR requests per minute
     "auth": (20, 60),  # 20 auth attempts per minute
     "search": (30, 60),  # 30 searches per minute
+    # Anonymous public share links: the only unauthenticated routes that read
+    # the database, and for the download read S3 + decrypt server-side. One
+    # page view costs one metadata call and one download, so these budgets are
+    # generous for a human (even behind a shared NAT) while capping an abuse
+    # at 20 file reads per minute and per IP instead of "unlimited".
+    "public_link": (60, 60),  # metadata resolution, per IP
+    "public_link_download": (20, 60),  # full document read + decryption, per IP
 }
 
 
@@ -172,6 +181,11 @@ def _should_rate_limit(request: Request, category: str) -> bool:
         (programmatic usage, throttled per the key's plan).
       * **The ``auth`` category** (login / PDF unlock) — kept limited even for
         anonymous callers to prevent brute-force.
+      * **The ``public_link`` / ``public_link_download`` categories** — the
+        anonymous public share-link routes. They are unauthenticated, they read
+        the database and (for the download) S3 + decryption, so they are
+        throttled per authoritative client IP. This also throttles token
+        enumeration, since a 404 costs a token like any other call.
 
     Everything else — interactive app sessions (cookie/JWT) AND ordinary
     browsing — is NEVER throttled. A logged-in user legitimately fires many
@@ -188,7 +202,7 @@ def _should_rate_limit(request: Request, category: str) -> bool:
     """
     if getattr(request.state, "api_key_id", None) is not None:
         return True
-    return category == "auth"
+    return category in ("auth", "public_link", "public_link_download")
 
 
 def get_endpoint_category(path: str, method: str) -> str:
@@ -203,6 +217,13 @@ def get_endpoint_category(path: str, method: str) -> str:
         str: Rate limit category.
     """
     path_lower = path.lower()
+
+    # Anonymous public share links: metadata resolution and file download get
+    # separate budgets (see RATE_LIMITS).
+    if "/sharing/public/" in path_lower:
+        if path_lower.endswith("/download"):
+            return "public_link_download"
+        return "public_link"
 
     if "/upload" in path_lower and method == "POST":
         return "upload"
@@ -353,10 +374,11 @@ class RateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        # Rate limiting applies ONLY to API-key consumers and the auth category
-        # (login/unlock brute-force). Interactive app sessions AND ordinary
-        # browsing are never throttled — see _should_rate_limit(). This does not
-        # rely on request.state.user_id (best-effort, often unset).
+        # Rate limiting applies ONLY to API-key consumers, the auth category
+        # (login/unlock brute-force) and the anonymous public share-link
+        # routes. Interactive app sessions AND ordinary browsing are never
+        # throttled — see _should_rate_limit(). This does not rely on
+        # request.state.user_id (best-effort, often unset).
         category = get_endpoint_category(path, request.method)
         if not _should_rate_limit(request, category):
             await self.app(scope, receive, send)
@@ -409,9 +431,9 @@ async def rate_limit_dependency(
 
     Raises 429 if rate limit exceeded.
     """
-    # Only API-key consumers and the auth category (login/unlock) are rate
-    # limited; interactive app sessions and browsing are exempt. See
-    # _should_rate_limit().
+    # Only API-key consumers, the auth category (login/unlock) and the
+    # anonymous public share-link routes are rate limited; interactive app
+    # sessions and browsing are exempt. See _should_rate_limit().
     category = get_endpoint_category(request.url.path, request.method)
     if not _should_rate_limit(request, category):
         return
