@@ -761,7 +761,6 @@ export async function makeEditableOcrPdf(
   let wordsAdded = 0;
   let masksAdded = 0;
   let linesSkipped = 0;
-  let linesMerged = 0;
 
   try {
     // A `/Rotate`d page is refused BEFORE any work: a patch is painted with
@@ -904,7 +903,6 @@ export async function makeEditableOcrPdf(
             word.y = tallest.top;
             word.h = tallest.height;
           }
-          linesMerged += 1;
           linesMergedHere = true;
         }
         // The patch and the placement both follow the (possibly narrowed) words,

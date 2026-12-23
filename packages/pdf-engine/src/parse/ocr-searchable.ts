@@ -21,7 +21,7 @@
  */
 
 import { getEngine } from "../wasm";
-import { getOcrWords, scriptTokensToOcrModel } from "../ocr-engine";
+import { getOcrWords, scriptTokensToOcrModel, type NativeOcrWord } from "../ocr-engine";
 import { engineLogger } from "../utils/logger";
 import { extractPlainText } from "./structured-text";
 
@@ -313,19 +313,23 @@ export interface OcrRaster {
 const FRAME_TOLERANCE_PX = 1;
 
 /**
- * Which frame `raster` was rendered in, from its dimensions against the page
- * `/MediaBox` and the render `scale`.
+ * Which frame `raster` was rendered in.
  *
  * `displayed` means the raster already shows the page as a viewer displays it —
  * the frame every pixel→user-space mapping here expects. `unrotated` means it
  * shows the raw `/MediaBox` frame and must be rotated before recognition.
  *
- * Throws (fail closed) when the raster matches neither frame: a layer written
- * from an unknown frame would be misplaced, which is worse than no layer.
+ * The page's own `/Rotate` decides: the engine rasterises the UNROTATED frame, so
+ * a `/Rotate`d page must be rotated. The dimensions are only an ARBITER, never
+ * the primary signal — a square page renders to the same size in both frames, so
+ * deciding from the dimensions alone would silently skip the rotation and place
+ * the layer beside the ink. They still matter in two ways:
+ *   - a raster matching neither frame is refused (fail closed): a layer written
+ *     from an unknown frame would be misplaced, which is worse than no layer;
+ *   - a raster matching ONLY the displayed frame cannot be the engine's unrotated
+ *     render, so it was rasterised post-rotation and is kept as it is.
  *
- * A square page with a non-zero `/Rotate` renders to the same dimensions in both
- * frames, so the dimensions cannot tell them apart; such a raster is reported as
- * `unrotated`, the frame the engine actually renders. Pure.
+ * Pure.
  */
 export function detectOcrRasterFrame(
   page: { width: number; height: number; rotation: number },
@@ -355,14 +359,20 @@ export function detectOcrRasterFrame(
     Math.abs(raster.width - width) <= FRAME_TOLERANCE_PX &&
     Math.abs(raster.height - height) <= FRAME_TOLERANCE_PX;
 
-  if (matches(displayedWidth, displayedHeight)) return "displayed";
-  if (matches(unrotatedWidth, unrotatedHeight)) return "unrotated";
-  throw new Error(
-    `detectOcrRasterFrame: the ${raster.width}x${raster.height} raster matches neither the ` +
-      `unrotated (${unrotatedWidth}x${unrotatedHeight}) nor the displayed ` +
-      `(${displayedWidth}x${displayedHeight}) frame of a ${page.width}x${page.height} pt page ` +
-      `at scale ${scale} (/Rotate ${rotation})`,
-  );
+  const matchesUnrotated = matches(unrotatedWidth, unrotatedHeight);
+  const matchesDisplayed = matches(displayedWidth, displayedHeight);
+  if (!matchesUnrotated && !matchesDisplayed) {
+    throw new Error(
+      `detectOcrRasterFrame: the ${raster.width}x${raster.height} raster matches neither the ` +
+        `unrotated (${unrotatedWidth}x${unrotatedHeight}) nor the displayed ` +
+        `(${displayedWidth}x${displayedHeight}) frame of a ${page.width}x${page.height} pt page ` +
+        `at scale ${scale} (/Rotate ${rotation})`,
+    );
+  }
+  if (rotation === 0) return "displayed";
+  // Only the displayed frame fits: the raster was produced post-rotation.
+  if (!matchesUnrotated && matchesDisplayed) return "displayed";
+  return "unrotated";
 }
 
 /**
@@ -421,6 +431,25 @@ export function rotateRasterToDisplayedFrame(
   return { width: outWidth, height: outHeight, rgba: out };
 }
 
+/** A page raster in one frame, with the geometry that maps its pixels to user space. */
+export interface OcrFrameRaster {
+  png: Uint8Array;
+  width: number;
+  height: number;
+  /** Rotation of the frame this raster shows. */
+  rotation: 0 | 90 | 180 | 270;
+}
+
+/** A page rasterised for OCR: the DISPLAYED frame plus the engine's own frame. */
+export interface OcrPageRaster extends OcrFrameRaster {
+  /**
+   * The engine's own raster, in the frame it rendered. When it differs from the
+   * displayed frame it is the fallback a page whose display reads sideways is
+   * recognised in — see {@link recognizePageForOcr}.
+   */
+  source: OcrFrameRaster;
+}
+
 /**
  * Rasterise `pageNumber` for recognition and return the PNG in the DISPLAYED
  * frame, with the dimensions the pixel→user-space mappings must use.
@@ -439,7 +468,7 @@ export function renderPageForOcr(
   },
   pageNumber: number,
   scale: number,
-): { png: Uint8Array; width: number; height: number; rotation: 0 | 90 | 180 | 270 } {
+): OcrPageRaster {
   const info = doc.pageInfo(pageNumber);
   const rotation = normalizeRotation(info.rotation);
   const png = doc.renderPage(pageNumber, scale);
@@ -448,8 +477,14 @@ export function renderPageForOcr(
     throw new Error(`renderPageForOcr: the engine could not decode the raster of page ${pageNumber}`);
   }
   const frame = detectOcrRasterFrame(info, decoded, scale);
+  const source: OcrFrameRaster = {
+    png,
+    width: decoded.width,
+    height: decoded.height,
+    rotation: frame === "unrotated" ? 0 : rotation,
+  };
   if (frame === "displayed") {
-    return { png, width: decoded.width, height: decoded.height, rotation };
+    return { png, width: decoded.width, height: decoded.height, rotation, source };
   }
   const rotated = rotateRasterToDisplayedFrame(
     { width: decoded.width, height: decoded.height, rgba: new Uint8Array(decoded.rgba) },
@@ -461,7 +496,91 @@ export function renderPageForOcr(
       `renderPageForOcr: the engine could not encode the rotated raster of page ${pageNumber}`,
     );
   }
-  return { png: rotatedPng, width: rotated.width, height: rotated.height, rotation };
+  return { png: rotatedPng, width: rotated.width, height: rotated.height, rotation, source };
+}
+
+// ── Orientation fallback ─────────────────────────────────────────────────────
+//
+// A page can be AUTHORED upright in its /MediaBox and DISPLAYED sideways (or
+// upside-down). The recognizer then reads the displayed frame as noise —
+// measured on the real service with a 90° rotated scan: 20 words, 29 characters,
+// mean confidence 0.814, against 38 words / 1571 characters / 0.960 upright.
+//
+// When the displayed frame reads poorly, the engine's own frame is recognised
+// too and the better result is kept. A readable displayed frame never pays for
+// a second pass, so the normal case is unchanged.
+
+/** Mean recognizer confidence below which a first pass is treated as suspect. */
+export const ORIENTATION_FALLBACK_CONFIDENCE = 0.9;
+
+/**
+ * Confidence-weighted volume of recognized text (0 for an empty result). The
+ * service may omit confidence (every word at 0); the score then falls back to
+ * the raw character count instead of scoring both frames 0.
+ */
+export function recognitionScore(words: readonly NativeOcrWord[]): number {
+  const characters = words.reduce((total, word) => total + word.text.trim().length, 0);
+  if (characters === 0) return 0;
+  const meanConfidence = words.reduce((total, word) => total + word.confidence, 0) / words.length;
+  return characters * (meanConfidence > 0 ? meanConfidence : 1);
+}
+
+/**
+ * Whether a recognition looks too weak to trust for the frame it was read in.
+ * An empty result always is; otherwise the mean confidence decides, and a
+ * result whose confidence is missing entirely (every word at 0) is not called
+ * weak — only an empty result can trigger the second pass in that case.
+ */
+export function recognitionIsWeak(words: readonly NativeOcrWord[]): boolean {
+  if (words.length === 0) return true;
+  const characters = words.reduce((total, word) => total + word.text.trim().length, 0);
+  if (characters === 0) return true;
+  const meanConfidence = words.reduce((total, word) => total + word.confidence, 0) / words.length;
+  return meanConfidence > 0 && meanConfidence < ORIENTATION_FALLBACK_CONFIDENCE;
+}
+
+/** Recognized words plus the geometry of the frame they were read in. */
+export interface OcrRecognition {
+  words: NativeOcrWord[];
+  imageWidth: number;
+  imageHeight: number;
+  rotation: 0 | 90 | 180 | 270;
+  /** Which frame the kept words were read in. */
+  frame: "displayed" | "source";
+}
+
+/**
+ * Recognise `raster`, falling back to the engine's own frame when the displayed
+ * frame reads poorly (see the orientation-fallback note above). The returned
+ * geometry describes the frame the kept boxes are expressed in — the caller must
+ * map the boxes with it, never with the page's `/Rotate`.
+ */
+export async function recognizePageForOcr(
+  raster: OcrPageRaster,
+  recognise: (png: Uint8Array) => Promise<NativeOcrWord[]>,
+): Promise<OcrRecognition> {
+  const words = await recognise(raster.png);
+  const displayed: OcrRecognition = {
+    words,
+    imageWidth: raster.width,
+    imageHeight: raster.height,
+    rotation: raster.rotation,
+    frame: "displayed",
+  };
+  // Same frame on both sides (a straight page, or an engine that already
+  // rasterises post-rotation): there is nothing else to try.
+  if (raster.source.rotation === raster.rotation) return displayed;
+  if (!recognitionIsWeak(words)) return displayed;
+
+  const alternative = await recognise(raster.source.png);
+  if (recognitionScore(alternative) <= recognitionScore(words)) return displayed;
+  return {
+    words: alternative,
+    imageWidth: raster.source.width,
+    imageHeight: raster.source.height,
+    rotation: raster.source.rotation,
+    frame: "source",
+  };
 }
 
 // Recognition moved host-side: there is no longer a per-script model registry to
@@ -514,16 +633,21 @@ export async function makeSearchablePdf(
 
       // Rasterise in the DISPLAYED frame: the recognizer must read the page as a
       // viewer shows it, and the mappings below expect displayed-frame pixels.
+      // A page whose display reads sideways falls back to the engine's own frame
+      // (see recognizePageForOcr) — the geometry follows the frame that was kept.
       const rendered = renderPageForOcr(giga, doc, pageNumber, scale);
-      const words = await getOcrWords(rendered.png, model ? { model } : {});
+      const recognition = await recognizePageForOcr(rendered, (png) =>
+        getOcrWords(png, model ? { model } : {}),
+      );
+      const words = recognition.words;
       pagesProcessed += 1;
 
       const ctx: PdfPlacementContext = {
-        imageWidth: rendered.width,
-        imageHeight: rendered.height,
+        imageWidth: recognition.imageWidth,
+        imageHeight: recognition.imageHeight,
         pageWidth: info.width,
         pageHeight: info.height,
-        rotation: rendered.rotation,
+        rotation: recognition.rotation,
       };
 
       const runs: { x: number; y: number; size: number; text: string; rotation: number }[] = [];

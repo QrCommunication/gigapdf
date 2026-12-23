@@ -13,6 +13,7 @@
  *   - or draw a replacement text far smaller than the scanned glyphs.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import {
   assessRasterPatch,
   MIN_REPLACEMENT_SIZE_RATIO,
@@ -413,5 +414,55 @@ describe('makeEditableOcrPdf — safety gates (mocked engine)', () => {
     expect(doc.renderPage).not.toHaveBeenCalled();
     expect(doc.addImage).not.toHaveBeenCalled();
     expect(doc.addText).not.toHaveBeenCalled();
+  });
+
+  it('patches a line whose recognizer box merged two visual lines and does NOT report it as skipped', async () => {
+    // The recognizer returned ONE box spanning two visual lines. The pipeline
+    // narrows it to the tallest band and patches that band alone — the line IS
+    // replaced, so `linesSkipped` (lines left as scanned pixels) must stay 0.
+    const calls: string[] = [];
+    const words = [
+      { text: 'Bonjour', x: 100, y: 100, w: 200, h: 44, confidence: 0.9, model: 'latin' },
+    ];
+    const raster = makeRaster(1200, 1600, [255, 255, 255], [
+      // band 1 (rows 100-118) — the tallest band, glyph-like strokes
+      ...Array.from({ length: 8 }, (_, i) => ({
+        x: 110 + i * 22,
+        y: 100,
+        w: 4,
+        h: 18,
+        rgb: [0, 0, 0] as [number, number, number],
+      })),
+      // band 2 (rows 126-140) — the line written under it
+      ...Array.from({ length: 8 }, (_, i) => ({
+        x: 110 + i * 22,
+        y: 126,
+        w: 4,
+        h: 14,
+        rgb: [0, 0, 0] as [number, number, number],
+      })),
+    ]);
+    const doc = makeMockDoc({ calls, words });
+    mockPipeline(doc, words, raster);
+
+    const { makeEditableOcrPdf } = await import('../../src/parse/ocr-editable');
+    const result = await makeEditableOcrPdf(new Uint8Array([0]), { dpi: 144 });
+
+    expect(result.status).toBe('ok');
+    expect(result.masksAdded).toBe(1);
+    expect(result.wordsAdded).toBe(1);
+    expect(result.linesSkipped).toBe(0);
+  });
+
+  it('keeps no dead merged-line counter in the editable pipeline', () => {
+    // A counter that is incremented and never read is dead state in a production
+    // path. Reporting it through `linesSkipped` would lie to the caller (those
+    // lines ARE patched), so the counter is removed rather than exposed.
+    const source = readFileSync(
+      new URL('../../src/parse/ocr-editable.ts', import.meta.url),
+      'utf8',
+    );
+    expect(source).not.toMatch(/\blinesMerged\b/);
+    expect(source).toMatch(/\blinesMergedHere\b/);
   });
 });

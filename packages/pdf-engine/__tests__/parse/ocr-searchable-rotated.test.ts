@@ -12,11 +12,14 @@
  * whatever PNG the pipeline sends, so the ground truth is derived from the raster
  * the pipeline actually produced — no assumption about the frame it chose.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getEngine } from '../../src/wasm';
 
 /** The PNGs the pipeline handed to the recognizer, in call order. */
 const receivedPngs: Uint8Array[] = [];
+
+/** The recognizer the pipeline talks to; a test may swap it for another one. */
+let recogniseRaster: (raster: Decoded) => ReturnType<typeof inkBandWords> = inkBandWords;
 
 vi.mock('../../src/ocr-engine', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/ocr-engine')>();
@@ -28,10 +31,25 @@ vi.mock('../../src/ocr-engine', async (importOriginal) => {
       const giga = await engine();
       const decoded = giga.decodePng(png);
       if (!decoded) throw new Error('the fake recognizer could not decode the PNG');
-      return inkBandWords(decoded);
+      return recogniseRaster(decoded);
     }),
   };
 });
+
+/**
+ * A recognizer that behaves like the real service on a page it cannot read:
+ * wide ink bands (upright text) come back as confident words, tall bands
+ * (sideways text) as low-confidence one-character noise. Measured on the real
+ * service with a 90° rotated scan: 20 words / 29 characters / mean confidence
+ * 0.814, against 38 words / 1571 characters / 0.960 upright.
+ */
+function uprightOnlyRecognizer(raster: Decoded): ReturnType<typeof inkBandWords> {
+  return inkBandWords(raster).map((word) =>
+    word.w >= word.h * 2
+      ? { ...word, text: 'LIGNE', confidence: 0.95 }
+      : { ...word, text: '!', confidence: 0.5 },
+  );
+}
 
 interface Decoded {
   width: number;
@@ -126,6 +144,11 @@ function rotateCcw(src: { width: number; height: number; rgba: Uint8Array }) {
 }
 
 describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
+  beforeEach(() => {
+    recogniseRaster = inkBandWords;
+    receivedPngs.length = 0;
+  });
+
   it('rasterises the DISPLAYED frame and lays the invisible layer ON the scanned ink', async () => {
     receivedPngs.length = 0;
     const giga = await getEngine();
@@ -169,6 +192,51 @@ describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
     const run = runs[0]!;
     // The layer must run ALONG the scanned bar (vertical in user space) and stay
     // inside it — the previous behaviour wrote it hundreds of points away.
+    expect(run.rotation).toBe(90);
+    const tolerance = 3;
+    expect(run.x).toBeGreaterThanOrEqual(inkBox.x - tolerance);
+    expect(run.x + run.width).toBeLessThanOrEqual(inkBox.x + inkBox.w + tolerance);
+    expect(run.y).toBeGreaterThanOrEqual(inkBox.y - tolerance);
+    expect(run.y + run.height).toBeLessThanOrEqual(inkBox.y + inkBox.h + tolerance);
+  });
+
+  it('rotates a SQUARE /Rotate 90 page, whose dimensions cannot tell the frames apart', async () => {
+    // A square page renders to 200×200 px in BOTH frames: only the page's own
+    // /Rotate says which one the engine produced. Assuming "already displayed"
+    // wrote the layer beside the ink (the D4 defect on a square page).
+    receivedPngs.length = 0;
+    const giga = await getEngine();
+
+    const displayed = rasterWithBar(200, 200, 20, 80, 100, 120);
+    const unrotated = rotateCcw(displayed);
+    expect([unrotated.width, unrotated.height]).toEqual([200, 200]);
+
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 100, 0); // square 100×100 pt MediaBox → 200×200 px at scale 2
+    doc.deletePage(2);
+    expect(
+      doc.addImage(1, giga.rgbaToPng(unrotated.rgba, unrotated.width, unrotated.height), 0, 0, 100, 100, 1),
+    ).toBe(true);
+    expect(doc.rotatePage(1, 90)).toBe(true);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    expect(result.wordsAdded).toBe(1);
+    // The recognizer must see the DISPLAYED frame (the bar horizontal again).
+    expect(receivedPngs).toHaveLength(1);
+    const sent = giga.decodePng(receivedPngs[0]!)!;
+    expect(Array.from(sent.rgba)).toEqual(Array.from(displayed.rgba));
+
+    // Same ink box as the non-square case: user x∈[50,60], y∈[10,40].
+    const inkBox = { x: 50, y: 10, w: 10, h: 30 };
+    const out = giga.open(result.bytes);
+    const runs = out.textElements(1);
+    out.close();
+    expect(runs).toHaveLength(1);
+    const run = runs[0]!;
     expect(run.rotation).toBe(90);
     const tolerance = 3;
     expect(run.x).toBeGreaterThanOrEqual(inkBox.x - tolerance);
@@ -233,5 +301,78 @@ describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
     expect(bbox.y).toBeCloseTo(10, 0);
     expect(bbox.w).toBeCloseTo(10, 0);
     expect(bbox.h).toBeCloseTo(30, 0);
+  });
+
+  it('falls back to the engine frame when the DISPLAYED frame reads sideways', async () => {
+    // The page is authored upright in its /MediaBox and displayed sideways, so
+    // the recognizer reads the displayed frame as noise (as the real service
+    // does: 29 characters instead of 1571). The pipeline must then recognise the
+    // engine's own frame and place that text ON the ink — without ever making a
+    // readable displayed frame pay for a second pass.
+    const giga = await getEngine();
+
+    // Engine frame: 200×100 px, the bar is HORIZONTAL (upright text).
+    const source = rasterWithBar(200, 100, 40, 120, 40, 60);
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 50, 0); // 100×50 pt MediaBox → 200×100 px at scale 2
+    doc.deletePage(2);
+    expect(
+      doc.addImage(1, giga.rgbaToPng(source.rgba, source.width, source.height), 0, 0, 100, 50, 1),
+    ).toBe(true);
+    expect(doc.rotatePage(1, 90)).toBe(true);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    recogniseRaster = uprightOnlyRecognizer;
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    // Displayed frame first (sideways), then the engine frame (upright).
+    expect(receivedPngs).toHaveLength(2);
+    const first = giga.decodePng(receivedPngs[0]!)!;
+    const second = giga.decodePng(receivedPngs[1]!)!;
+    expect([first.width, first.height]).toEqual([100, 200]);
+    expect([second.width, second.height]).toEqual([200, 100]);
+
+    expect(result.wordsAdded).toBe(1);
+    const out = giga.open(result.bytes);
+    const runs = out.textElements(1);
+    out.close();
+
+    expect(runs).toHaveLength(1);
+    const run = runs[0]!;
+    // The readable frame's text, drawn along the ink (rotation 0 in user space).
+    expect(run.text).toBe('LIGNE');
+    expect(run.rotation).toBe(0);
+    // Ink box in user space: x∈[20,60], y∈[20,30].
+    const tolerance = 3;
+    expect(run.x).toBeGreaterThanOrEqual(20 - tolerance);
+    expect(run.x + run.width).toBeLessThanOrEqual(60 + tolerance);
+    expect(run.y).toBeGreaterThanOrEqual(20 - tolerance);
+    expect(run.y + run.height).toBeLessThanOrEqual(30 + tolerance);
+  });
+
+  it('never pays for a second pass when the displayed frame reads upright', async () => {
+    const giga = await getEngine();
+
+    const displayed = rasterWithBar(100, 200, 20, 80, 100, 120);
+    const unrotated = rotateCcw(displayed);
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 50, 0);
+    doc.deletePage(2);
+    doc.addImage(1, giga.rgbaToPng(unrotated.rgba, unrotated.width, unrotated.height), 0, 0, 100, 50, 1);
+    doc.rotatePage(1, 90);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    recogniseRaster = uprightOnlyRecognizer;
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    expect(result.wordsAdded).toBe(1);
+    // One recognition pass only — the normal case is never degraded.
+    expect(receivedPngs).toHaveLength(1);
   });
 });

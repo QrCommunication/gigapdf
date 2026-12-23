@@ -66,6 +66,23 @@ describe('detectOcrRasterFrame', () => {
     expect(detectOcrRasterFrame(page, { width: 1190, height: 1684 }, 2)).toBe('unrotated');
   });
 
+  it('uses the page /Rotate when the dimensions cannot tell the frames apart (square page)', () => {
+    // A square page renders to the same dimensions in BOTH frames, so the
+    // dimensions carry no information: the engine's contract (unrotated frame)
+    // decides, and the raster must be rotated before recognition.
+    const square = { width: 200, height: 200, rotation: 90 };
+    expect(detectOcrRasterFrame(square, { width: 400, height: 400 }, 2)).toBe('unrotated');
+    expect(detectOcrRasterFrame({ ...square, rotation: 270 }, { width: 400, height: 400 }, 2)).toBe(
+      'unrotated',
+    );
+  });
+
+  it('still reports a square /Rotate 0 page as displayed', () => {
+    expect(detectOcrRasterFrame({ width: 200, height: 200, rotation: 0 }, { width: 400, height: 400 }, 2)).toBe(
+      'displayed',
+    );
+  });
+
   it('fails closed when the raster matches neither frame', () => {
     expect(() => detectOcrRasterFrame(page, { width: 800, height: 600 }, 2)).toThrow(
       /matches neither the unrotated .* nor the displayed .* frame/i,

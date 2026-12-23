@@ -22,7 +22,7 @@
 import { getEngine } from '../wasm';
 import { getOcrWords } from '../ocr-engine';
 import { engineLogger } from '../utils/logger';
-import { renderPageForOcr } from './ocr-searchable';
+import { recognizePageForOcr, renderPageForOcr } from './ocr-searchable';
 import type { OcrWordBox, PdfPlacementContext } from './ocr-searchable';
 
 /** One OCR block: text + bounding box in PDF points (bottom-left origin, y up). */
@@ -311,17 +311,20 @@ export async function extractOcrBlocks(
       const info = doc.pageInfo(pageNumber);
 
       // Rasterise in the DISPLAYED frame (the engine renders the unrotated
-      // `/MediaBox`), so the boxes below are displayed-frame pixels.
+      // `/MediaBox`), so the boxes below are displayed-frame pixels. A page whose
+      // display reads sideways falls back to the engine's own frame, and the
+      // geometry follows the frame that was kept.
       const rendered = renderPageForOcr(giga, doc, pageNumber, scale);
+      const recognition = await recognizePageForOcr(rendered, (png) => getOcrWords(png));
       const ctx: PdfPlacementContext = {
-        imageWidth: rendered.width,
-        imageHeight: rendered.height,
+        imageWidth: recognition.imageWidth,
+        imageHeight: recognition.imageHeight,
         pageWidth: info.width,
         pageHeight: info.height,
-        rotation: rendered.rotation,
+        rotation: recognition.rotation,
       };
 
-      const words: EngineOcrWord[] = await getOcrWords(rendered.png);
+      const words: EngineOcrWord[] = recognition.words;
       pagesProcessed += 1;
 
       const pageBlocks =
