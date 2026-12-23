@@ -353,6 +353,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current upload endpoints do not use the application-level AES-256-GCM
   helpers, so bucket encryption is what protects files at rest.
 
+### Security
+
+- **The anonymous rate limits are now exact, whatever the number of workers.**
+  When Redis was unreachable the public share routes fell back to a
+  process-local counter, so N workers allowed N × the limit. The counter now
+  lives in PostgreSQL (migration 033) and one atomic upsert per call makes the
+  budget exact during a Redis outage.
+
+### Changed
+
+- **Search folds the letters that are not diacritic variants.** `þ→th`, `ð→d`,
+  `ə→e`, the Greek variant letterforms (`ϐ ϑ ϕ ϖ ϰ ϱ ϵ`) and the archaic
+  Cyrillic `ѐ ѝ ѳ` were left as they are, so searching the plain form missed
+  them. The folded index is rebuilt online, and never leaves the table without
+  an index (migration 034).
+
+### Fixed
+
+- **A rotated page is read twice when the recognizer reports no confidence.**
+  Without a confidence score there was nothing to judge the first pass with, so
+  an upside-down page was kept as read: 36 words / 1382 characters instead of
+  38 / 1571. Both frames are now compared and the better one kept; a straight
+  page still pays a single pass. The rule is replayed offline on a corpus of 21
+  pages × 4 orientations.
+
 ## [1.28.196] - 2026-12-22
 
 ### Fixed

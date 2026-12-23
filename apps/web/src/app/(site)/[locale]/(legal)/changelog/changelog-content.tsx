@@ -15,6 +15,67 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.227",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "The anonymous rate limits are now exact whatever the number of workers: the counter lives in PostgreSQL instead of in each process, so the budget no longer multiplies during a Redis outage.",
+      },
+      {
+        type: "improvement",
+        description:
+          "Search now folds the letters that are not diacritic variants (þ→th, ð→d, ə→e, the Greek variant letterforms and the archaic Cyrillic ones), so searching the plain form finds them.",
+      },
+      {
+        type: "fix",
+        description:
+          "A rotated page is now read twice when the recognizer reports no confidence, and the better frame is kept: an upside-down page used to be kept as read.",
+      },
+    ],
+  },
+  {
+    version: "1.28.226",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "A page read sideways is now recognised: the second pass triggers on the volume of text read, not only on the recognizer's confidence.",
+      },
+      {
+        type: "fix",
+        description:
+          "Making a scan editable now works on rotated pages too, and still refuses to damage a page it cannot replace cleanly.",
+      },
+      {
+        type: "security",
+        description:
+          "The public-link rate limit is kept when Redis is unreachable, instead of silently disappearing.",
+      },
+      {
+        type: "improvement",
+        description:
+          "Search folds far more accents and ligatures, and its index is now rebuilt online — the table is never left without an index.",
+      },
+    ],
+  },
+  {
+    version: "1.28.225",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Library 0.127.29: spreadsheets keep every character when they are rendered, OCR routes to the recognizer that can actually read the page, a protected PDF opens in every reader again, re-signing no longer corrupts the file, rotated text is editable in ODT and ODP, and an RTF keeps its header, footer and the space between right-to-left words.",
+      },
+    ],
+  },
+  {
     version: "1.28.224",
     date: "2026-12-23",
     type: "patch",
