@@ -12,7 +12,7 @@ both keyword and semantic search. This script re-indexes them by:
      ``apps/web/scripts/extract_pdf_text.mjs`` — the Python backend has no PDF
      parser);
   4. calling the production :func:`reindex_document_blocks`, which sets
-     ``extracted_text`` (→ generated ``search_vector``) and (re)builds the
+     ``extracted_text`` (→ the folded full-text search index) and (re)builds the
      positioned ``ocr_blocks`` embeddings via fastembed. An indexing failure
      raises: the document is counted as failed and its previous index kept.
 

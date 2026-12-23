@@ -18,7 +18,6 @@ from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
-    Computed,
     DateTime,
     Float,
     ForeignKey,
@@ -29,8 +28,9 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    literal_column,
 )
-from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, relationship
 
 # Embedding dimensionality — must match EmbeddingService.DIMENSION
@@ -39,40 +39,118 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, backref, mapped_column, rela
 EMBEDDING_DIMENSION = 384
 
 
-# Accent folding for full-text search.
+# ── Full-text search folding ─────────────────────────────────────────────
 #
-# The SAME pair of strings is applied to the stored material (the generated
-# ``search_vector`` column below) and to the query (app/api/v1/storage.py): if
-# the two ever diverge, an unaccented query stops matching. Both sides use
-# PostgreSQL's ``translate`` — an IMMUTABLE built-in, so it is allowed in a
-# generated column and needs no extension.
+# Search must not depend on how the user typed an accent, a ligature or a
+# diacritic: « resiliation » finds « résiliation », « oeuvre » finds « œuvre »,
+# « αθηνα » finds « Αθήνα ». The SAME folding is applied to the indexed
+# material (the expression of the GIN index below) and to the query
+# (app/api/v1/storage.py): if the two ever diverge, a search silently stops
+# matching.
 #
-# Coverage: Latin-1 / Latin Extended-A letters (FR, EN, ES, PT, IT, DE…). A
-# full Unicode fold would need the ``unaccent`` extension; migration
-# 031_ged_accent_insensitive_search documents why the built-in was preferred.
-_ACCENT_FOLD: dict[str, str] = {
-    "à": "a", "â": "a", "ä": "a", "á": "a", "ã": "a", "å": "a",
-    "ç": "c",
-    "è": "e", "é": "e", "ê": "e", "ë": "e",
-    "ì": "i", "í": "i", "î": "i", "ï": "i",
-    "ñ": "n",
-    "ò": "o", "ó": "o", "ô": "o", "ö": "o", "õ": "o",
-    "ù": "u", "ú": "u", "û": "u", "ü": "u",
-    "ý": "y", "ÿ": "y",
-}
+# Only PostgreSQL built-ins are used — ``lower``, ``replace`` and
+# ``translate`` are all IMMUTABLE, so the expression is legal in an index and
+# needs no extension (``unaccent`` would require a superuser to create).
+#
+# Coverage: Latin-1, Latin Extended-A, Latin Extended Additional (Vietnamese),
+# the Greek tonos/dialytika letters and the Cyrillic letters that are a base
+# letter plus a diacritic; ligatures are expanded, not dropped. What stays out:
+# transliteration ACROSS scripts (Greek « αθηνα » is not found by Latin
+# « athina ») and letters that are not diacritic variants (þ, ð, ж/ш…). A full
+# Unicode fold would need the ``unaccent`` extension — see migration
+# 032_ged_search_index_without_rewrite.
+_FOLD_REPLACEMENTS: tuple[tuple[str, str], ...] = (
+    ("œ", "oe"),
+    ("æ", "ae"),
+    ("ß", "ss"),
+    ("ﬁ", "fi"),
+    ("ﬂ", "fl"),
+    ("ﬀ", "ff"),
+    ("ﬃ", "ffi"),
+    ("ﬄ", "ffl"),
+    ("ĳ", "ij"),
+)
+
+_ACCENT_FOLD: dict[str, str] = {}
+for _base, _accented in {
+    # Latin-1 + Latin Extended-A
+    "a": "àâäáãåāăą",
+    "c": "çćĉċč",
+    "d": "ďđ",
+    "e": "èéêëēĕėęě",
+    "g": "ĝğġģ",
+    "h": "ĥħ",
+    "i": "ìíîïĩīĭįı",
+    "j": "ĵ",
+    "k": "ķ",
+    "l": "ĺļľł",
+    "n": "ñńņňŋ",
+    "o": "òóôöõōŏőø",
+    "r": "ŕŗř",
+    "s": "śŝşš",
+    "t": "ţťŧ",
+    "u": "ùúûüũūŭůűų",
+    "w": "ŵ",
+    "y": "ýÿŷ",
+    "z": "źżž",
+    # Greek — tonos / dialytika, and the final sigma
+    "α": "ά",
+    "ε": "έ",
+    "η": "ή",
+    "ι": "ίϊΐ",
+    "ο": "ό",
+    "υ": "ύϋΰ",
+    "ω": "ώ",
+    "σ": "ς",
+    # Cyrillic — base letter + diacritic
+    "а": "ӑ",
+    "г": "ѓ",
+    "е": "ёӗ",
+    "к": "ќ",
+    "о": "ӧ",
+    "с": "ѕ",
+    "у": "ўӱ",
+    "і": "ї",
+}.items():
+    for _character in _accented:
+        _ACCENT_FOLD[_character] = _base
+
+for _base, _accented in {
+    # Latin Extended Additional (Vietnamese)
+    "a": "ạảấầẩẫậắằẳẵặ",
+    "e": "ẹẻẽếềểễệ",
+    "i": "ỉị",
+    "o": "ọỏốồổỗộớờởỡợ",
+    "u": "ụủứừửữự",
+    "y": "ỳỵỷỹỿ",
+}.items():
+    for _character in _accented:
+        _ACCENT_FOLD[_character] = _base
+
 #: Characters folded by the search index, in the order ``translate`` maps them.
 ACCENTED_LETTERS = "".join(_ACCENT_FOLD)
 #: Their unaccented counterpart — same length, aligned position by position.
 UNACCENTED_LETTERS = "".join(_ACCENT_FOLD.values())
+#: Ligatures expanded before the accent folding (``replace`` can widen, ``translate`` cannot).
+FOLD_REPLACEMENTS = _FOLD_REPLACEMENTS
 
-# Expression of the generated ``search_vector`` column. Case is folded by
-# ``lower()`` (the 'simple' config would do it too) and accents by
-# ``translate()``, so "resiliation" matches "résiliation".
-SEARCH_VECTOR_EXPRESSION = (
-    "to_tsvector('simple', translate(lower("
-    "coalesce(name, '') || ' ' || coalesce(extracted_text, '')), "
-    f"'{ACCENTED_LETTERS}', '{UNACCENTED_LETTERS}'))"
-)
+#: What is indexed: the document name and its extracted text.
+SEARCH_MATERIAL_SQL = "coalesce(name, '') || ' ' || coalesce(extracted_text, '')"
+
+
+def fold_sql(source_sql: str) -> str:
+    """SQL that folds case, ligatures and accents of *source_sql*."""
+    expression = f"lower({source_sql})"
+    for accented, plain in _FOLD_REPLACEMENTS:
+        expression = f"replace({expression}, '{accented}', '{plain}')"
+    return f"translate({expression}, '{ACCENTED_LETTERS}', '{UNACCENTED_LETTERS}')"
+
+
+#: Expression of the GIN index that serves full-text search. It is a FUNCTIONAL
+#: index (no stored generated column): see migration
+#: 032_ged_search_index_without_rewrite, which builds it CONCURRENTLY instead
+#: of rewriting the table.
+SEARCH_VECTOR_EXPRESSION = f"to_tsvector('simple', {fold_sql(SEARCH_MATERIAL_SQL)})"
 
 
 def _db_cascaded_backref(name: str):
@@ -151,14 +229,6 @@ class StoredDocument(Base):
         deferred=True,
         comment="Plain text extracted from the PDF (search material, max 500k chars)",
     )
-    # PostgreSQL generated column (STORED) — populated by the database,
-    # never written by the application (Computed excludes it from INSERT/UPDATE).
-    search_vector: Mapped[str | None] = mapped_column(
-        TSVECTOR,
-        Computed(SEARCH_VECTOR_EXPRESSION, persisted=True),
-        nullable=True,
-        deferred=True,
-    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now(), nullable=False
     )
@@ -181,8 +251,8 @@ class StoredDocument(Base):
         Index("idx_stored_documents_deleted", "is_deleted"),
         Index("idx_stored_documents_deleted_at", "deleted_at"),
         Index(
-            "idx_stored_documents_search_vector",
-            "search_vector",
+            "idx_stored_documents_search_folded",
+            literal_column(SEARCH_VECTOR_EXPRESSION),
             postgresql_using="gin",
         ),
     )

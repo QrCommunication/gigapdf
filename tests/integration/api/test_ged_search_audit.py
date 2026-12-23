@@ -59,6 +59,71 @@ def test_search_ignores_accents(ged) -> None:
     assert ged.search_ids("avenant") == []
 
 
+def test_search_folds_ligatures(ged) -> None:
+    """« oeuvre » finds « œuvre », « strasse » finds « Straße »."""
+    ged.as_user(OWNER)
+    doc = ged.upload("Contrat.pdf", extracted_text="œuvre et sœur, Straße, æther")
+    doc_id = doc["stored_document_id"]
+
+    assert ged.search_ids("oeuvre") == [doc_id]
+    assert ged.search_ids("soeur") == [doc_id]
+    assert ged.search_ids("strasse") == [doc_id]
+    assert ged.search_ids("aether") == [doc_id]
+    # …and the ligature itself still matches.
+    assert ged.search_ids("œuvre") == [doc_id]
+
+
+def test_search_folds_greek_and_cyrillic_diacritics(ged) -> None:
+    """Tonos/dialytika and ë/ў fold to the base letter, within the script."""
+    ged.as_user(OWNER)
+    doc = ged.upload("Notes.pdf", extracted_text="Αθήνα, ёлка, Ўзбек")
+    doc_id = doc["stored_document_id"]
+
+    assert ged.search_ids("αθηνα") == [doc_id]
+    assert ged.search_ids("елка") == [doc_id]
+    assert ged.search_ids("узбек") == [doc_id]
+    # No transliteration across scripts: Latin "athina" must NOT match Greek.
+    assert ged.search_ids("athina") == []
+
+
+def test_search_folds_latin_extended_additional(ged) -> None:
+    """Vietnamese and Nordic letters fold like the Latin-1 ones."""
+    ged.as_user(OWNER)
+    doc = ged.upload("Contacts.pdf", extracted_text="Nguyễn, København, Łódź")
+    doc_id = doc["stored_document_id"]
+
+    assert ged.search_ids("nguyen") == [doc_id]
+    assert ged.search_ids("kobenhavn") == [doc_id]
+    assert ged.search_ids("lodz") == [doc_id]
+    assert ged.search_ids("avenant") == []
+
+
+def test_the_search_index_is_usable_on_a_metadata_created_schema(ged) -> None:
+    """``create_all`` must declare the same functional index as the migration.
+
+    The application query matches the index expression; if the ORM declared a
+    different one, a database created from the metadata would silently scan
+    the table row by row.
+    """
+    from app.models.database import SEARCH_VECTOR_EXPRESSION, fold_sql
+
+    ged.as_user(OWNER)
+    ged.upload("Résumé.pdf", extracted_text="résiliation")
+
+    indexes = ged.sql(
+        "SELECT indexdef FROM pg_indexes WHERE tablename = 'stored_documents' "
+        "AND indexname = 'idx_stored_documents_search_folded'"
+    )
+    assert indexes, "the folded search index is missing from the ORM schema"
+
+    plan = ged.sql(
+        "SET enable_seqscan = off; EXPLAIN (COSTS OFF) SELECT id FROM stored_documents "
+        f"WHERE {SEARCH_VECTOR_EXPRESSION} @@ websearch_to_tsquery('simple', "
+        f"{fold_sql(repr('resiliation'))})"
+    )
+    assert any("idx_stored_documents_search_folded" in str(row) for row in plan), plan
+
+
 def test_index_follows_a_text_edit(ged) -> None:
     """Editing the extracted text re-indexes: the old wording stops matching."""
     ged.as_user(OWNER)

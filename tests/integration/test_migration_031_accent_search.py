@@ -6,9 +6,12 @@ checks all three against a real PostgreSQL:
 * it applies on a database that ALREADY contains documents — the generated
   column is recomputed, no row is lost, and the documents become findable
   without accents;
-* re-running ``alembic upgrade head`` is a no-op (idempotent);
-* it produces exactly the expression the ORM declares, so a database created
-  by ``Base.metadata.create_all`` and a migrated one behave identically.
+* re-running ``alembic upgrade 031_…`` is a no-op (idempotent);
+* ``downgrade`` puts the accent-sensitive column back.
+
+Revision 031 is pinned to its own id on purpose: ``head`` now goes through
+032, which replaces the generated column with a functional index built
+CONCURRENTLY (see ``test_migration_032_search_index.py``).
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from __future__ import annotations
 from tests.integration.conftest import run_alembic
 
 PREVIOUS_REVISION = "030_add_outgoing_webhooks"
+THIS_REVISION = "031_ged_accent_insensitive_search"
 
 
 def _insert_document(database, name: str, extracted_text: str) -> str:
@@ -59,7 +63,7 @@ def test_migration_applies_on_a_database_that_already_has_documents(throwaway_pg
     # Before the migration the column is accent-sensitive.
     assert _matches(throwaway_pg, document_id, "resiliation") is False
 
-    migrated = run_alembic(throwaway_pg, "upgrade", "head")
+    migrated = run_alembic(throwaway_pg, "upgrade", THIS_REVISION)
     assert migrated.returncode == 0, migrated.stderr
 
     # The row survived, its material was re-indexed, and it is now findable
@@ -81,7 +85,7 @@ def test_migration_applies_on_a_database_that_already_has_documents(throwaway_pg
 
 
 def test_migration_is_idempotent(throwaway_pg) -> None:
-    assert run_alembic(throwaway_pg, "upgrade", "head").returncode == 0
+    assert run_alembic(throwaway_pg, "upgrade", THIS_REVISION).returncode == 0
 
     document_id = _insert_document(throwaway_pg, "Contrat.pdf", "résiliation")
     expression_before = throwaway_pg.psql(
@@ -90,7 +94,7 @@ def test_migration_is_idempotent(throwaway_pg) -> None:
     ).stdout
 
     for _ in range(2):
-        again = run_alembic(throwaway_pg, "upgrade", "head")
+        again = run_alembic(throwaway_pg, "upgrade", THIS_REVISION)
         assert again.returncode == 0, again.stderr
 
     expression_after = throwaway_pg.psql(
@@ -106,7 +110,7 @@ def test_migration_is_idempotent(throwaway_pg) -> None:
 
 
 def test_downgrade_restores_the_accent_sensitive_index(throwaway_pg) -> None:
-    assert run_alembic(throwaway_pg, "upgrade", "head").returncode == 0
+    assert run_alembic(throwaway_pg, "upgrade", THIS_REVISION).returncode == 0
     document_id = _insert_document(throwaway_pg, "Contrat.pdf", "résiliation")
     assert _matches(throwaway_pg, document_id, "resiliation") is True
 
@@ -118,17 +122,3 @@ def test_downgrade_restores_the_accent_sensitive_index(throwaway_pg) -> None:
     assert throwaway_pg.psql(
         f"SELECT count(*) FROM stored_documents WHERE id = '{document_id}'"
     ).stdout.strip() == "1"
-
-
-def test_migration_expression_matches_the_orm() -> None:
-    """A ``create_all`` database and a migrated one must index the same way."""
-    import importlib
-
-    from app.models.database import SEARCH_VECTOR_EXPRESSION
-
-    module = importlib.import_module(
-        "migrations.versions.031_ged_accent_insensitive_search"
-    )
-    assert module._FOLDED_EXPRESSION == SEARCH_VECTOR_EXPRESSION, (
-        "the migration and the model disagree on the search_vector expression"
-    )

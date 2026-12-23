@@ -34,6 +34,8 @@ from app.middleware.rate_limiter import RateLimitDep
 from app.middleware.request_id import get_request_id
 from app.models.database import (
     ACCENTED_LETTERS,
+    FOLD_REPLACEMENTS,
+    SEARCH_VECTOR_EXPRESSION,
     UNACCENTED_LETTERS,
     DocumentLayers,
     DocumentVersion,
@@ -98,17 +100,24 @@ _TSQUERY_CONFIG = literal_column("'simple'")
 
 
 def _fold_accents(expression):
-    """Fold case and accents exactly like the generated ``search_vector``.
+    """Fold case, ligatures and accents, exactly like the search index does.
 
-    The stored material is folded by the column's own expression
-    (:data:`app.models.database.SEARCH_VECTOR_EXPRESSION`); the query has to be
+    The indexed material is folded by
+    :data:`app.models.database.SEARCH_VECTOR_EXPRESSION`; the query has to be
     folded the same way or an unaccented search would never match. Both sides
-    use PostgreSQL's ``translate`` with the same character pair, so there is a
-    single implementation of the folding.
+    are built from the same constants (``FOLD_REPLACEMENTS``,
+    ``ACCENTED_LETTERS``, ``UNACCENTED_LETTERS``), so there is a single
+    definition of the folding.
     """
-    return func.translate(
-        func.lower(expression), ACCENTED_LETTERS, UNACCENTED_LETTERS
-    )
+    folded = func.lower(expression)
+    for accented, plain in FOLD_REPLACEMENTS:
+        folded = func.replace(folded, accented, plain)
+    return func.translate(folded, ACCENTED_LETTERS, UNACCENTED_LETTERS)
+
+
+#: The indexed side of a full-text match — the very expression of the GIN
+#: index, so PostgreSQL can use it (see migration 032).
+_SEARCH_VECTOR = literal_column(SEARCH_VECTOR_EXPRESSION)
 
 
 def _normalize_tags(raw_tags: list[str]) -> list[str]:
@@ -523,7 +532,7 @@ async def index_document_content(
     Pulls searchable text from the uploaded bytes according to *mime_type*
     (PDF text layer / image OCR — see :mod:`content_extraction_service`),
     persists it on ``StoredDocument.extracted_text`` (feeds the full-text
-    ``search_vector``) and, when any text is found, (re-)indexes it as a single
+    full-text search index) and, when any text is found, (re-)indexes it as a single
     OCR block with an embedding so the **semantic** search also covers the
     import.
 
@@ -570,7 +579,7 @@ async def reindex_document_text(
     document (upload, new version, metadata update, duplicate):
 
     - sets ``StoredDocument.extracted_text`` (truncated) → feeds the generated
-      ``search_vector`` (keyword/full-text search);
+      the folded full-text search index (keyword search);
     - chunks the text (:func:`chunk_text_for_embedding`) and (re-)indexes the
       chunks as ``ocr_blocks`` via :func:`store_ocr_blocks` (a **replace**, so
       re-running yields a clean current index — no duplicates, no stale rows).
@@ -638,7 +647,7 @@ async def reindex_document_blocks(
       :func:`store_ocr_blocks` (a REPLACE), so a search hit can be highlighted on
       the rendered page;
     - sets ``StoredDocument.extracted_text`` to the concatenated block text so the
-      generated ``search_vector`` (keyword search) stays in sync.
+      full-text search index (keyword search) stays in sync.
 
     This is the single positioned-index entry point shared by the ``/ocr-blocks``
     endpoint and the server-side backfill (``scripts/backfill_index.py``) — so
@@ -1253,7 +1262,7 @@ async def list_stored_documents(
         base_query = base_query.where(
             or_(
                 _fold_accents(StoredDocument.name).like(_fold_accents(f"%{search}%")),
-                StoredDocument.search_vector.bool_op("@@")(
+                _SEARCH_VECTOR.bool_op("@@")(
                     func.websearch_to_tsquery(_TSQUERY_CONFIG, _fold_accents(search))
                 ),
             )
@@ -2968,7 +2977,7 @@ async def update_stored_document(
 
     if "extracted_text" in provided_fields:
         # Re-vectorize on every text change: this updates the full-text material
-        # (StoredDocument.extracted_text → search_vector) AND rebuilds the
+        # (StoredDocument.extracted_text → the folded search index) AND rebuilds the
         # semantic ocr_blocks index from the new text (chunked, REPLACE).
         # Explicit null clears both (empty list purges the previous index).
         # reindex_document_text reloads the row in this session and is

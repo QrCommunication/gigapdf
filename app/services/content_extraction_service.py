@@ -1,8 +1,8 @@
 """Best-effort text extraction from imported files (search/OCR material).
 
 When a document is imported, we extract its plain text so it becomes
-findable through both the full-text search (``stored_documents.search_vector``,
-fed by ``extracted_text``) and the semantic search (``ocr_blocks`` embeddings).
+findable through both the full-text search (the folded search index fed by
+``extracted_text``) and the semantic search (``ocr_blocks`` embeddings).
 
 **Server-side extraction is now a stub for every format.** Text extraction is
 done **100% client-side** by the engine's native WASM library (``gigapdf-lib``,
