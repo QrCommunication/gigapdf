@@ -776,6 +776,10 @@
         "tooManyRequests": "Too many attempts. Please try again in a few minutes.",
         "sendFailed": "Failed to send verification email. Please try again.",
         "generic": "An error occurred"
+      },
+      "deliveryFailed": {
+        "title": "The verification email could not be sent.",
+        "description": "Your account was created, but we could not send you the verification link. Try again below — if the problem persists, contact support."
       }
     }
   },

@@ -26,6 +26,9 @@ export function VerifyEmailForm() {
   const searchParams = useSearchParams();
   const emailFromParams = searchParams?.get("email") || "";
   const verified = searchParams?.get("verified") === "true";
+  // Sign-up redirects here with sent=0 when the provider refused the mail: the
+  // account exists, but no link was ever delivered.
+  const deliveryFailed = searchParams?.get("sent") === "0";
 
   const [email, setEmail] = useState(emailFromParams);
   const [error, setError] = useState("");
@@ -134,14 +137,22 @@ export function VerifyEmailForm() {
           <CardTitle className="text-2xl font-bold">{t("title")}</CardTitle>
           <PublicLanguageSwitcher />
         </div>
-        <CardDescription>{t("description")}</CardDescription>
+        <CardDescription>
+          {deliveryFailed ? t("deliveryFailed.description") : t("description")}
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <div className="rounded-lg bg-muted p-4 text-center">
-          <Mail className="mx-auto mb-2 h-12 w-12 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">{t("checkSpam")}</p>
-        </div>
+        {deliveryFailed ? (
+          <Alert variant="destructive">
+            <AlertDescription>{t("deliveryFailed.title")}</AlertDescription>
+          </Alert>
+        ) : (
+          <div className="rounded-lg bg-muted p-4 text-center">
+            <Mail className="mx-auto mb-2 h-12 w-12 text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">{t("checkSpam")}</p>
+          </div>
+        )}
 
         <div className="relative">
           <div className="absolute inset-0 flex items-center">

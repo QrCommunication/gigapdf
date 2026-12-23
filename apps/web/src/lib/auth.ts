@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
 import { expo } from "@better-auth/expo";
 import { jwt } from "better-auth/plugins/jwt";
 import { PrismaClient } from "@prisma/client";
@@ -11,7 +12,17 @@ import {
   getPasswordResetEmailTemplate,
   getVerificationEmailTemplate,
 } from "./email/mailer";
+import { storeEmailVerificationToken } from "./email-verification-token";
+import { markVerificationEmailUndelivered } from "./email-delivery";
 import { serverLogger } from "./server-logger";
+
+/**
+ * How long a verification link stays valid. better-auth defaults to one hour,
+ * which contradicts the mail template ("Ce lien de vérification expire dans 24
+ * heures") — and a link that dies before the visitor reads the mail is another
+ * way to strand an account.
+ */
+const EMAIL_VERIFICATION_EXPIRES_IN = 60 * 60 * 24; // 24 h
 
 // Lazy initialization for Prisma client (server-side only)
 // This prevents the module from crashing when imported on the client side
@@ -45,11 +56,22 @@ export const auth = betterAuth({
         const locale = (user as { locale?: string }).locale || "fr";
         const { subject, html } = getPasswordResetEmailTemplate(url, locale);
 
-        await sendEmail({
+        const sent = await sendEmail({
           to: user.email,
           subject,
           html,
         });
+        // The reset token is already in the `verification` table, so the flow
+        // survives a provider outage. Answering "check your inbox" regardless
+        // would still lie to the visitor, so say it in the logs — the response
+        // itself must stay generic (it would otherwise tell an attacker which
+        // addresses exist).
+        if (!sent) {
+          serverLogger.error("auth.password-reset.send-email", {
+            email: user.email,
+            reason: "provider refused the message",
+          });
+        }
       } catch (error) {
         // Log but don't throw - email failure shouldn't block reset flow
         serverLogger.error("auth.password-reset.send-email", { error });
@@ -59,21 +81,47 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
+    expiresIn: EMAIL_VERIFICATION_EXPIRES_IN,
+    sendVerificationEmail: async ({ user, url, token }) => {
+      // Store BEFORE sending. better-auth mints this token as a stateless JWT
+      // and passes it nowhere else, so a refused send would otherwise destroy
+      // the only copy of the link — leaving an account nobody can activate.
       try {
-        // Get user locale preference (default to French)
-        const locale = (user as { locale?: string }).locale || "fr";
-        const { subject, html } = getVerificationEmailTemplate(url, locale);
-
-        await sendEmail({
-          to: user.email,
-          subject,
-          html,
+        await storeEmailVerificationToken({
+          email: user.email,
+          token,
+          expiresAt: new Date(Date.now() + EMAIL_VERIFICATION_EXPIRES_IN * 1000),
         });
       } catch (error) {
-        // Log but don't throw - email failure shouldn't block signup
+        // A storage hiccup must not cost us the delivery that is still to come.
+        serverLogger.error("auth.verification.store-token", { error });
+      }
+
+      let sent = false;
+      try {
+        const locale = (user as { locale?: string }).locale || "fr";
+        const { subject, html } = getVerificationEmailTemplate(url, locale);
+        sent = await sendEmail({ to: user.email, subject, html });
+      } catch (error) {
         serverLogger.error("auth.verification.send-email", { error });
       }
+
+      if (sent) return;
+
+      // `sendEmail` reports provider failures by returning false — swallowing
+      // that is what made a dead mail provider look like a successful sign-up.
+      // Throwing lets better-auth log it on the sign-up path (its after-commit
+      // hook cannot fail the request) and makes /send-verification-email answer
+      // an error the form already knows how to display.
+      serverLogger.error("auth.verification.send-email", {
+        email: user.email,
+        reason: "provider refused the message",
+      });
+      markVerificationEmailUndelivered();
+      throw new APIError("BAD_REQUEST", {
+        code: "verification_email_failed",
+        message: "verification_email_failed",
+      });
     },
   },
   session: {

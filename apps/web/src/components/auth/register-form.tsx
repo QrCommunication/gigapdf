@@ -120,8 +120,14 @@ export function RegisterForm() {
         }
         setIsLoading(false);
       } else {
-        // Redirect to verify-email page with the email as a param
-        window.location.href = `/verify-email?email=${encodeURIComponent(email)}`;
+        // The server flags a verification mail it could not deliver. Say so
+        // instead of landing on a page that promises a mail which never left.
+        const undelivered =
+          (result.data as { verificationEmailSent?: boolean } | null)?.verificationEmailSent ===
+          false;
+        window.location.href = `/verify-email?email=${encodeURIComponent(email)}${
+          undelivered ? "&sent=0" : ""
+        }`;
       }
     } catch (err: unknown) {
       const errorMessage = err instanceof Error ? err.message : t("errors.generic");

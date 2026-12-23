@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { toNextJsHandler } from "better-auth/next-js";
 import { getPrisma } from "@/lib/prisma";
+import { withEmailDelivery, createEmailDeliveryState } from "@/lib/email-delivery";
 import { serverLogger } from "@/lib/server-logger";
 
 const handlers = toNextJsHandler(auth);
@@ -20,11 +21,40 @@ export const GET = handlers.GET;
  */
 export async function POST(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  if (url.pathname.endsWith("/sign-up/email")) {
+  const isSignUp = url.pathname.endsWith("/sign-up/email");
+  if (isSignUp) {
     const refused = await refuseExistingEmail(request);
     if (refused) return refused;
   }
-  return handlers.POST(request);
+
+  const delivery = createEmailDeliveryState();
+  const response = await withEmailDelivery(delivery, () => handlers.POST(request));
+
+  // Better Auth sends the verification mail from an after-commit hook that can
+  // only log a failure: the sign-up still answers 200. Without this the form
+  // promises a mail that never left while the account sits unverified.
+  if (isSignUp && response.ok && delivery.verificationEmailUndelivered) {
+    return flagUndelivered(response);
+  }
+  return response;
+}
+
+/** Same status, headers (cookies included) and body, plus the delivery flag. */
+async function flagUndelivered(response: Response): Promise<Response> {
+  const text = await response.text();
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return new Response(text, { status: response.status, headers: response.headers });
+  }
+  if (!body || typeof body !== "object") {
+    return new Response(text, { status: response.status, headers: response.headers });
+  }
+  return NextResponse.json(
+    { ...(body as Record<string, unknown>), verificationEmailSent: false },
+    { status: response.status, headers: response.headers },
+  );
 }
 
 async function refuseExistingEmail(request: Request): Promise<Response | null> {
