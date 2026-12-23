@@ -11,7 +11,7 @@ import logging
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import selectinload
 
 from app.core.database import get_db_session
@@ -78,6 +78,12 @@ class InvitationService:
                 or an active invitation already exists for *invitee_email*.
         """
         async with get_db_session() as session:
+            # E-mail addresses are compared case-insensitively everywhere else
+            # in this service (``accept_invitation``, ``get_pending_invitations``);
+            # normalising here keeps the duplicate guard, the account lookup and
+            # the invitation row consistent with them.
+            invitee_email = (invitee_email or "").strip().lower()
+
             # Verify document exists and belongs to the inviter
             doc_result = await session.execute(
                 select(StoredDocument).where(
@@ -97,7 +103,7 @@ class InvitationService:
             existing_check = await session.execute(
                 select(DocumentShareInvitation).where(
                     DocumentShareInvitation.document_id == document_id,
-                    DocumentShareInvitation.invitee_email == invitee_email,
+                    func.lower(DocumentShareInvitation.invitee_email) == invitee_email,
                     DocumentShareInvitation.status.in_(
                         [InvitationStatus.PENDING, InvitationStatus.ACCEPTED]
                     ),
@@ -112,9 +118,9 @@ class InvitationService:
 
             # Resolve whether the invitee is already a registered user
             user_result = await session.execute(
-                select(UserQuota).where(UserQuota.email == invitee_email)
+                select(UserQuota).where(func.lower(UserQuota.email) == invitee_email)
             )
-            existing_user = user_result.scalar_one_or_none()
+            existing_user = user_result.scalars().first()
 
             invitation_id = generate_uuid()
             token = _generate_token()
@@ -218,7 +224,8 @@ class InvitationService:
             dict: Resulting share details (share_id, document info, permission).
 
         Raises:
-            ValueError: If the token is invalid, already used, or expired.
+            ValueError: If the token is invalid, already used, expired, addressed
+                to another account, or the document has since been trashed.
         """
         async with get_db_session() as session:
             result = await session.execute(
@@ -239,8 +246,14 @@ class InvitationService:
                 await session.commit()
                 raise ValueError("Invitation has expired")
 
-            if invitation.invitee_email.lower() != user_email.lower():
+            if invitation.invitee_email.lower() != (user_email or "").lower():
                 raise ValueError("This invitation is for a different email address")
+
+            # The document may have been trashed (or deleted) since the
+            # invitation was sent: granting a share on it would create an
+            # active grant the owner never intended, invisible until restore.
+            if invitation.document is None or invitation.document.is_deleted:
+                raise ValueError("This document is no longer available")
 
             invitation.status = InvitationStatus.ACCEPTED
             invitation.invitee_user_id = user_id
@@ -294,21 +307,27 @@ class InvitationService:
             }
 
     @staticmethod
-    async def decline_invitation(token: str, user_id: str) -> dict:
+    async def decline_invitation(token: str, user_id: str, user_email: str) -> dict:
         """
         Decline a share invitation.
+
+        Only the invitee may decline: an invitation is addressed to an e-mail
+        address, and any authenticated account holding the token used to be able
+        to decline someone else's invitation (denying them the share).
 
         Notifies the inviter of the refusal.
 
         Args:
             token: Invitation token.
             user_id: ID of the user declining.
+            user_email: E-mail of the user declining (must match the invitation).
 
         Returns:
             dict: ``{"invitation_id": ..., "status": "declined"}``.
 
         Raises:
-            ValueError: If the token is invalid or the invitation is not pending.
+            ValueError: If the token is invalid, the invitation is not pending,
+                or it is addressed to another account.
         """
         async with get_db_session() as session:
             result = await session.execute(
@@ -323,6 +342,9 @@ class InvitationService:
 
             if invitation.status != InvitationStatus.PENDING:
                 raise ValueError(f"Invitation is {invitation.status}")
+
+            if invitation.invitee_email.lower() != (user_email or "").lower():
+                raise ValueError("This invitation is for a different email address")
 
             invitation.status = InvitationStatus.DECLINED
             invitation.responded_at = now_utc()
@@ -353,7 +375,9 @@ class InvitationService:
             }
 
     @staticmethod
-    async def get_invitation_by_token(token: str) -> dict:
+    async def get_invitation_by_token(
+        token: str, user_id: str, user_email: str | None
+    ) -> dict:
         """
         Return the details of a share invitation identified by *token*.
 
@@ -361,14 +385,23 @@ class InvitationService:
         :meth:`accept_invitation`, which stamps EXPIRED). An invitation past
         its expiry date is reported with the effective status ``expired``.
 
+        The lookup is scoped to the parties of the invitation: only the
+        **invitee** (matching e-mail) and the **inviter** may read it. Any other
+        account gets the same ``ValueError`` as an unknown token, so holding a
+        token is not enough to learn a document's name, the inviter's address
+        or the personal message.
+
         Args:
             token: Invitation token (from the invitation e-mail / URL).
+            user_id: ID of the caller.
+            user_email: E-mail of the caller.
 
         Returns:
             dict: Invitation details (document, inviter, permission, status).
 
         Raises:
-            ValueError: If no invitation exists for *token*.
+            ValueError: If no invitation exists for *token*, or the caller is
+                neither the invitee nor the inviter.
         """
         async with get_db_session() as session:
             result = await session.execute(
@@ -379,6 +412,11 @@ class InvitationService:
             invitation = result.scalar_one_or_none()
 
             if not invitation:
+                raise ValueError("Invitation not found")
+
+            is_invitee = invitation.invitee_email.lower() == (user_email or "").lower()
+            is_inviter = invitation.inviter_id == user_id
+            if not (is_invitee or is_inviter):
                 raise ValueError("Invitation not found")
 
             inviter_result = await session.execute(
@@ -424,12 +462,17 @@ class InvitationService:
         """
         Return all non-expired, pending invitations addressed to *user_email*.
 
+        The address is matched case-insensitively, like every other comparison
+        on invitation e-mails in this service.
+
         Args:
             user_email: Recipient e-mail to look up.
 
         Returns:
             list[dict]: Invitation details sorted by creation date (newest first).
         """
+        normalized_email = (user_email or "").strip().lower()
+
         async with get_db_session() as session:
             query = (
                 select(DocumentShareInvitation, StoredDocument)
@@ -438,7 +481,7 @@ class InvitationService:
                     DocumentShareInvitation.document_id == StoredDocument.id,
                 )
                 .where(
-                    DocumentShareInvitation.invitee_email == user_email,
+                    func.lower(DocumentShareInvitation.invitee_email) == normalized_email,
                     DocumentShareInvitation.status == InvitationStatus.PENDING,
                     DocumentShareInvitation.expires_at > now_utc(),
                     ~StoredDocument.is_deleted,

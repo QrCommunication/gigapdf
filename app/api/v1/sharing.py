@@ -705,6 +705,11 @@ This read-only endpoint powers the invitation landing page: it lets the
 invitee review the document, the inviter and the offered permission before
 accepting or declining. The invitation status is **not** modified.
 
+Only the **invitee** (the invited e-mail address) and the **inviter** may read
+an invitation: any other account gets the same **404** as an unknown token, so
+holding a token is not enough to learn a document's name or the inviter's
+address.
+
 ## Path Parameters
 - **token**: The unique invitation token received in the invitation e-mail
 
@@ -720,7 +725,7 @@ Returns the invitation details with:
     response_description="Invitation details including effective status, document, inviter, permission level and expiration date",
     responses={
         200: {"description": "Invitation retrieved successfully"},
-        404: {"description": "Invitation not found"},
+        404: {"description": "Invitation not found, or not addressed to you"},
     },
     openapi_extra={
         "x-codeSamples": [
@@ -793,7 +798,9 @@ async def get_invitation_by_token(
     start_time = time.time()
 
     try:
-        result = await share_service.get_invitation_by_token(token=token)
+        result = await share_service.get_invitation_by_token(
+            token=token, user_id=user.user_id, user_email=user.email
+        )
 
         processing_time = int((time.time() - start_time) * 1000)
 
@@ -968,6 +975,9 @@ Decline a share invitation.
 The invitation will be marked as declined and removed from your pending
 invitations list. The document owner will be notified that you declined.
 
+Only the **invitee** may decline: an invitation addressed to another e-mail
+address is refused with **400**.
+
 ## Path Parameters
 - **token**: The unique invitation token received in the invitation
 
@@ -1078,6 +1088,7 @@ async def decline_invitation(
         result = await share_service.decline_invitation(
             token=token,
             user_id=user.user_id,
+            user_email=user.email,
         )
 
         processing_time = int((time.time() - start_time) * 1000)
@@ -2527,10 +2538,11 @@ async def get_public_link_document(
     "/public/{token}/download",
     summary="Download a publicly shared document (no authentication)",
     description="""
-Stream the PDF behind a public share link.
+Stream the document behind a public share link.
 
-This endpoint is **public** — no authentication is required. The PDF served
-is the current version of the owner's document (decrypted server-side).
+This endpoint is **public** — no authentication is required. The bytes served
+are the current version of the owner's document (decrypted server-side), with
+the document's own mime type (a link on an imported image serves that image).
 
 ## Path Parameters
 - **token**: The public link token (from the shared URL)
@@ -2540,16 +2552,16 @@ is the current version of the owner's document (decrypted server-side).
   inline (browser viewer)
 
 ## Response
-The raw PDF bytes with `Content-Disposition: inline` (or `attachment`),
+The raw document bytes with `Content-Disposition: inline` (or `attachment`),
 `X-Robots-Tag: noindex` and no caching. Unknown, revoked or expired tokens
 return **404**.
 """,
-    response_description="The PDF file bytes",
+    response_description="The document file bytes",
     response_class=Response,
     responses={
         200: {
-            "description": "PDF streamed successfully",
-            "content": {"application/pdf": {}},
+            "description": "Document streamed successfully",
+            "content": {"application/pdf": {}, "image/png": {}},
         },
         404: {"description": "Public link not found, revoked, or expired"},
     },
@@ -2559,26 +2571,28 @@ async def download_public_link_document(
     dl: bool = Query(default=False, description="Force attachment download"),
 ) -> Response:
     """
-    Stream the PDF behind a public link (unauthenticated).
+    Stream the document behind a public link (unauthenticated).
 
     The bytes are loaded through the standard storage path with the OWNER
     identity (required for at-rest decryption) — see
-    :meth:`ShareCrudService.download_public_document`.
+    :meth:`ShareCrudService.download_public_document`. The response carries the
+    document's own mime type: a public link on an imported image or Office file
+    serves that file, not a mislabelled PDF.
 
     Args:
         token: The public link token from the shared URL.
         dl: If True, serve with ``Content-Disposition: attachment``.
 
     Returns:
-        Response: The PDF bytes.
+        Response: The document bytes.
 
     Raises:
         HTTPException 404: If the link is unknown, revoked, or expired, or
             the stored file is unavailable.
     """
     try:
-        pdf_bytes, document_name = await share_service.download_public_document(
-            token=token
+        document_bytes, document_name, mime_type = (
+            await share_service.download_public_document(token=token)
         )
     except ValueError:
         # Generic 404 — never echo the token or the precise failure cause.
@@ -2586,12 +2600,12 @@ async def download_public_link_document(
 
     headers = {
         "Content-Disposition": _content_disposition(document_name, inline=not dl),
-        "Content-Length": str(len(pdf_bytes)),
+        "Content-Length": str(len(document_bytes)),
         **_public_no_store_headers(),
     }
 
     return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
+        content=document_bytes,
+        media_type=mime_type,
         headers=headers,
     )

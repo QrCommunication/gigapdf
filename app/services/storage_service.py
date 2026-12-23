@@ -89,9 +89,12 @@ class StorageService:
             logger.error(f"Version record not found for {stored_document_id}")
             return None
 
-        # Download from S3
+        # Download from S3. The version row is authoritative for the object
+        # key: a document imported in another format (DOCX, PNG, …) lives under
+        # ``…/v{n}.{format}``, which ``get_document_key`` — always ``.pdf`` —
+        # would never find.
         from app.services.s3_service import s3_service
-        s3_key = s3_service.get_document_key(
+        s3_key = version.file_path or s3_service.get_document_key(
             user_id, stored_document_id, stored_doc.current_version
         )
 

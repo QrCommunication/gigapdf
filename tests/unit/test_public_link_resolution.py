@@ -219,10 +219,11 @@ class TestDownloadPublicDocument:
             load,
         )
 
-        data, name = await ShareCrudService.download_public_document(token=TOKEN)
+        data, name, mime_type = await ShareCrudService.download_public_document(token=TOKEN)
 
         assert data == b"%PDF-1.4 bytes"
         assert name == "Contrat 2026.pdf"
+        assert mime_type == "application/pdf"
         load.assert_awaited_once_with(session, DOC_ID, OWNER_ID)
 
     @pytest.mark.asyncio

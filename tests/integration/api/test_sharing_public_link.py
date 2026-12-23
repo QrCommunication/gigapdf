@@ -125,7 +125,7 @@ class TestDownloadPublicLinkEndpoint:
     """GET /api/v1/sharing/public/{token}/download — anonymous PDF stream."""
 
     def test_valid_token_streams_pdf_inline(self, client, monkeypatch):
-        download = AsyncMock(return_value=(PDF_BYTES, "Contrat 2026.pdf"))
+        download = AsyncMock(return_value=(PDF_BYTES, "Contrat 2026.pdf", "application/pdf"))
         monkeypatch.setattr(
             "app.api.v1.sharing.share_service.download_public_document", download
         )
@@ -145,7 +145,7 @@ class TestDownloadPublicLinkEndpoint:
     def test_dl_flag_forces_attachment(self, client, monkeypatch):
         monkeypatch.setattr(
             "app.api.v1.sharing.share_service.download_public_document",
-            AsyncMock(return_value=(PDF_BYTES, "Contrat.pdf")),
+            AsyncMock(return_value=(PDF_BYTES, "Contrat.pdf", "application/pdf")),
         )
 
         resp = client.get(f"/api/v1/sharing/public/{TOKEN}/download?dl=true")
@@ -158,7 +158,7 @@ class TestDownloadPublicLinkEndpoint:
     ):
         monkeypatch.setattr(
             "app.api.v1.sharing.share_service.download_public_document",
-            AsyncMock(return_value=(PDF_BYTES, 'Résumé "été".pdf')),
+            AsyncMock(return_value=(PDF_BYTES, 'Résumé "été".pdf', "application/pdf")),
         )
 
         resp = client.get(f"/api/v1/sharing/public/{TOKEN}/download")
@@ -194,7 +194,7 @@ class TestDownloadPublicLinkEndpoint:
     ):
         monkeypatch.setattr(
             "app.api.v1.sharing.share_service.download_public_document",
-            AsyncMock(return_value=(PDF_BYTES, "Contrat.pdf")),
+            AsyncMock(return_value=(PDF_BYTES, "Contrat.pdf", "application/pdf")),
         )
 
         with caplog.at_level(logging.DEBUG):

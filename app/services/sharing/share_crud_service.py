@@ -638,9 +638,9 @@ class ShareCrudService:
             }
 
     @staticmethod
-    async def download_public_document(token: str) -> tuple[bytes, str]:
+    async def download_public_document(token: str) -> tuple[bytes, str, str]:
         """
-        Load the PDF bytes behind a public link (UNAUTHENTICATED).
+        Load the bytes behind a public link (UNAUTHENTICATED).
 
         Reuses the standard storage download path (current version, S3,
         decryption) **with the OWNER identity**: documents are encrypted at
@@ -652,7 +652,9 @@ class ShareCrudService:
             token: The public link token.
 
         Returns:
-            tuple: ``(pdf_bytes, document_name)``.
+            tuple: ``(bytes, document_name, mime_type)`` — the mime type is the
+            document's own, so an imported image or Office file is served as
+            what it is and not as a PDF.
 
         Raises:
             ValueError: If the link is unknown/revoked/expired or the stored
@@ -679,7 +681,7 @@ class ShareCrudService:
                 )
                 raise ValueError("Document file unavailable")
 
-            return data, document.name
+            return data, document.name, document.mime_type or "application/pdf"
 
     @staticmethod
     async def revoke_public_link(document_id: str, owner_id: str) -> dict:
@@ -698,6 +700,19 @@ class ShareCrudService:
                 own the document.
         """
         async with get_db_session() as session:
+            # Ownership is checked FIRST: a non-owner must get the same answer
+            # whether or not the document has a public link, otherwise the
+            # error distinguishes "this document has a public link" from
+            # "this document has none" and leaks the link's existence.
+            doc_result = await session.execute(
+                select(StoredDocument).where(
+                    StoredDocument.id == document_id,
+                    StoredDocument.owner_id == owner_id,
+                )
+            )
+            if not doc_result.scalar_one_or_none():
+                raise ValueError("You don't have permission to revoke this link")
+
             result = await session.execute(
                 select(DocumentShare).where(
                     DocumentShare.document_id == document_id,
@@ -709,15 +724,6 @@ class ShareCrudService:
 
             if not share:
                 raise ValueError("No public link found for this document")
-
-            doc_result = await session.execute(
-                select(StoredDocument).where(
-                    StoredDocument.id == document_id,
-                    StoredDocument.owner_id == owner_id,
-                )
-            )
-            if not doc_result.scalar_one_or_none():
-                raise ValueError("You don't have permission to revoke this link")
 
             share.status = ShareStatus.REVOKED
             share.revoked_at = now_utc()

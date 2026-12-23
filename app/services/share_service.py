@@ -88,9 +88,11 @@ class ShareService:
         )
 
     @staticmethod
-    async def decline_invitation(token: str, user_id: str) -> dict:
+    async def decline_invitation(token: str, user_id: str, user_email: str) -> dict:
         """Delegate to :meth:`InvitationService.decline_invitation`."""
-        return await InvitationService.decline_invitation(token=token, user_id=user_id)
+        return await InvitationService.decline_invitation(
+            token=token, user_id=user_id, user_email=user_email
+        )
 
     @staticmethod
     async def get_pending_invitations(user_email: str) -> list[dict]:
@@ -98,9 +100,13 @@ class ShareService:
         return await InvitationService.get_pending_invitations(user_email=user_email)
 
     @staticmethod
-    async def get_invitation_by_token(token: str) -> dict:
+    async def get_invitation_by_token(
+        token: str, user_id: str, user_email: str | None = None
+    ) -> dict:
         """Delegate to :meth:`InvitationService.get_invitation_by_token`."""
-        return await InvitationService.get_invitation_by_token(token=token)
+        return await InvitationService.get_invitation_by_token(
+            token=token, user_id=user_id, user_email=user_email
+        )
 
     # ------------------------------------------------------------------
     # Permission operations — delegates to PermissionService
@@ -213,7 +219,7 @@ class ShareService:
         return await ShareCrudService.resolve_public_link(token=token)
 
     @staticmethod
-    async def download_public_document(token: str) -> tuple[bytes, str]:
+    async def download_public_document(token: str) -> tuple[bytes, str, str]:
         """Delegate to :meth:`ShareCrudService.download_public_document`."""
         return await ShareCrudService.download_public_document(token=token)
 

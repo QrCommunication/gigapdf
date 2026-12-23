@@ -2190,13 +2190,19 @@ async def list_versions(
     user: AuthenticatedUser,
     db: AsyncSession = Depends(get_db),
 ) -> APIResponse[dict]:
-    """List document versions (owner or shared user; 403 otherwise)."""
+    """List document versions (owner or shared user; 403 otherwise).
+
+    A trashed document is a 404 for everyone, exactly like the other read
+    paths: the access guard does not look at ``is_deleted``, so the filter
+    has to be in the query.
+    """
     start_time = time.time()
 
     # Load by id; owner-or-shared is enforced by the access guard below.
     result = await db.execute(
         select(StoredDocument).where(
             StoredDocument.id == stored_document_id,
+            ~StoredDocument.is_deleted,
         )
     )
     stored_doc = result.scalar_one_or_none()
