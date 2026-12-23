@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.224",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "On a rotated page, the searchable text layer is now placed on the page as you see it instead of beside it.",
+      },
+      {
+        type: "fix",
+        description:
+          "Making a scan editable no longer damages it: a line that cannot be replaced cleanly keeps its scanned pixels instead of leaving ink residue, a grey halo or text painted over a stamp.",
+      },
+    ],
+  },
+  {
     version: "1.28.223",
     date: "2026-12-23",
     type: "patch",

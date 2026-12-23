@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.223**; they were written as they
+> The entries below cover **1.28.197 → 1.28.224**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -26,6 +26,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connexion Google »**. `POST /api/auth/check-email` gives the forms the same
   answer before they submit (never any account data, rate limited to 12 per
   minute per IP so it cannot be used to harvest a list). 10 route tests.
+
+### Fixed
+
+- **A rotated page no longer gets its searchable text laid beside it.** The OCR
+  pipeline assumed a post-rotation render while the engine renders the unrotated
+  MediaBox frame. On a `/Rotate 90` page the text layer landed **172,6 pt** away
+  from the ink with **56,5 % of the boxes on blank paper**; it now lands at
+  **0,0 pt** with 0 % on blank paper, and the raster is rotated losslessly before
+  recognition so the recognizer reads the page as the user sees it.
+- **Editable OCR no longer damages a page.** The patch was written without any
+  check: on a real scan it left **490 px of ink residue** (387 px inside a
+  stamp), a grey halo, and text drawn at 73 % of the scanned size — and it
+  painted a background rectangle plus wrong text over a stamp. A patch is now
+  assessed before it is written: graphic zones, residue, halo and size are
+  checked, and a line that cannot be replaced cleanly keeps its scanned pixels
+  and is counted as skipped. Measured after: **0 px** of residue, **0 px** of
+  halo, minimum size ratio 1,00, stamp and signature intact.
+- **Editable OCR on a rotated page fails closed.** It used to write a misplaced
+  layer silently in searchable mode; it now refuses explicitly, with the original
+  bytes.
 
 ### Security
 
