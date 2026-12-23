@@ -15,6 +15,33 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.228",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "The save options the engine never implemented are gone: asking for garbage collection returned exactly the bytes of a default save. An unimplemented option is now rejected instead of being silently ignored.",
+      },
+      {
+        type: "fix",
+        description:
+          "A PDF that cannot be linearized now answers 422 instead of a server error, and a failed watermark compression is no longer swallowed silently.",
+      },
+      {
+        type: "fix",
+        description:
+          "RTF bytes are no longer decoded as UTF-8 before reaching the engine: a binary \\binN payload used to be corrupted and shifted every offset after it.",
+      },
+      {
+        type: "improvement",
+        description:
+          "Adding a text or image watermark now serialises the document once instead of twice, which also removes a silent fallback to the uncompressed file.",
+      },
+    ],
+  },
+  {
     version: "1.28.227",
     date: "2026-12-23",
     type: "patch",

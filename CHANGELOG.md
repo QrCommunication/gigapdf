@@ -378,6 +378,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   page still pays a single pass. The rule is replayed offline on a corpus of 21
   pages × 4 orientations.
 
+### Changed
+
+- **The save options the engine never implemented are gone.** `garbage` and
+  `updateMetadata` were declared and never read: `saveDocument(handle,
+  { garbage: 4 })` returned exactly the bytes of a default save, so a caller
+  could believe the file had been compacted. Both are removed, and
+  `saveDocument()` now rejects an option it does not implement with a
+  `TypeError` instead of silently ignoring it. `/api/pdf/save` stops forwarding
+  `garbage` (the field is still tolerated on the wire, documented as ignored).
+
+### Fixed
+
+- **A PDF that cannot be linearized now answers 422, not 500.** The engine
+  cannot produce a linearized file for every document; the API used to surface
+  that as a server error.
+- **RTF bytes are no longer decoded as UTF-8 before reaching the engine.** A
+  `\binN` payload holds arbitrary bytes: decoding corrupted the payload and
+  shifted every offset after it. The wrapper now prefers the engine's byte entry
+  when the installed SDK exposes it.
+- **A failed watermark compression is no longer swallowed.** `addWatermark()` and
+  `addImageWatermark()` re-opened their own output to compress it — two
+  serializations and one extra parse for the same output — and any engine
+  failure returned the uncompressed input invisibly. Both now serialise once and
+  surface the failure.
+
 ## [1.28.196] - 2026-12-22
 
 ### Fixed
