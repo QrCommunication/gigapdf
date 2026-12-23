@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.221",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "Sharing and the trash no longer leak what they should hide: the version history of a trashed document, the details of an invitation held by a third party, and the existence of a revoked link are no longer readable by anyone who should not see them.",
+      },
+      {
+        type: "fix",
+        description:
+          "A public link now works on every kind of import, not only PDFs, and an invitation no longer fails when the e-mail address differs in case.",
+      },
+    ],
+  },
+  {
     version: "1.28.220",
     date: "2026-12-23",
     type: "patch",

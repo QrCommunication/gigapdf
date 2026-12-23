@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.220**; they were written as they
+> The entries below cover **1.28.197 → 1.28.221**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Sharing and the trash no longer leak what they should hide.** An audit of the
+  GED against a real PostgreSQL found and fixed eight defects, five of them
+  security issues: a share-holder could still read the version history of a
+  document that had been put in the trash; any authenticated account holding an
+  invitation token could read the document name, page count, inviter e-mail and
+  personal message; anyone could decline someone else's invitation; a share could
+  be accepted on a trashed document; a public link was rebuilt with the wrong
+  storage key and broke on every non-PDF import; the public download forced
+  `application/pdf`; an invitation silently failed when the e-mail case differed;
+  and revoking a link revealed whether a link existed. 63 integration tests.
 - **An invalid confirmation link is no longer announced as a success.** The
   verification endpoint appends its `error` to the callback we set, so the URL
   carried both `verified=true` and `error=INVALID_TOKEN`; the page read the
