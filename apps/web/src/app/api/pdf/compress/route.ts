@@ -48,6 +48,19 @@ import { validatePdfFile } from '@/lib/request-validation';
 type PdfVersion = '1.7' | '2.0';
 
 /**
+ * The engine's `saveLinearized()` throws a `PDFLinearizeError` when the document
+ * cannot be linearized (no catalog, no page tree, zero pages): the document
+ * itself is fine, only Fast Web View is unavailable, so it is a **422**, not a
+ * 500 — and never an engine trap. Matched on the SDK's stable `code` / `name`
+ * rather than an `instanceof`, so the route keeps working across SDK versions.
+ */
+function isLinearizeUnsupported(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, name } = error as { code?: unknown; name?: unknown };
+  return code === 'PDF_LINEARIZE_UNSUPPORTED' || name === 'PDFLinearizeError';
+}
+
+/**
  * The PDF response, with the uploaded bytes instead of the candidate when the
  * candidate is not smaller (unless the caller asked for a structure, not a
  * size, see linearize).
@@ -152,6 +165,16 @@ export async function POST(request: Request): Promise<Response> {
     if (error instanceof PDFCorruptedError || error instanceof PDFParseError) {
       return NextResponse.json(
         { success: false, error: 'PDF file is corrupted.' },
+        { status: 422 },
+      );
+    }
+    if (isLinearizeUnsupported(error)) {
+      serverLogger.info('api.pdf.compress', { mode: 'linearized', linearizeUnsupported: true });
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'This document cannot be linearized (Fast Web View is unavailable for it).',
+        },
         { status: 422 },
       );
     }

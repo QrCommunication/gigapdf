@@ -339,6 +339,52 @@ describe('POST /api/pdf/compress', () => {
     });
   });
 
+  it('returns 422 when the engine cannot linearize the document', async () => {
+    // The SDK's business error: the document is fine, Fast Web View is not
+    // available for it (no catalog / page tree / zero pages). It must never
+    // surface as a 500 — and never as a WASM trap.
+    class PDFLinearizeError extends Error {
+      readonly code = 'PDF_LINEARIZE_UNSUPPORTED';
+      constructor() {
+        super('gigapdf: this document cannot be linearized');
+        this.name = 'PDFLinearizeError';
+      }
+    }
+    saveLinearized.mockImplementation(() => {
+      throw new PDFLinearizeError();
+    });
+
+    const res = await compressPOST(
+      makeRequest([
+        { key: 'file', value: pdfFile() },
+        { key: 'linearize', value: 'true' },
+      ]),
+    );
+
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { success: boolean; error: string };
+    expect(body.success).toBe(false);
+    expect(body.error).toMatch(/lineariz/i);
+    // The engine handle is still released.
+    expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+  });
+
+  it('still returns 500 when linearization fails for another reason', async () => {
+    saveLinearized.mockImplementation(() => {
+      throw new Error('boom');
+    });
+
+    const res = await compressPOST(
+      makeRequest([
+        { key: 'file', value: pdfFile() },
+        { key: 'linearize', value: 'true' },
+      ]),
+    );
+
+    expect(res.status).toBe(500);
+    expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
+  });
+
   it('returns 422 when the PDF is encrypted', async () => {
     vi.mocked(openDocument).mockRejectedValue(
       new (PDFEncryptedError as unknown as new () => Error)(),
