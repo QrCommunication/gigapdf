@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.218**; they were written as they
+> The entries below cover **1.28.197 → 1.28.219**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The confirmation link now lands on a page that says the address is
+  verified.** better-auth redirects to `callbackURL` after accepting the token
+  and defaults to the site root, so a visitor who had just confirmed their
+  address arrived on the home page with no confirmation at all. The link now
+  carries a callback to the verification page, and a link that is invalid or
+  expired says so instead of showing the neutral "check your inbox" screen.
 - **A sign-up is no longer a dead end when the mail provider refuses the
   message.** The verification link only ever existed inside the outgoing mail:
   the mailer reports a provider failure by returning `false`, the auth callback

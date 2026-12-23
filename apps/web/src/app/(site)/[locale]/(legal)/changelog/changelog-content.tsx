@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.219",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "fix",
+        description:
+          "The e-mail confirmation link now opens a page that tells you your address is verified, instead of dropping you on the home page. An invalid or expired link says so and offers a new one.",
+      },
+    ],
+  },
+  {
     version: "1.28.218",
     date: "2026-12-23",
     type: "patch",

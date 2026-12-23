@@ -100,7 +100,20 @@ export const auth = betterAuth({
       let sent = false;
       try {
         const locale = (user as { locale?: string }).locale || "fr";
-        const { subject, html } = getVerificationEmailTemplate(url, locale);
+        // better-auth redirects to `callbackURL` once the token is accepted, and
+        // defaults to the site root — so a verified visitor landed on the home
+        // page with no confirmation at all. Send them to the page that says the
+        // address is verified. The path stays same-origin, which is what
+        // better-auth requires of a callback.
+        const verificationUrl = new URL(url);
+        verificationUrl.searchParams.set(
+          "callbackURL",
+          `/${locale}/verify-email?verified=true`,
+        );
+        const { subject, html } = getVerificationEmailTemplate(
+          verificationUrl.toString(),
+          locale,
+        );
         sent = await sendEmail({ to: user.email, subject, html });
       } catch (error) {
         serverLogger.error("auth.verification.send-email", { error });

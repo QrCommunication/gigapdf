@@ -775,7 +775,8 @@
         "alreadyVerified": "This email is already verified",
         "tooManyRequests": "Too many attempts. Please try again in a few minutes.",
         "sendFailed": "Failed to send verification email. Please try again.",
-        "generic": "An error occurred"
+        "generic": "An error occurred",
+        "invalidLink": "This verification link is invalid or has expired. Request a new one below."
       },
       "deliveryFailed": {
         "title": "The verification email could not be sent.",

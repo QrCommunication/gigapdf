@@ -18,6 +18,10 @@ import { getPrisma } from "@/lib/prisma";
  *
  *   SELECT value FROM verification WHERE identifier = 'email-verification:<email>';
  *   → https://<app>/api/auth/verify-email?token=<value>
+ *     &callbackURL=%2F<locale>%2Fverify-email%3Fverified%3Dtrue
+ *
+ * (the callback is what makes the browser land on the confirmation page instead
+ * of the site root)
  *
  * The row is replaced on every resend, so it always holds the token of the most
  * recent attempt.

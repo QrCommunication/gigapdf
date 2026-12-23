@@ -174,6 +174,21 @@ describe("sign-up when the mail provider works", () => {
     expect(db.$rows("user")[0]!.emailVerified).toBe(true);
   });
 
+  it("sends a link that lands on the confirmation page, not the home page", async () => {
+    sendEmail.mockResolvedValue(true);
+
+    await POST(post("sign-up/email", NEW_USER));
+
+    const html = sendEmail.mock.calls[0]![0].html as string;
+    // better-auth redirects to `callbackURL` once the token is accepted and
+    // defaults to the site root, which used to dump a verified visitor on the
+    // home page with no confirmation.
+    const link = /https?:[^"'\s]*verify-email[^"'\s]*/.exec(html)?.[0] ?? "";
+    expect(link).not.toBe("");
+    const callback = new URL(link).searchParams.get("callbackURL");
+    expect(callback).toBe("/fr/verify-email?verified=true");
+  });
+
   it("does not flag the response as undelivered", async () => {
     sendEmail.mockResolvedValue(true);
 

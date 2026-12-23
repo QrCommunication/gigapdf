@@ -26,6 +26,10 @@ export function VerifyEmailForm() {
   const searchParams = useSearchParams();
   const emailFromParams = searchParams?.get("email") || "";
   const verified = searchParams?.get("verified") === "true";
+  // better-auth redirects to the callback with `?error=…` when the token is
+  // invalid or expired; without this the visitor saw the neutral "check your
+  // inbox" page and had no idea the link had failed.
+  const linkFailed = !verified && Boolean(searchParams?.get("error"));
   // Sign-up redirects here with sent=0 when the provider refused the mail: the
   // account exists, but no link was ever delivered.
   const deliveryFailed = searchParams?.get("sent") === "0";
@@ -143,7 +147,11 @@ export function VerifyEmailForm() {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        {deliveryFailed ? (
+        {linkFailed ? (
+          <Alert variant="destructive">
+            <AlertDescription>{t("errors.invalidLink")}</AlertDescription>
+          </Alert>
+        ) : deliveryFailed ? (
           <Alert variant="destructive">
             <AlertDescription>{t("deliveryFailed.title")}</AlertDescription>
           </Alert>

@@ -775,7 +775,8 @@
         "alreadyVerified": "Cet e-mail est déjà vérifié",
         "tooManyRequests": "Trop de tentatives. Veuillez réessayer dans quelques minutes.",
         "sendFailed": "Impossible d'envoyer l'e-mail de vérification. Veuillez réessayer.",
-        "generic": "Une erreur s'est produite"
+        "generic": "Une erreur s'est produite",
+        "invalidLink": "Ce lien de vérification est invalide ou a expiré. Demandez-en un nouveau ci-dessous."
       },
       "deliveryFailed": {
         "title": "L'envoi de l'e-mail de vérification a échoué.",
