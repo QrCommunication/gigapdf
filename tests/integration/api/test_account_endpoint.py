@@ -35,7 +35,10 @@ def _user(auth_method: str | None) -> CurrentUser:
 
 @pytest.fixture(autouse=True)
 def no_rate_limit(monkeypatch):
-    limiter = SimpleNamespace(is_allowed=AsyncMock(return_value=(True, 999, 60)))
+    limiter = SimpleNamespace(
+        is_allowed=AsyncMock(return_value=(True, 999, 60)),
+        is_allowed_or_none=AsyncMock(return_value=(True, 999, 60)),
+    )
     monkeypatch.setattr(
         "app.middleware.rate_limiter.get_rate_limiter",
         AsyncMock(return_value=limiter),

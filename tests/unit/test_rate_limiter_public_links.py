@@ -89,3 +89,96 @@ def test_forwarded_for_is_honoured_behind_a_trusted_proxy(monkeypatch) -> None:
 def test_authenticated_caller_is_keyed_by_user() -> None:
     request = _request("203.0.113.9")
     assert rl.get_rate_limit_key(request, user_id="user-1") == "user:user-1"
+
+
+# ---------------------------------------------------------------------------
+# Redis outage
+# ---------------------------------------------------------------------------
+
+
+class _BrokenRedis:
+    def pipeline(self):
+        raise ConnectionError("redis unreachable")
+
+
+@pytest.mark.asyncio
+async def test_public_categories_fall_back_to_memory_when_redis_is_down(monkeypatch):
+    """The public budgets must keep applying without Redis."""
+    from unittest.mock import AsyncMock
+
+    from app.core.cache import RateLimiter
+
+    monkeypatch.setattr(
+        rl, "get_rate_limiter", AsyncMock(return_value=RateLimiter(_BrokenRedis()))
+    )
+    request = _request("203.0.113.9")
+    limit, window = rl.RATE_LIMITS["public_link_download"]
+
+    outcomes = [
+        await rl.check_rate_limit(request, category="public_link_download")
+        for _ in range(limit + 1)
+    ]
+
+    assert all(allowed for allowed, _ in outcomes[:limit])
+    allowed, info = outcomes[-1]
+    assert allowed is False, "the budget was not enforced without Redis"
+    assert info["remaining"] == 0
+
+
+@pytest.mark.asyncio
+async def test_other_categories_still_fail_open_when_redis_is_down(monkeypatch):
+    """Everything else keeps the historical fail-open behaviour."""
+    from unittest.mock import AsyncMock
+
+    from app.core.cache import RateLimiter
+
+    monkeypatch.setattr(
+        rl, "get_rate_limiter", AsyncMock(return_value=RateLimiter(_BrokenRedis()))
+    )
+    request = _request("203.0.113.9")
+
+    for _ in range(500):
+        allowed, _ = await rl.check_rate_limit(request, category="auth")
+        assert allowed is True
+
+
+@pytest.mark.asyncio
+async def test_the_memory_fallback_counts_per_key():
+    """Two IPs keep two independent budgets in the fallback."""
+    limiter = rl.get_memory_rate_limiter()
+    await limiter.reset()
+
+    first = _request("203.0.113.9")
+    second = _request("203.0.113.10")
+    limit, _window = rl.RATE_LIMITS["public_link_download"]
+
+    for _ in range(limit):
+        await rl.check_rate_limit(first, category="public_link_download")
+
+    blocked, _ = await rl.check_rate_limit(first, category="public_link_download")
+    other, _ = await rl.check_rate_limit(second, category="public_link_download")
+
+    assert blocked is False
+    assert other is True
+    await limiter.reset()
+
+
+@pytest.mark.asyncio
+async def test_public_categories_survive_a_limiter_that_cannot_be_built(monkeypatch):
+    """Even building the Redis limiter must not silently drop the limit."""
+    from unittest.mock import AsyncMock
+
+    def _boom():
+        raise ConnectionError("redis client cannot be created")
+
+    monkeypatch.setattr(rl, "get_rate_limiter", AsyncMock(side_effect=_boom))
+    request = _request("203.0.113.9")
+    limit, _window = rl.RATE_LIMITS["public_link_download"]
+
+    outcomes = [
+        await rl.check_rate_limit(request, category="public_link_download")
+        for _ in range(limit + 1)
+    ]
+
+    assert all(allowed for allowed, _ in outcomes[:limit])
+    assert outcomes[-1][0] is False

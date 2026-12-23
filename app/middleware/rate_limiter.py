@@ -32,7 +32,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
-from app.core.cache import get_rate_limiter
+from app.core.cache import InMemoryRateLimiter, get_rate_limiter
 from app.core.i18n import get_translation, parse_accept_language
 from app.middleware.request_id import get_request_id
 from app.utils.helpers import now_utc
@@ -90,6 +90,22 @@ RATE_LIMITS = {
     "public_link": (60, 60),  # metadata resolution, per IP
     "public_link_download": (20, 60),  # full document read + decryption, per IP
 }
+
+# Categories whose limit must survive a Redis outage.
+#
+# The limiter fails open everywhere else — a cache outage must not take the
+# product down — but these two are anonymous and expensive (the download reads
+# S3 and decrypts server-side): "no limit" during an outage is exactly when an
+# abuser would push. They fall back to a process-local counter instead.
+FAIL_CLOSED_CATEGORIES = frozenset({"public_link", "public_link_download"})
+
+# Process-local fallback limiter (one instance per worker).
+_MEMORY_LIMITER = InMemoryRateLimiter()
+
+
+def get_memory_rate_limiter() -> InMemoryRateLimiter:
+    """The process-local limiter used when Redis is unreachable."""
+    return _MEMORY_LIMITER
 
 
 def _is_trusted_proxy(ip_str: str) -> bool:
@@ -268,17 +284,40 @@ async def check_rate_limit(
 
     limit, window = RATE_LIMITS.get(category, RATE_LIMITS["default"])
 
-    # Get rate limiter
-    rate_limiter = await get_rate_limiter()
+    # Get rate limiter. Building it can itself fail (unreachable Redis URL,
+    # client construction): for the anonymous public categories that must not
+    # mean "no limit", so they fall back to process memory too.
+    rate_limiter = None
+    try:
+        rate_limiter = await get_rate_limiter()
+    except Exception as e:
+        if category not in FAIL_CLOSED_CATEGORIES:
+            raise
+        logger.warning("Rate limiter unavailable (%s) — %s", e, category)
 
     # Generate key
     base_key = get_rate_limit_key(request, user_id)
     full_key = f"{base_key}:{category}"
 
-    # Check limit
-    is_allowed, remaining, reset_in = await rate_limiter.is_allowed(
-        full_key, limit, window
-    )
+    # Check limit. The anonymous public categories must keep their budget when
+    # Redis is down: fall back to the process-local limiter instead of failing
+    # open. Everything else keeps the historical fail-open behaviour.
+    outcome = None
+    if category in FAIL_CLOSED_CATEGORIES:
+        if rate_limiter is not None:
+            outcome = await rate_limiter.is_allowed_or_none(full_key, limit, window)
+        if outcome is None:
+            outcome = await _MEMORY_LIMITER.is_allowed(full_key, limit, window)
+            logger.warning(
+                "Redis unavailable — %s limited from process memory (%s)",
+                category,
+                base_key,
+            )
+
+    if outcome is None:
+        outcome = await rate_limiter.is_allowed(full_key, limit, window)
+
+    is_allowed, remaining, reset_in = outcome
 
     info = {
         "limit": limit,

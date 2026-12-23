@@ -28,6 +28,19 @@ METADATA_BUDGET = 60
 DOWNLOAD_BUDGET = 20
 
 
+@pytest.fixture(autouse=True)
+def clean_memory_limiter():
+    """Keep the process-local fallback from leaking between tests."""
+    import asyncio
+
+    from app.middleware.rate_limiter import get_memory_rate_limiter
+
+    limiter = get_memory_rate_limiter()
+    asyncio.run(limiter.reset())
+    yield
+    asyncio.run(limiter.reset())
+
+
 class CountingLimiter:
     """In-memory stand-in for ``RateLimiter`` with the same sliding window."""
 
@@ -35,11 +48,18 @@ class CountingLimiter:
         self.counts: dict[str, int] = {}
         self.calls: list[tuple[str, int, int]] = []
 
-    async def is_allowed(self, key: str, limit: int, window_seconds: int):
+    def _count(self, key: str, limit: int, window_seconds: int):
         self.calls.append((key, limit, window_seconds))
         self.counts[key] = self.counts.get(key, 0) + 1
         count = self.counts[key]
         return count <= limit, max(0, limit - count), window_seconds
+
+    async def is_allowed(self, key: str, limit: int, window_seconds: int):
+        return self._count(key, limit, window_seconds)
+
+    async def is_allowed_or_none(self, key: str, limit: int, window_seconds: int):
+        """Same as ``is_allowed``; ``None`` would mean "Redis unreachable"."""
+        return self._count(key, limit, window_seconds)
 
 
 @pytest.fixture
@@ -127,6 +147,60 @@ def test_rate_limit_headers_are_exposed_on_success(ged, limiter, token) -> None:
     assert response.status_code == 200
     assert response.headers["X-RateLimit-Limit"] == str(DOWNLOAD_BUDGET)
     assert response.headers["X-RateLimit-Remaining"] == str(DOWNLOAD_BUDGET - 1)
+
+
+class BrokenRedis:
+    """A Redis client whose every call fails, like an unreachable server."""
+
+    def pipeline(self):  # noqa: D102 - test double
+        raise ConnectionError("redis unreachable")
+
+
+@pytest.fixture
+def redis_down(ged, monkeypatch):
+    """Route the limiter through a Redis that cannot be reached."""
+    from app.core.cache import RateLimiter
+
+    monkeypatch.setattr(
+        "app.middleware.rate_limiter.get_rate_limiter",
+        AsyncMock(return_value=RateLimiter(BrokenRedis())),
+    )
+
+
+def test_download_budget_survives_a_redis_outage(ged, redis_down, token) -> None:
+    """Redis down must not mean "no limit" on a public endpoint.
+
+    The limiter fails open for the rest of the API (a Redis outage must not
+    take the product down), but the anonymous public routes read storage and
+    decrypt server-side: their budget has to keep applying, from a process
+    local counter.
+    """
+    for index in range(DOWNLOAD_BUDGET):
+        response = ged.client.get(f"{SHARING_PREFIX}/public/{token}/download")
+        assert response.status_code == 200, f"call {index + 1}: {response.text}"
+
+    blocked = ged.client.get(f"{SHARING_PREFIX}/public/{token}/download")
+
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.json()["error"]["code"] == "RATE_LIMIT_EXCEEDED"
+
+
+def test_metadata_budget_survives_a_redis_outage(ged, redis_down, token) -> None:
+    for index in range(METADATA_BUDGET):
+        response = ged.client.get(f"{SHARING_PREFIX}/public/{token}")
+        assert response.status_code == 200, f"call {index + 1}: {response.text}"
+
+    assert ged.client.get(f"{SHARING_PREFIX}/public/{token}").status_code == 429
+
+
+def test_redis_outage_still_fails_open_for_the_rest_of_the_api(ged, redis_down) -> None:
+    """The fallback is scoped: an authenticated session is never throttled."""
+    ged.as_user(OWNER, OWNER_EMAIL)
+    ged.seed_user(OWNER, OWNER_EMAIL)
+    ged.upload("Session.pdf", extracted_text="contenu")
+
+    for _ in range(120):
+        assert ged.client.get(f"{SHARING_PREFIX}/shared-with-me").status_code == 200
 
 
 def test_authenticated_traffic_is_still_exempt(ged, limiter) -> None:
