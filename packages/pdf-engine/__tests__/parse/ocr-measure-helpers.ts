@@ -470,3 +470,193 @@ export function measureEditable(
     sizeRatioMin: ratios.length ? ratios[0]! : Number.NaN,
   };
 }
+
+// ── Generated corpus pages ───────────────────────────────────────────────────
+//
+// Pages built with the engine's own standard fonts and a few layouts, so the
+// orientation corpus is not limited to the documents a machine happens to hold:
+// dense paragraphs, monospace, two columns, a numeric table, a ruled form, a
+// sparse title page, mixed sizes, long words and short codes.
+
+/** The engine surface the generator needs. */
+export interface PageBuilderEngine {
+  open(bytes: Uint8Array): {
+    addPage(width: number, height: number, after?: number): number;
+    deletePage(page: number): boolean;
+    addStandardText(
+      page: number,
+      x: number,
+      y: number,
+      size: number,
+      text: string,
+      font?: string,
+      rgb?: number,
+    ): boolean;
+    addRectangle(
+      page: number,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      strokeRgb: number | null,
+      fillRgb: number | null,
+      lineWidth?: number,
+      opacity?: number,
+    ): boolean;
+    save(): Uint8Array;
+    close(): void;
+  };
+  txtToPdf(text: string): Uint8Array;
+}
+
+const PARAGRAPH =
+  "Le présent acte reproduit les mentions portées au registre de l'état civil de la commune de naissance, " +
+  "telles qu'elles figurent dans l'acte original, et atteste que la copie est conforme aux registres conservés " +
+  "au service central d'état civil, conformément aux dispositions en vigueur.";
+
+/** Split `text` into lines of at most `width` characters, at word boundaries. */
+function wrap(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(/\s+/)) {
+    if (current.length === 0) current = word;
+    else if (current.length + 1 + word.length <= width) current += " " + word;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current.length > 0) lines.push(current);
+  return lines;
+}
+
+/** A blank A4 page to draw on. */
+function blankA4(engine: PageBuilderEngine) {
+  const doc = engine.open(engine.txtToPdf(" "));
+  doc.addPage(595, 842, 0);
+  doc.deletePage(2);
+  return doc;
+}
+
+/**
+ * Build the generated corpus: one page per layout, returned as PDF bytes. Pure
+ * with respect to the engine — the caller renders and measures them.
+ */
+export function buildGeneratedCorpusPages(engine: PageBuilderEngine): { label: string; bytes: Uint8Array }[] {
+  const pages: { label: string; bytes: Uint8Array }[] = [];
+  const emit = (label: string, draw: (doc: ReturnType<typeof blankA4>) => void): void => {
+    const doc = blankA4(engine);
+    draw(doc);
+    const bytes = doc.save();
+    doc.close();
+    pages.push({ label, bytes });
+  };
+
+  emit("généré : paragraphe dense Helvetica", (doc) => {
+    let y = 780;
+    for (let i = 0; i < 6; i++) {
+      for (const line of wrap(PARAGRAPH, 88)) {
+        doc.addStandardText(1, 50, y, 10, line, "Helvetica", 0x000000);
+        y -= 16;
+      }
+      y -= 8;
+    }
+  });
+
+  emit("généré : paragraphe dense Times", (doc) => {
+    let y = 780;
+    for (let i = 0; i < 5; i++) {
+      for (const line of wrap(PARAGRAPH, 72)) {
+        doc.addStandardText(1, 50, y, 12, line, "Times-Roman", 0x000000);
+        y -= 18;
+      }
+      y -= 10;
+    }
+  });
+
+  emit("généré : monospace Courier", (doc) => {
+    let y = 780;
+    for (let i = 0; i < 5; i++) {
+      for (const line of wrap(PARAGRAPH, 96)) {
+        doc.addStandardText(1, 40, y, 9, line, "Courier", 0x000000);
+        y -= 13;
+      }
+      y -= 6;
+    }
+  });
+
+  emit("généré : deux colonnes", (doc) => {
+    const lines = wrap(PARAGRAPH, 46);
+    for (let i = 0; i < 22; i++) {
+      doc.addStandardText(1, 50, 780 - i * 16, 10, lines[i % lines.length]!, "Helvetica", 0x000000);
+      doc.addStandardText(1, 310, 780 - i * 16, 10, lines[(i + 11) % lines.length]!, "Helvetica", 0x000000);
+    }
+  });
+
+  emit("généré : tableau de nombres", (doc) => {
+    for (let row = 0; row < 24; row++) {
+      const y = 780 - row * 28;
+      for (let column = 0; column < 5; column++) {
+        const value = (1234.56 + row * 37.21 + column * 11.1).toFixed(2).replace(".", ",");
+        doc.addStandardText(1, 50 + column * 100, y, 11, value, "Helvetica", 0x000000);
+      }
+      doc.addRectangle(1, 50, y - 8, 495, 0.6, 0x000000, null, 0.6, 1);
+    }
+  });
+
+  emit("généré : formulaire réglé", (doc) => {
+    const labels = ["Nom de famille", "Prénoms", "Date de naissance", "Lieu de naissance", "Nationalité"];
+    let y = 780;
+    for (let i = 0; i < 15; i++) {
+      const label = labels[i % labels.length]!;
+      doc.addStandardText(1, 50, y, 11, label, "Helvetica", 0x000000);
+      doc.addStandardText(1, 260, y, 11, "valeur enregistrée au registre", "Times-Roman", 0x000000);
+      doc.addRectangle(1, 50, y - 8, 495, 0.6, 0x000000, null, 0.6, 1);
+      y -= 42;
+    }
+  });
+
+  emit("généré : page de titre clairsemée", (doc) => {
+    doc.addStandardText(1, 120, 620, 28, "COPIE D'ACTE DE NAISSANCE", "Helvetica", 0x000000);
+    doc.addStandardText(1, 180, 560, 14, "Service central d'état civil", "Times-Roman", 0x000000);
+  });
+
+  emit("généré : tailles mixtes", (doc) => {
+    let y = 780;
+    for (let section = 0; section < 4; section++) {
+      doc.addStandardText(1, 50, y, 18, `Section ${section + 1} — mentions portées au registre`, "Helvetica", 0x000000);
+      y -= 26;
+      for (const line of wrap(PARAGRAPH, 88).slice(0, 6)) {
+        doc.addStandardText(1, 50, y, 10, line, "Helvetica", 0x000000);
+        y -= 16;
+      }
+      y -= 18;
+    }
+  });
+
+  emit("généré : mots longs", (doc) => {
+    const words = [
+      "Geburtsurkundenübersetzung",
+      "Standesamtsregisterauszug",
+      "Personenstandsurkundenabschrift",
+      "Geburtenregisterausfertigung",
+      "Familienstandsbuchabschrift",
+    ];
+    let y = 780;
+    for (let i = 0; i < 30; i++) {
+      doc.addStandardText(1, 50, y, 11, words[i % words.length]!, "Times-Roman", 0x000000);
+      y -= 22;
+    }
+  });
+
+  emit("généré : codes courts", (doc) => {
+    let y = 780;
+    for (let row = 0; row < 30; row++) {
+      const codes = Array.from({ length: 12 }, (_, i) => `${String.fromCharCode(65 + ((row + i) % 26))}${10 + ((row * 3 + i) % 90)}`);
+      doc.addStandardText(1, 50, y, 10, codes.join(" "), "Courier", 0x000000);
+      y -= 22;
+    }
+  });
+
+  return pages;
+}

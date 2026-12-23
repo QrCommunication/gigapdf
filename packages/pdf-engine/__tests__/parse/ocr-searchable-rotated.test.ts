@@ -157,6 +157,49 @@ function noConfidenceRecognizer(raster: Decoded): ReturnType<typeof inkBandWords
   );
 }
 
+/** The ink bounding box of a raster, in its own pixels. */
+function inkBounds(raster: Decoded): { left: number; top: number; width: number; height: number } {
+  let minX = raster.width;
+  let maxX = -1;
+  let minY = raster.height;
+  let maxY = -1;
+  for (let y = 0; y < raster.height; y++) {
+    for (let x = 0; x < raster.width; x++) {
+      const i = (y * raster.width + x) * 4;
+      if ((raster.rgba[i]! + raster.rgba[i + 1]! + raster.rgba[i + 2]!) / 3 < 128) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  return { left: minX, top: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
+}
+
+/**
+ * A NO-confidence recognizer that reads a frame as the real service does on an
+ * upside-down page: fully when the ink sits in the upper half of the raster,
+ * partially (measured: 88 – 95 % of the characters) when it sits in the lower
+ * half. Volume alone cannot tell those two readings apart, so a rotated page
+ * without confidence must compare both frames.
+ */
+function noConfidenceUpsideDownRecognizer(raster: Decoded): ReturnType<typeof inkBandWords> {
+  const bounds = inkBounds(raster);
+  const upright = bounds.top < raster.height / 2;
+  return [
+    {
+      text: upright ? 'LIGNE' : 'LIGN',
+      x: bounds.left,
+      y: bounds.top,
+      w: bounds.width,
+      h: bounds.height,
+      confidence: 0,
+      model: 'fake',
+    },
+  ];
+}
+
 describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
   beforeEach(() => {
     recogniseRaster = inkBandWords;
@@ -419,7 +462,11 @@ describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
     expect(runs[0]!.rotation).toBe(0);
   });
 
-  it('does NOT pay for a second pass when a NO-confidence frame reads normally', async () => {
+  it('compares both frames on a ROTATED page when no confidence is reported', async () => {
+    // Confidence is absent, so nothing but the volume of text can judge the first
+    // pass — and a page displayed upside-down reads 88 – 95 % of its characters,
+    // which volume cannot tell apart from a readable frame. A rotated page
+    // without confidence therefore always compares both frames.
     const giga = await getEngine();
 
     const displayed = rasterWithBar(100, 200, 20, 80, 100, 120);
@@ -433,6 +480,62 @@ describe('makeSearchablePdf — /Rotate 90 page (D4)', () => {
     doc.close();
 
     recogniseRaster = noConfidenceRecognizer;
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    expect(result.wordsAdded).toBe(1);
+    // The displayed frame reads here, yet the page is rotated and the service
+    // reported no confidence: both frames are compared and the better one kept.
+    expect(receivedPngs).toHaveLength(2);
+    const out = giga.open(result.bytes);
+    const runs = out.textElements(1);
+    out.close();
+    expect(runs[0]!.text).toBe('LIGNE');
+  });
+
+  it('recovers an upside-down page when no confidence is reported', async () => {
+    const giga = await getEngine();
+
+    // Engine frame: the ink sits in the UPPER half (upright text).
+    const source = rasterWithBar(200, 100, 40, 120, 20, 40);
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 50, 0);
+    doc.deletePage(2);
+    doc.addImage(1, giga.rgbaToPng(source.rgba, source.width, source.height), 0, 0, 100, 50, 1);
+    doc.rotatePage(1, 180);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    recogniseRaster = noConfidenceUpsideDownRecognizer;
+
+    const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
+    const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });
+
+    // Both frames recognised; the engine frame (upright) reads better.
+    expect(receivedPngs).toHaveLength(2);
+    const out = giga.open(result.bytes);
+    const runs = out.textElements(1);
+    out.close();
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.text).toBe('LIGNE');
+    expect(runs[0]!.rotation).toBe(0);
+  });
+
+  it('makes ONE pass on a straight page when no confidence is reported', async () => {
+    // A straight page has no second frame to compare: the rule never costs it a
+    // pass, whatever the service reports.
+    const giga = await getEngine();
+
+    const page = rasterWithBar(200, 100, 40, 120, 20, 40);
+    const doc = giga.open(giga.txtToPdf(' '));
+    doc.addPage(100, 50, 0);
+    doc.deletePage(2);
+    doc.addImage(1, giga.rgbaToPng(page.rgba, page.width, page.height), 0, 0, 100, 50, 1);
+    const pdfBytes = doc.save();
+    doc.close();
+
+    recogniseRaster = noConfidenceUpsideDownRecognizer;
 
     const { makeSearchablePdf } = await import('../../src/parse/ocr-searchable');
     const result = await makeSearchablePdf(pdfBytes, { dpi: 144, force: true });

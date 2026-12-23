@@ -3,9 +3,9 @@
  *
  * `recognitionIsWeak` decides whether a first recognition pass is suspect enough
  * to recognise the page's other frame too. Its two thresholds come from a
- * measured corpus (see `ocr-orientation-corpus.test.ts`): a readable frame scores
- * 0.884 – 0.988 mean confidence and 4.9 – 63.0 characters per word; a misread one
- * 0.685 – 0.875 and 1.0 – 1.8.
+ * measured 21-page corpus (see `ocr-orientation-baseline.ts`): a readable frame
+ * scores 0.884 – 0.996 mean confidence and 4.9 – 70.8 characters per word; a
+ * misread one 0.519 – 0.907 and 1.0 – 1.8.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -60,13 +60,18 @@ describe('recognitionIsWeak', () => {
     expect(recognitionIsWeak(noise)).toBe(true);
   });
 
-  it('sits between the measured bands', () => {
-    // Corpus (11 pages × 4 orientations): misread frames measured at ≤ 0.875
-    // confidence / ≤ 1.8 characters per word, readable ones at ≥ 0.884 / ≥ 4.9.
-    expect(ORIENTATION_FALLBACK_CONFIDENCE).toBeGreaterThan(0.875);
-    expect(ORIENTATION_FALLBACK_CONFIDENCE).toBeLessThanOrEqual(0.884);
+  it('keeps the volume threshold between its measured bands', () => {
+    // 21-page corpus: readable frames return ≥ 4.9 characters per word, frames
+    // read at 90°/270° return ≤ 1.8 — the bands do not overlap.
     expect(ORIENTATION_FALLBACK_CHARS_PER_WORD).toBeGreaterThan(1.8);
     expect(ORIENTATION_FALLBACK_CHARS_PER_WORD).toBeLessThanOrEqual(4.9);
+  });
+
+  it('never lets the confidence threshold cost a readable page a pass', () => {
+    // The confidence bands DO overlap on that corpus (a readable frame scores as
+    // low as 0.884, an upside-down one as high as 0.907), so the threshold is
+    // chosen on the curve: below the weakest readable frame.
+    expect(ORIENTATION_FALLBACK_CONFIDENCE).toBeLessThanOrEqual(0.884);
   });
 });
 

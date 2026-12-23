@@ -513,15 +513,23 @@ export function renderPageForOcr(
 /**
  * Mean recognizer confidence below which a first pass is treated as suspect.
  *
- * Measured on an 11-page corpus (real scans, forms, a payslip, a RIB, a pitch
- * deck, a guide) read in the four orientations: a readable frame scores 0.884 –
- * 0.988, a misread one 0.685 – 0.875. The threshold sits inside that band; the
- * margin is thin (0.009), which is why the VOLUME criterion below carries the
- * robust part of the decision and this one only adds the frames that read
- * "almost well" (a page displayed upside-down).
+ * Measured on a 21-page corpus (11 real documents + 10 generated pages with
+ * varied faces and layouts) read in the four orientations: a readable frame
+ * scores 0.884 – 0.996, a misread one 0.519 – 0.907. **The bands overlap** — a
+ * frame read upside-down can outrank the weakest readable frame on confidence
+ * alone — so no threshold separates them. The value is chosen on the curve:
  *
- * Raising it to 0.90 keeps every misread frame detected but costs a second pass
- * on a readable page out of eleven; the corpus suite asserts the current value.
+ *   threshold   readable pages paying a 2nd pass   misread frames missed
+ *   0.88        0 / 21                             1 / 63  (an upside-down reading
+ *                                                            at 92 % of the correct score)
+ *   0.90        1 / 21                             1 / 63
+ *   0.91        1 / 21                             0 / 63
+ *   0.92        2 / 21                             0 / 63
+ *
+ * 0.88 keeps the guarantee that matters — a page whose correct frame reads never
+ * pays for a second pass — and lets through only a reading that is nearly as
+ * good as the correct one. The volume criterion below carries the robust part of
+ * the decision (its own band does not overlap).
  */
 export const ORIENTATION_FALLBACK_CONFIDENCE = 0.88;
 
@@ -531,11 +539,11 @@ export const ORIENTATION_FALLBACK_CONFIDENCE = 0.88;
  * returns NO confidence at all — and it also catches a misread frame that comes
  * back confident.
  *
- * Same corpus: a readable frame returns 4.9 – 63.0 characters per word, a frame
- * read at 90°/270° returns 1.0 – 1.8 — a 2.7× gap, far more robust than the
- * confidence margin. The threshold is the geometric middle of that band. A page
- * whose tokens are genuinely short (numbers, codes) may pay one extra pass; the
- * better result is kept, so only time is spent, never quality.
+ * Same 21-page corpus: a readable frame returns 4.9 – 70.8 characters per word, a
+ * frame read at 90°/270° returns 1.0 – 1.8 — a 2.7× gap that does NOT overlap,
+ * unlike the confidence bands. The threshold is the geometric middle of that
+ * band. A page whose tokens are genuinely short (numbers, codes) may pay one
+ * extra pass; the better result is kept, so only time is spent, never quality.
  */
 export const ORIENTATION_FALLBACK_CHARS_PER_WORD = 3;
 
@@ -579,10 +587,24 @@ export interface OcrRecognition {
 }
 
 /**
+ * Whether the service reported NO confidence at all — every word at 0. The
+ * contract makes confidence optional; a result without it can only be judged on
+ * its volume of text.
+ */
+export function recognitionHasNoConfidence(words: readonly NativeOcrWord[]): boolean {
+  return words.length > 0 && words.every((word) => !(word.confidence > 0));
+}
+
+/**
  * Recognise `raster`, falling back to the engine's own frame when the displayed
  * frame reads poorly (see the orientation-fallback note above). The returned
  * geometry describes the frame the kept boxes are expressed in — the caller must
  * map the boxes with it, never with the page's `/Rotate`.
+ *
+ * A ROTATED page the service reports no confidence on always compares both
+ * frames: an upside-down frame still returns 88 – 95 % of the characters, which
+ * volume alone cannot tell apart from a readable one. A straight page never
+ * reaches that branch, so it never pays for a second pass.
  */
 export async function recognizePageForOcr(
   raster: OcrPageRaster,
@@ -599,7 +621,7 @@ export async function recognizePageForOcr(
   // Same frame on both sides (a straight page, or an engine that already
   // rasterises post-rotation): there is nothing else to try.
   if (raster.source.rotation === raster.rotation) return displayed;
-  if (!recognitionIsWeak(words)) return displayed;
+  if (!recognitionHasNoConfidence(words) && !recognitionIsWeak(words)) return displayed;
 
   const alternative = await recognise(raster.source.png);
   if (recognitionScore(alternative) <= recognitionScore(words)) return displayed;
