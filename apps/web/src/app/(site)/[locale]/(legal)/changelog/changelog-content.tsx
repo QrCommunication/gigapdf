@@ -15,6 +15,18 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.230",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "improvement",
+        description:
+          "Library 0.127.32: RTF converts from raw bytes so a binary payload survives, malformed JBIG2/LZW/Office input returns an error instead of aborting the engine, the reconstruction keeps more of the source's words, and a Japanese, Chinese, Korean or Arabic document no longer loses its words to a missing glyph.",
+      },
+    ],
+  },
+  {
     version: "1.28.229",
     date: "2026-12-23",
     type: "patch",

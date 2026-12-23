@@ -412,6 +412,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   longer traps on a dangling reference, and an RTF keeps its right-to-left flow,
   its comments and its binary payloads.
 
+### Changed
+
+- **Library 0.127.32.** An RTF can now be converted from its raw bytes
+  (`rtfToPdfBytes`), so a `\binN` binary payload survives instead of being
+  corrupted by a UTF-8 decode; a host can supply fallback fonts; malformed
+  JBIG2, LZW and Office input returns an error instead of aborting the WASM
+  host; the shared-object hint table of a linearized file is anchored correctly
+  (qpdf reports zero warnings); and the reconstruction keeps the source's words
+  (a dropped space run, a word boundary mistaken for kerning, a neutral cell
+  read right-to-left, letter-spaced Hebrew runs).
+- **A document in Japanese, Chinese, Korean or Arabic no longer loses its
+  words.** The renderer resolved one face per style, so a declared family
+  without those glyphs drew `.notdef` for every character, and `needed_fonts()`
+  only reported *declared* families — a document declaring `sans-serif` asked
+  the host for nothing. The font catalog now maps each script to a family, the
+  measurer and the painter walk the same per-character candidate chain, and the
+  characters no available face carries are listed instead of silently dropped.
+
 ## [1.28.196] - 2026-12-22
 
 ### Fixed
