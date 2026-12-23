@@ -15,6 +15,23 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.223",
+    date: "2026-12-23",
+    type: "patch",
+    changes: [
+      {
+        type: "security",
+        description:
+          "Public share links are now rate-limited: the anonymous endpoints had no limit at all, and every download re-reads storage and decrypts server-side.",
+      },
+      {
+        type: "fix",
+        description:
+          "Documents shared with your organisation now appear and open, search ignores accents, semantic search no longer returns unrelated blocks, and the object-stream option now writes object streams.",
+      },
+    ],
+  },
+  {
     version: "1.28.222",
     date: "2026-12-23",
     type: "patch",

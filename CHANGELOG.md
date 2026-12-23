@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.222**; they were written as they
+> The entries below cover **1.28.197 → 1.28.223**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -27,8 +27,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   answer before they submit (never any account data, rate limited to 12 per
   minute per IP so it cannot be used to harvest a list). 10 route tests.
 
+### Security
+
+- **Public share links are rate-limited.** The anonymous endpoints had no limit at
+  all while `/search/semantic` did, and every download re-reads storage and
+  decrypts server-side: anyone holding a link could amplify bandwidth and CPU.
+  Two budgets now apply — metadata 60/min, download 20/min — keyed on the
+  authoritative client IP, with the usual headers, and authenticated sessions are
+  never throttled.
+
 ### Fixed
 
+- **Organisation shares actually work.** The branch that lists them read an
+  attribute the user object never carries, and the access guard only knew direct
+  shares — so a member saw nothing and could open nothing. One implementation of
+  the rule now serves the guard, the permission service and the listing.
+- **Search ignores accents.** « resiliation » now finds « résiliation », on the
+  content and on the name, through a generated column and a GIN index
+  (migration 031, idempotent, with a downgrade).
+- **Semantic search no longer returns unrelated blocks.** A relevance floor of
+  0.25 was measured against the real model: it keeps 15 of 15 relevant pairs and
+  drops 13 of 13 unrelated ones.
+- **`useObjectStreams` now writes object streams.** The option used to pick
+  `saveCompressed()` — no object stream at all. It now writes `/ObjStm` and an
+  `/XRef` stream when asked, keeps the historical output when the option is
+  absent, and the comment on `optimizeAndSave()` no longer promises a
+  de-duplication it never performed.
 - **Compressing a PDF now actually compresses it.** The default level chained
   two passes that both wrote a classic xref without object streams, so the
   second cancelled the first: measured gain **0 %** on three of four documents.
