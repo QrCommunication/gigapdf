@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-> The entries below cover **1.28.197 → 1.28.224**; they were written as they
+> The entries below cover **1.28.197 → 1.28.225**; they were written as they
 > shipped and have not yet been cut into per-version sections. The last cut
 > section is `1.28.196`. The public changelog page lists every version
 > individually.
@@ -26,6 +26,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   connexion Google »**. `POST /api/auth/check-email` gives the forms the same
   answer before they submit (never any account data, rate limited to 12 per
   minute per IP so it cannot be used to harvest a list). 10 route tests.
+
+### Changed
+
+- **Library 0.127.29.** Spreadsheets keep every character when they are rendered
+  (the registration file goes from 52 % to 99,7 % of its words), OCR routes to the
+  recognizer that can actually read the page (a French page read at 1,5 % is now
+  read at 86 %), a protected PDF opens in every reader again (16 of 40 AES-256
+  files were unopenable), re-signing no longer corrupts the file, rotated text is
+  editable in ODT and ODP, and an RTF keeps its header, footer and the space
+  between right-to-left words.
 
 ### Fixed
 
