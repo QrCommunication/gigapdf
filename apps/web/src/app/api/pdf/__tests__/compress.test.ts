@@ -171,20 +171,41 @@ describe('POST /api/pdf/compress', () => {
     expect(res.status).toBe(400);
   });
 
-  it('default (no options) runs the recompression pipeline, not the serializers', async () => {
+  it('default (no options) uses the compact serializer, not the recompression pipeline', async () => {
     const res = await compressPOST(makeRequest([{ key: 'file', value: pdfFile() }]));
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toBe('application/pdf');
     expect(await bodyStartsWithPdf(res)).toBe(true);
-    expect(vi.mocked(saveDocument)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(optimizeAndSave)).toHaveBeenCalledTimes(1);
-    expect(saveOptimized).not.toHaveBeenCalled();
+    // The default must actually compress: saveCompressed() writes a classic xref
+    // with no object streams, so chaining it twice produced an output barely
+    // smaller than the input (measured 0 % to -0.6 % on real documents).
+    expect(saveOptimized).toHaveBeenCalledWith({
+      objectStreams: true,
+      xrefStreams: true,
+      version: '1.7',
+    });
+    expect(vi.mocked(saveDocument)).not.toHaveBeenCalled();
+    expect(vi.mocked(optimizeAndSave)).not.toHaveBeenCalled();
     expect(saveLinearized).not.toHaveBeenCalled();
     expect(vi.mocked(closeDocument)).toHaveBeenCalledWith(handle);
   });
 
-  it('default pipeline frees the engine document even when serialising fails', async () => {
-    vi.mocked(saveDocument).mockRejectedValue(new Error('boom'));
+  it('default honours the requested PDF version banner', async () => {
+    await compressPOST(
+      makeRequest([
+        { key: 'file', value: pdfFile() },
+        { key: 'version', value: '2.0' },
+      ]),
+    );
+    expect(saveOptimized).toHaveBeenCalledWith(
+      expect.objectContaining({ version: '2.0' }),
+    );
+  });
+
+  it('default frees the engine document even when serialising fails', async () => {
+    saveOptimized.mockImplementation(() => {
+      throw new Error('boom');
+    });
 
     const res = await compressPOST(makeRequest([{ key: 'file', value: pdfFile() }]));
 
@@ -270,8 +291,8 @@ describe('POST /api/pdf/compress', () => {
 
     const bodyBytes = async (res: Response) => new Uint8Array(await res.arrayBuffer());
 
-    it('returns the uploaded bytes when the default pipeline makes the file bigger', async () => {
-      vi.mocked(optimizeAndSave).mockResolvedValue({ bytes: BIGGER, optimized: true } as never);
+    it('returns the uploaded bytes when the default serializer makes the file bigger', async () => {
+      saveOptimized.mockReturnValue(BIGGER);
 
       const res = await compressPOST(makeRequest([{ key: 'file', value: pdfFile() }]));
 
@@ -281,7 +302,7 @@ describe('POST /api/pdf/compress', () => {
     });
 
     it('returns the compressed bytes when they are smaller', async () => {
-      vi.mocked(optimizeAndSave).mockResolvedValue({ bytes: SMALLER, optimized: true } as never);
+      saveOptimized.mockReturnValue(SMALLER);
 
       const res = await compressPOST(makeRequest([{ key: 'file', value: pdfFile() }]));
 

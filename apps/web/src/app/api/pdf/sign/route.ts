@@ -34,6 +34,15 @@
  *   reason      — /Reason (optional, ≤ 255 chars)
  *   signerName  — /Name (optional, ≤ 255 chars)
  *
+ * Re-signature guard (action=sign and action=certify):
+ *   Signing re-serialises the document, which moves every byte an existing
+ *   signature's /ByteRange covered — the earlier signature can no longer verify.
+ *   Both actions therefore refuse an already-signed document with 409
+ *   (code ALREADY_SIGNED), naming the signer already on the file, instead of
+ *   returning a PDF whose first signature is silently broken. action=verify is
+ *   unaffected. A document the probe cannot re-parse stays signable: the probe
+ *   failure is swallowed and the signing call reports the real error.
+ *
  * SECURITY (non-negotiable):
  *   - The P12 bytes and the passphrase are NEVER persisted (memory only,
  *     scoped to this request) and NEVER logged. The only logger call in
@@ -126,6 +135,43 @@ function pdfBinaryResponse(bytes: Uint8Array, fileName: string): Response {
 }
 
 /**
+ * Refuse to sign a document that already carries a signature.
+ *
+ * Signing re-serialises the whole document, which moves every byte the existing
+ * signature's `/ByteRange` covered. The earlier signature can no longer verify,
+ * so the result would be a file whose first signature is silently broken — the
+ * caller has no way to tell. Rather than hand that back, the route refuses and
+ * names the signer already on the file.
+ *
+ * A probe failure is deliberately NOT fatal: a document the engine cannot
+ * re-parse for the probe must stay signable, and the signing call reports the
+ * real error. Returns `null` when the document is clean.
+ */
+async function alreadySignedResponse(pdfBytes: Uint8Array): Promise<Response | null> {
+  let signatures: { signerName: string | null }[];
+  try {
+    ({ signatures } = await verifyPdfSignatures(pdfBytes));
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(signatures) || signatures.length === 0) return null;
+
+  const signer = signatures[0]?.signerName?.trim();
+  const already = signer
+    ? `Ce document est déjà signé par ${signer}.`
+    : 'Ce document porte déjà une signature.';
+  return NextResponse.json(
+    {
+      success: false,
+      code: 'ALREADY_SIGNED',
+      error: `${already} Signer par-dessus invaliderait cette signature : supprimez-la ou partez d'une copie non signée.`,
+      existingSignatures: signatures.length,
+    },
+    { status: 409 },
+  );
+}
+
+/**
  * action=verify — list every signature and verify each one. Returns JSON; the
  * engine call is read-only and makes no network request.
  */
@@ -154,8 +200,11 @@ async function handleCertify(file: File, formData: FormData): Promise<Response> 
   const signerName = readOptionalField(formData, 'signerName');
   if (!signerName.ok) return signerName.response;
 
-  const pdfBuffer = await file.arrayBuffer();
-  const result = await certifyPdf(new Uint8Array(pdfBuffer), {
+  const pdfBytes = new Uint8Array(await file.arrayBuffer());
+  const refusal = await alreadySignedResponse(pdfBytes);
+  if (refusal) return refusal;
+
+  const result = await certifyPdf(pdfBytes, {
     docmdpLevel: level as DocMdpLevel,
     reason: reason.value,
     signerName: signerName.value,
@@ -213,6 +262,10 @@ async function handleSign(file: File, formData: FormData): Promise<Response> {
     p12Entry.arrayBuffer(),
   ]);
 
+  const pdfBytes = new Uint8Array(pdfBuffer);
+  const refusal = await alreadySignedResponse(pdfBytes);
+  if (refusal) return refusal;
+
   const signOptions = {
     p12: new Uint8Array(p12Buffer),
     passphrase,
@@ -223,10 +276,10 @@ async function handleSign(file: File, formData: FormData): Promise<Response> {
   } as const;
 
   const result = ltvRequested
-    ? await signPdfLtv(new Uint8Array(pdfBuffer), signOptions)
+    ? await signPdfLtv(pdfBytes, signOptions)
     : timestampRequested
-      ? await signPdfTimestamped(new Uint8Array(pdfBuffer), signOptions)
-      : await signPdf(new Uint8Array(pdfBuffer), signOptions);
+      ? await signPdfTimestamped(pdfBytes, signOptions)
+      : await signPdf(pdfBytes, signOptions);
 
   return pdfBinaryResponse(result.bytes, file.name);
 }

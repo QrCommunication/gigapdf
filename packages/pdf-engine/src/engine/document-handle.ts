@@ -121,9 +121,16 @@ export async function saveDocument(
   handle: PDFDocumentHandle,
   options: SaveDocumentOptions = {},
 ): Promise<Buffer> {
-  // `saveCompressed` packs objects into Flate object streams (smaller output),
-  // the engine's object-stream packing mode. `save` is the plain
-  // serializer used when the caller opts out.
+  // `saveCompressed()` Flate-compresses every uncompressed stream and subsets
+  // embedded fonts, but writes a CLASSIC cross-reference table — it does NOT
+  // pack objects into object streams. The compact output (object streams + a
+  // cross-reference stream) comes from `_doc.saveOptimized({ objectStreams: true,
+  // xrefStreams: true })`, which is what a caller wanting the smallest file
+  // should reach for. `save` is the plain serializer, used when the caller opts
+  // out of compression entirely.
+  //
+  // NOTE: `useObjectStreams` is currently a misnomer — it selects
+  // `saveCompressed()` over `save()`, not object streams.
   const bytes =
     options.useObjectStreams === false
       ? handle._doc.save()

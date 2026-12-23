@@ -5,21 +5,18 @@
  *
  * Form fields (multipart/form-data):
  *   file       — PDF file (required)
- *   optimize   — "true" | "false" (default false). Re-serialise with PDF 1.5+
- *                object streams + a cross-reference stream (the most compact
- *                ISO 32000-1 output) via the engine's saveOptimized.
+ *   optimize   — "true" | "false". Accepted for backward compatibility and
+ *                ignored: the compact serializer it used to select is now the
+ *                default for every request that does not ask for `linearize`.
  *   linearize  — "true" | "false" (default false). Serialise as a linearized
  *                ("Fast Web View") PDF via the engine's saveLinearized so a web
  *                viewer can render page 1 before the whole file downloads.
- *                Takes precedence over `optimize`.
  *   version    — "1.7" | "2.0" (default "1.7"). %PDF-x.y header banner applied
- *                to the optimized / linearized output.
+ *                to the output.
  *
- * Default (neither optimize nor linearize): engine round-trip (openDocument →
- * saveDocument, normalises the structure + object streams) then a native
- * recompression post-pass via optimizeAndSave (dedupe, drop unreferenced
- * objects, re-deflate streams) — the combo that yields -15 to -25% on
- * real-world documents.
+ * Default (no `linearize`): one pass of the engine's compact serializer —
+ * PDF 1.5+ object streams + a cross-reference stream, the most compact
+ * ISO 32000-1 output.
  *
  * Returns the (re-)serialised PDF as application/pdf with size headers:
  *   X-Original-Size   — input size in bytes
@@ -38,8 +35,6 @@ import { NextResponse } from 'next/server';
 import {
   openDocument,
   closeDocument,
-  saveDocument,
-  optimizeAndSave,
   PDFCorruptedError,
   PDFEncryptedError,
   PDFParseError,
@@ -93,7 +88,6 @@ export async function POST(request: Request): Promise<Response> {
     const original = new Uint8Array(arrayBuffer);
     const originalSize = original.byteLength;
 
-    const optimize = formData.get('optimize') === 'true';
     const linearize = formData.get('linearize') === 'true';
     const version: PdfVersion = formData.get('version') === '2.0' ? '2.0' : '1.7';
 
@@ -101,55 +95,53 @@ export async function POST(request: Request): Promise<Response> {
     // engine serializers already Flate-compress every stream, so they replace
     // the default round-trip pipeline rather than chaining onto it. Linearize
     // wins when both are requested (the two structures are mutually exclusive).
-    if (optimize || linearize) {
+    if (linearize) {
       const openHandle = await openDocument(Buffer.from(arrayBuffer));
       try {
-        const bytes = linearize
-          ? openHandle._doc.saveLinearized(version)
-          : openHandle._doc.saveOptimized({
-              objectStreams: true,
-              xrefStreams: true,
-              version,
-            });
+        const bytes = openHandle._doc.saveLinearized(version);
 
         serverLogger.info('api.pdf.compress', {
           originalSize,
           compressedSize: bytes.byteLength,
-          mode: linearize ? 'linearized' : 'optimized',
+          mode: 'linearized',
           version,
         });
 
-        return compressedPdfResponse(file, original, bytes, { keepSmaller: !linearize });
+        return compressedPdfResponse(file, original, bytes, { keepSmaller: false });
       } finally {
         closeDocument(openHandle);
       }
     }
 
-    // 1. Engine round-trip: re-serialises with object streams, drops
-    //    incremental-update tails and normalises the xref structure.
-    // The WASM document is freed as soon as it is serialised (it used to be
-    // left open on every default compress).
+    // Default (and `optimize=true`, which is now the same thing): one pass of the
+    // compact serializer — object streams + a cross-reference stream.
+    //
+    // This used to chain `saveDocument()` then `optimizeAndSave()`, but both call
+    // the engine's `saveCompressed()`, which writes a CLASSIC xref with no object
+    // streams: the second pass undid the first one's work. Measured on real
+    // documents the default gained 0 % to -0.6 %, against -15.4 % for this
+    // serializer — the route's `keepSmaller` guard then handed back the
+    // uncompressed upload, so the caller got a file that was never compressed.
     const handle = await openDocument(Buffer.from(arrayBuffer));
-    let pdfLibBytes: Awaited<ReturnType<typeof saveDocument>>;
+    let bytes: Uint8Array;
     try {
-      pdfLibBytes = await saveDocument(handle, { useObjectStreams: true });
+      bytes = handle._doc.saveOptimized({
+        objectStreams: true,
+        xrefStreams: true,
+        version,
+      });
     } finally {
       closeDocument(handle);
     }
 
-    // 2. Native recompression post-pass: dedupe + drop unreferenced objects,
-    //    re-deflate streams. Falls back to the round-trip bytes if it fails.
-    const optimized = await optimizeAndSave(new Uint8Array(pdfLibBytes), {
-      linearize: true,
-    });
-
     serverLogger.info('api.pdf.compress', {
       originalSize,
-      compressedSize: optimized.bytes.byteLength,
-      recompressed: optimized.optimized,
+      compressedSize: bytes.byteLength,
+      mode: 'compact',
+      version,
     });
 
-    return compressedPdfResponse(file, original, optimized.bytes, { keepSmaller: true });
+    return compressedPdfResponse(file, original, bytes, { keepSmaller: true });
   } catch (error: unknown) {
     if (error instanceof PDFEncryptedError) {
       return NextResponse.json(
