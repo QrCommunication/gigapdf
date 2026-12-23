@@ -482,11 +482,13 @@ export const useMakeEditableOcrPdf = () => {
 };
 
 /**
- * Compress a PDF (native normalisation + garbage collection).
+ * Compress a PDF (re-serialisation: Flate-compressed streams + object/xref
+ * streams — no garbage-collection pass).
  * Resolves with the compressed Blob and the before/after sizes in bytes.
  *
- * Pass `optimize` (compact object/xref streams), `linearize` (Fast Web View)
- * and/or `version` ("1.7" | "2.0") to switch the output serializer.
+ * Pass `linearize` (Fast Web View) and/or `version` ("1.7" | "2.0") to switch
+ * the output serializer; `optimize` is accepted for backward compatibility and
+ * ignored, the compact serializer being the default.
  */
 export const useCompressPdf = () => {
   return useMutation({

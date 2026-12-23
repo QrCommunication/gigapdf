@@ -1,13 +1,14 @@
 /**
- * RT-01 — saveDocument(garbage=0..4) préserve les polices embarquées
+ * RT-01 — saveDocument() préserve les polices embarquées
  *
- * RÉGRESSION DOCUMENTÉE : L'option `garbage` de pdf-lib peut supprimer des
+ * RÉGRESSION DOCUMENTÉE : l'option `garbage` de pdf-lib pouvait supprimer des
  * objets PDF non référencés, incluant potentiellement des polices embarquées
- * si le GC les considère comme "non utilisées" après édition de texte.
+ * si le GC les considérait comme "non utilisées" après édition de texte.
  *
- * STATUS ATTENDU :
- *  - main actuel    : ROUGE (garbage > 0 peut dropper les polices)
- *  - après fix Wave 2 : VERT (garbage=0 enforced, polices preservées)
+ * Le moteur WASM n'expose aucune passe de ramasse-miettes : `saveDocument()`
+ * réécrit la table d'objets telle quelle, donc les polices survivent. L'option
+ * `garbage` a été retirée de l'API — elle était acceptée et ignorée — et ces
+ * tests gardent l'invariant qu'elle était censée protéger.
  *
  * Référence audit : 00_impact_analysis.md § "PDF corruption via pdf-lib save"
  */
@@ -86,14 +87,14 @@ function makeTextElement(overrides: Partial<TextElement> = {}): TextElement {
 // Tests principaux
 // ---------------------------------------------------------------------------
 
-describe('saveDocument — garbage level et préservation des polices embarquées', () => {
+describe('saveDocument — préservation des polices embarquées', () => {
   /**
-   * RT-01-A : garbage=0 (défaut safe) — les polices embarquées doivent survivre.
+   * RT-01-A : après une édition de texte, les polices embarquées doivent survivre.
    *
-   * Ce test vérifie le comportement CORRECT attendu après le fix Wave 2.
-   * Il DOIT être ROUGE sur main actuel si garbage != 0 est utilisé par défaut.
+   * C'est l'invariant que l'option `garbage` était censée garantir ; elle n'a
+   * jamais rien fait côté moteur, et le save par défaut le respecte.
    */
-  it('garbage=0 : les polices embarquées restent présentes après save+reload', async () => {
+  it('save après édition : les polices embarquées restent présentes après save+reload', async () => {
     if (!fixtureAvailable) {
       // Skip explicite sans faire échouer la CI tant que la fixture n'existe pas
       return;
@@ -105,8 +106,8 @@ describe('saveDocument — garbage level et préservation des polices embarquée
     // Ajouter un texte pour modifier le document (simule une édition réelle)
     await addText(handle, 1, makeTextElement());
 
-    // Save avec garbage=0 (comportement attendu après fix)
-    const saved = await saveDocument(handle, { garbage: 0 });
+    // Save par défaut (Flate + xref classique, aucune passe de ramasse-miettes)
+    const saved = await saveDocument(handle);
 
     // Vérifier le header PDF
     expect(saved.slice(0, 5).toString('ascii')).toBe('%PDF-');
@@ -115,11 +116,8 @@ describe('saveDocument — garbage level et préservation des polices embarquée
     const fonts = await extractFontsFromPdf(saved);
 
     // Le PDF source contient au moins une police non-standard embarquée
-    // (DejaVu, Liberation, Ubuntu, ou équivalent selon la fixture)
-    // APRÈS fix Wave 2 : cette assertion DOIT passer (au moins 1 police embedded)
-    //
-    // RÉGRESSION CONFIRMÉE : sur main actuel, saveDocument peut ne pas forcer
-    // garbage=0 et le GC peut supprimer les polices embarquées.
+    // (DejaVu, Liberation, Ubuntu, ou équivalent selon la fixture) et elle doit
+    // toujours l'être après le save.
     const hasEmbeddedNonStandardFont = fonts.some(
       (f) => f.isEmbedded && !f.isStandard,
     );
@@ -135,10 +133,8 @@ describe('saveDocument — garbage level et préservation des polices embarquée
   });
 
   /**
-   * RT-01-B : save sans options — vérifie que le comportement par défaut est safe (garbage=0 implicite).
-   *
-   * Ce test documente le comportement attendu : l'absence d'option ne doit pas
-   * déclencher un GC agressif qui supprimerait les polices.
+   * RT-01-B : save sans options — le comportement par défaut ne doit rien
+   * supprimer (aucune passe de ramasse-miettes n'existe côté moteur).
    */
   it('save sans options : les polices embarquées ne sont pas droppées', async () => {
     if (!fixtureAvailable) {

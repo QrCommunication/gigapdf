@@ -28,8 +28,13 @@ export interface OpenDocumentOptions {
   password?: string;
 }
 
+/**
+ * Options `saveDocument()` implements. An option it does not implement is
+ * rejected with a `TypeError` rather than silently ignored: an accepted-and-
+ * ignored option lets the caller believe the file was compacted or updated when
+ * nothing happened (`garbage` and `updateMetadata` used to be exactly that).
+ */
 export interface SaveDocumentOptions {
-  garbage?: 0 | 1 | 2 | 3 | 4;
   /**
    * Serialization mode:
    *   - `true`      → object streams: non-stream objects are packed into
@@ -41,8 +46,10 @@ export interface SaveDocumentOptions {
    *     CLASSIC cross-reference table (no object streams). Historical default.
    */
   useObjectStreams?: boolean;
-  updateMetadata?: boolean;
 }
+
+/** The keys of {@link SaveDocumentOptions}, for the unsupported-option guard. */
+const SUPPORTED_SAVE_OPTIONS: readonly string[] = ['useObjectStreams'];
 
 export interface PageDimensions {
   width: number;
@@ -131,6 +138,21 @@ export async function saveDocument(
   handle: PDFDocumentHandle,
   options: SaveDocumentOptions = {},
 ): Promise<Buffer> {
+  // Reject what is not implemented, before touching the document: an option
+  // that is accepted and ignored is a lie the caller cannot detect. `garbage`
+  // (compaction level) and `updateMetadata` used to sit on this interface and
+  // were never read — the engine exposes no garbage-collection pass and the
+  // metadata writers are `setMetadata` / `setInfo`, not a save flag.
+  const unsupported = Object.keys(options).filter(
+    (key) => !SUPPORTED_SAVE_OPTIONS.includes(key),
+  );
+  if (unsupported.length > 0) {
+    throw new TypeError(
+      `saveDocument: unsupported option(s) ${unsupported.join(', ')} — ` +
+        `supported: ${SUPPORTED_SAVE_OPTIONS.join(', ')}.`,
+    );
+  }
+
   // Three serializations, selected by `useObjectStreams`:
   //   true      → `_doc.saveOptimized({ objectStreams: true, xrefStreams: true })`
   //               packs non-stream objects into `/ObjStm` object streams and

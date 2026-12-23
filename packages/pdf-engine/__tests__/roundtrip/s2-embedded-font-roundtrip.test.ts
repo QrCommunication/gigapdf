@@ -4,7 +4,7 @@
  * SCÉNARIO :
  *  1. Ouvrir un PDF contenant une police TTF embarquée (embedded-fonts.pdf)
  *  2. Ajouter un texte en tentant d'utiliser cette police custom via originalFont
- *  3. Sauvegarder (garbage=0)
+ *  3. Sauvegarder
  *  4. Ré-ouvrir le PDF sauvegardé
  *  5. Vérifier que la police custom est toujours présente et embarquée
  *
@@ -161,8 +161,8 @@ describe('S2 — Round-trip: PDF avec police custom embarquée', () => {
       addTextFailed = true;
     }
 
-    // Étape 3 : Sauvegarder avec garbage=0 pour préserver toutes les ressources
-    const saved = await saveDocument(handle, { garbage: 0 });
+    // Étape 3 : Sauvegarder (sérialisation par défaut : Flate + xref classique)
+    const saved = await saveDocument(handle);
 
     // Étape 4 : Assertions sur le PDF sauvegardé
     expect(saved.slice(0, 5).toString('ascii')).toBe('%PDF-');
@@ -214,7 +214,7 @@ describe('S2 — Round-trip: PDF avec police custom embarquée', () => {
 
     // Modification légère
     await addText(handle, 1, makeTextElement('helvetica', null, 'Size check text'));
-    const saved = await saveDocument(handle, { garbage: 0 });
+    const saved = await saveDocument(handle);
 
     // Un PDF sauvegardé avec polices embarquées préservées doit être au moins 90%
     // de la taille originale. Une taille < 90% suggère que des ressources ont été droppées.
@@ -240,11 +240,11 @@ describe('S2 — Round-trip: PDF avec police custom embarquée', () => {
 
     // Première passe
     const handle1 = await openDocument(source);
-    const saved1 = await saveDocument(handle1, { garbage: 0 });
+    const saved1 = await saveDocument(handle1);
 
     // Deuxième passe
     const handle2 = await openDocument(saved1);
-    const saved2 = await saveDocument(handle2, { garbage: 0 });
+    const saved2 = await saveDocument(handle2);
 
     const fontsPass1 = await extractFontsFromPdf(saved1);
     const fontsPass2 = await extractFontsFromPdf(saved2);
@@ -267,7 +267,7 @@ describe('S2 — Round-trip: PDF avec police custom embarquée', () => {
     const source = fixtureBuffer(EMBEDDED_FONTS_PDF);
     const handle = await openDocument(source);
     await addText(handle, 1, makeTextElement('helvetica', null, 'Round-trip validation'));
-    const saved = await saveDocument(handle, { garbage: 0 });
+    const saved = await saveDocument(handle);
 
     // assertRoundTripFidelity effectue ses propres assertions internes. addText
     // avec une police base-14 ('helvetica') RÉFÉRENCE désormais la police standard

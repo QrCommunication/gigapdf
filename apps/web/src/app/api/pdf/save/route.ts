@@ -3,16 +3,19 @@
  *
  * POST /api/pdf/save
  * Accepts a PDF file and optional save options, returns the (re-)saved PDF bytes.
- * Useful to normalise / garbage-collect a PDF before further processing.
+ * Useful to re-serialise a PDF before further processing. There is no
+ * garbage-collection pass: the engine rewrites the object map as-is.
  *
  * Form fields:
  *   file              — PDF file (required)
- *   garbage           — 0-4, compaction level (default 0)
  *   useObjectStreams   — "true" | "false" (optional, forwarded only when present:
  *                        omitted → Flate-compressed streams + classic xref table;
  *                        "true"  → objects packed into `/ObjStm` object streams
  *                                  with a `/XRef` cross-reference stream;
  *                        "false" → plain, uncompressed serialization)
+ *   garbage            — legacy field, accepted and ignored: the engine exposes
+ *                        no garbage-collection pass, so this route never
+ *                        compacted anything and no longer forwards the field.
  */
 
 import { NextResponse } from 'next/server';
@@ -39,8 +42,6 @@ export async function POST(request: Request): Promise<Response> {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    const garbageRaw = formData.get('garbage');
-    const garbage = garbageRaw !== null ? (Number(garbageRaw) as 0 | 1 | 2 | 3 | 4) : 0;
     // Only forwarded when the client sends it: an absent field keeps the engine
     // default (Flate + classic xref), i.e. exactly what this route returned
     // before `useObjectStreams: true` started meaning object streams.
@@ -48,7 +49,6 @@ export async function POST(request: Request): Promise<Response> {
 
     handle = await openDocument(buffer);
     const savedBytes = await saveDocument(handle, {
-      garbage,
       ...(useObjectStreamsRaw !== null
         ? { useObjectStreams: useObjectStreamsRaw !== 'false' }
         : {}),

@@ -43,10 +43,11 @@ type PdfVersion = "1.7" | "2.0";
 const COMPARISON_FRACTION_DIGITS = 2;
 
 /**
- * CompressDialog — run the dedicated compression pipeline (native
- * normalisation + garbage collection / compression) on the current PDF and
- * either swap the live document with the compressed binary or download a
- * compressed copy. Mirrors the WatermarkDialog apply/download pattern.
+ * CompressDialog — run the dedicated compression pipeline (re-serialisation:
+ * Flate-compressed streams + object/xref streams — no garbage-collection pass)
+ * on the current PDF and either swap the live document with the compressed
+ * binary or download a compressed copy. Mirrors the WatermarkDialog
+ * apply/download pattern.
  */
 export function CompressDialog({
   open,

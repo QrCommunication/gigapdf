@@ -1,6 +1,5 @@
 /**
- * Tests for POST /api/pdf/save (re-save with garbage-collection level and
- * object-stream toggle).
+ * Tests for POST /api/pdf/save (re-save with the object-stream toggle).
  *
  * Strategy (mirrors compress.test.ts):
  *   - Mock @giga-pdf/pdf-engine so the WASM engine never loads under jsdom. The
@@ -154,7 +153,7 @@ describe('POST /api/pdf/save', () => {
     expect(await bodyStartsWithPdf(res)).toBe(true);
     // No `useObjectStreams` forwarded: the engine default (Flate + classic xref)
     // is what this route has always returned when the field is absent.
-    expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, { garbage: 0 });
+    expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, {});
   });
 
   it('forwards an explicit useObjectStreams=true', async () => {
@@ -166,24 +165,35 @@ describe('POST /api/pdf/save', () => {
     );
     expect(res.status).toBe(200);
     expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, {
-      garbage: 0,
       useObjectStreams: true,
     });
   });
 
-  it('forwards an explicit garbage level and useObjectStreams=false', async () => {
+  it('forwards an explicit useObjectStreams=false', async () => {
     const res = await savePOST(
       makeRequest([
         { key: 'file', value: pdfFile() },
-        { key: 'garbage', value: '4' },
         { key: 'useObjectStreams', value: 'false' },
       ]),
     );
     expect(res.status).toBe(200);
     expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, {
-      garbage: 4,
       useObjectStreams: false,
     });
+  });
+
+  it('ignores the legacy garbage field instead of forwarding it', async () => {
+    const res = await savePOST(
+      makeRequest([
+        { key: 'file', value: pdfFile() },
+        { key: 'garbage', value: '4' },
+      ]),
+    );
+    // Still a 200 with the PDF: the field never did anything, and the route
+    // does not reject callers that still send it.
+    expect(res.status).toBe(200);
+    expect(await bodyStartsWithPdf(res)).toBe(true);
+    expect(vi.mocked(saveDocument)).toHaveBeenCalledWith(handle, {});
   });
 
   it('maps an encrypted PDF to 422 (nothing was opened, nothing to close)', async () => {

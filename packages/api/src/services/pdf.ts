@@ -76,7 +76,6 @@ interface OpenPdfResult {
  * Options for saving/normalizing a PDF
  */
 interface SavePdfOptions {
-  garbage?: 0 | 1 | 2 | 3 | 4;
   /**
    * `true` → objects packed into `/ObjStm` object streams with a `/XRef`
    * cross-reference stream; `false` → plain, uncompressed serialization;
@@ -345,13 +344,12 @@ export const pdfService = {
   },
 
   /**
-   * Save/normalize a PDF with optional compaction
+   * Save/normalize a PDF
    */
   savePdf: async (file: File | Blob, options: SavePdfOptions = {}): Promise<Blob> => {
     const form = new FormData();
     appendFileToForm(form, file);
 
-    if (options.garbage !== undefined) form.append('garbage', String(options.garbage));
     if (options.useObjectStreams !== undefined) form.append('useObjectStreams', String(options.useObjectStreams));
 
     const response = await fetch('/api/pdf/save', {
@@ -1216,15 +1214,17 @@ export const pdfService = {
   },
 
   /**
-   * Compress a PDF (native normalisation + garbage collection / compression).
+   * Compress a PDF (re-serialisation: Flate-compressed streams + object/xref
+   * streams — there is no garbage-collection pass, the engine rewrites the
+   * object map as-is).
    * Returns the compressed binary plus the before/after sizes reported by
    * the route headers (X-Original-Size / X-Compressed-Size).
    *
    * `options` switch the serializer used:
-   *   - optimize  → compact object/xref streams (saveOptimized)
+   *   - optimize  → accepted for backward compatibility, ignored (the compact
+   *                 object/xref-stream serializer is already the default)
    *   - linearize → Fast Web View / linearized output (saveLinearized)
    *   - version   → "1.7" | "2.0" %PDF header banner for the above
-   * Omitting them keeps the default recompression pipeline.
    */
   compressPdf: async (
     file: File | Blob,
@@ -1463,11 +1463,14 @@ export const pdfService = {
 export type PdfVersion = '1.7' | '2.0';
 
 /**
- * Output controls for compressPdf. When neither `optimize` nor `linearize` is
- * set, the default recompression pipeline runs (backward compatible).
+ * Output controls for compressPdf. Without `linearize`, the route runs its
+ * default serializer — compact object streams + a cross-reference stream.
  */
 export interface CompressPdfOptions {
-  /** Re-serialise with PDF object streams + a cross-reference stream (most compact ISO output). */
+  /**
+   * Accepted for backward compatibility and ignored: the compact
+   * object-stream serializer it used to select is now the default.
+   */
   optimize?: boolean;
   /** Serialise as a linearized ("Fast Web View") PDF for progressive web rendering. */
   linearize?: boolean;
