@@ -34,14 +34,12 @@
  *   reason      — /Reason (optional, ≤ 255 chars)
  *   signerName  — /Name (optional, ≤ 255 chars)
  *
- * Re-signature guard (action=sign and action=certify):
- *   Signing re-serialises the document, which moves every byte an existing
- *   signature's /ByteRange covered — the earlier signature can no longer verify.
- *   Both actions therefore refuse an already-signed document with 409
- *   (code ALREADY_SIGNED), naming the signer already on the file, instead of
- *   returning a PDF whose first signature is silently broken. action=verify is
- *   unaffected. A document the probe cannot re-parse stays signable: the probe
- *   failure is swallowed and the signing call reports the real error.
+ * Signing an already-signed document (action=sign and action=certify):
+ *   Plain signatures and certification are appended as incremental updates
+ *   (ISO 32000-1 §7.5.6), leaving the earlier /ByteRange untouched. The installed
+ *   engine does not yet include that incremental path for PAdES-B-T/LTV, so those
+ *   two variants still refuse an already-signed document with 409 instead of
+ *   returning a file whose first signature no longer verifies.
  *
  * SECURITY (non-negotiable):
  *   - The P12 bytes and the passphrase are NEVER persisted (memory only,
@@ -134,41 +132,13 @@ function pdfBinaryResponse(bytes: Uint8Array, fileName: string): Response {
   });
 }
 
-/**
- * Refuse to sign a document that already carries a signature.
- *
- * Signing re-serialises the whole document, which moves every byte the existing
- * signature's `/ByteRange` covered. The earlier signature can no longer verify,
- * so the result would be a file whose first signature is silently broken — the
- * caller has no way to tell. Rather than hand that back, the route refuses and
- * names the signer already on the file.
- *
- * A probe failure is deliberately NOT fatal: a document the engine cannot
- * re-parse for the probe must stay signable, and the signing call reports the
- * real error. Returns `null` when the document is clean.
- */
-async function alreadySignedResponse(pdfBytes: Uint8Array): Promise<Response | null> {
-  let signatures: { signerName: string | null }[];
+async function hasExistingSignature(pdfBytes: Uint8Array): Promise<boolean> {
   try {
-    ({ signatures } = await verifyPdfSignatures(pdfBytes));
+    const { signatures } = await verifyPdfSignatures(pdfBytes);
+    return Array.isArray(signatures) && signatures.length > 0;
   } catch {
-    return null;
+    return false;
   }
-  if (!Array.isArray(signatures) || signatures.length === 0) return null;
-
-  const signer = signatures[0]?.signerName?.trim();
-  const already = signer
-    ? `Ce document est déjà signé par ${signer}.`
-    : 'Ce document porte déjà une signature.';
-  return NextResponse.json(
-    {
-      success: false,
-      code: 'ALREADY_SIGNED',
-      error: `${already} Signer par-dessus invaliderait cette signature : supprimez-la ou partez d'une copie non signée.`,
-      existingSignatures: signatures.length,
-    },
-    { status: 409 },
-  );
 }
 
 /**
@@ -201,9 +171,6 @@ async function handleCertify(file: File, formData: FormData): Promise<Response> 
   if (!signerName.ok) return signerName.response;
 
   const pdfBytes = new Uint8Array(await file.arrayBuffer());
-  const refusal = await alreadySignedResponse(pdfBytes);
-  if (refusal) return refusal;
-
   const result = await certifyPdf(pdfBytes, {
     docmdpLevel: level as DocMdpLevel,
     reason: reason.value,
@@ -263,8 +230,17 @@ async function handleSign(file: File, formData: FormData): Promise<Response> {
   ]);
 
   const pdfBytes = new Uint8Array(pdfBuffer);
-  const refusal = await alreadySignedResponse(pdfBytes);
-  if (refusal) return refusal;
+  if ((ltvRequested || timestampRequested) && (await hasExistingSignature(pdfBytes))) {
+    return NextResponse.json(
+      {
+        success: false,
+        code: 'ALREADY_SIGNED',
+        error:
+          "Le moteur installé ne peut pas encore horodater ce document sans invalider sa signature existante. Utilisez une signature simple ou partez d'une copie non signée.",
+      },
+      { status: 409 },
+    );
+  }
 
   const signOptions = {
     p12: new Uint8Array(p12Buffer),

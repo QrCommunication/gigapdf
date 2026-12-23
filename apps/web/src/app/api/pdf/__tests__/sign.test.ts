@@ -1,10 +1,11 @@
 /**
- * Tests for POST /api/pdf/sign — focused on the re-signature guard.
+ * Tests for POST /api/pdf/sign — route contract with the engine mocked.
  *
- * Signing a document that already carries a signature re-serialises it, which
- * moves every byte the first signature's /ByteRange pointed at. The engine
- * cannot preserve the earlier signature, so the route must refuse instead of
- * returning a file whose first signature is silently broken.
+ * Plain re-signature and certification are allowed: the engine appends an
+ * incremental update, so the earlier signature survives. Timestamped/LTV
+ * re-signature stays guarded until the installed engine supports that path.
+ * The plain-signature cryptographic outcome is proven against the real engine in
+ * sign-over-existing.test.ts, which does not mock @giga-pdf/pdf-engine.
  *
  * Strategy mirrors compress.test.ts: mock @giga-pdf/pdf-engine so the WASM
  * engine never loads under jsdom, mock auth/logger/'server-only' to keep the
@@ -165,11 +166,11 @@ const noSignature = { signatures: [], reports: [] };
 
 // ── Tests ─────────────────────────────────────────────────────────────────────
 
-describe('POST /api/pdf/sign — re-signature guard', () => {
+describe('POST /api/pdf/sign — signing over an existing signature', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireSession).mockResolvedValue(mockAuthOk);
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(noSignature as never);
+    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
     vi.mocked(signPdf).mockResolvedValue({ bytes: SIGNED_PDF } as never);
     vi.mocked(signPdfTimestamped).mockResolvedValue({ bytes: SIGNED_PDF } as never);
     vi.mocked(signPdfLtv).mockResolvedValue({ bytes: SIGNED_PDF } as never);
@@ -177,6 +178,8 @@ describe('POST /api/pdf/sign — re-signature guard', () => {
   });
 
   it('signs a document that carries no signature', async () => {
+    vi.mocked(verifyPdfSignatures).mockResolvedValue(noSignature as never);
+
     const res = await signPOST(makeRequest(signFields()));
 
     expect(res.status).toBe(200);
@@ -184,24 +187,14 @@ describe('POST /api/pdf/sign — re-signature guard', () => {
     expect(vi.mocked(signPdf)).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses to sign over an existing signature', async () => {
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
-
+  it('signs over an existing signature instead of refusing', async () => {
     const res = await signPOST(makeRequest(signFields()));
 
-    expect(res.status).toBe(409);
-    const body = (await res.json()) as { success: boolean; code: string; error: string };
-    expect(body.success).toBe(false);
-    expect(body.code).toBe('ALREADY_SIGNED');
-    expect(body.error).toMatch(/signature/i);
-    // Nothing must be signed: the engine call would re-serialise the document
-    // and silently break the signature already on it.
-    expect(vi.mocked(signPdf)).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(signPdf)).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses the timestamped variant too', async () => {
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
-
+  it('refuses timestamped re-signing while the installed engine would break the first signature', async () => {
     const res = await signPOST(
       makeRequest([...signFields(), { key: 'timestamp', value: 'true' }]),
     );
@@ -210,18 +203,25 @@ describe('POST /api/pdf/sign — re-signature guard', () => {
     expect(vi.mocked(signPdfTimestamped)).not.toHaveBeenCalled();
   });
 
-  it('refuses the LTV variant too', async () => {
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
+  it('allows timestamping a document that carries no signature', async () => {
+    vi.mocked(verifyPdfSignatures).mockResolvedValue(noSignature as never);
 
+    const res = await signPOST(
+      makeRequest([...signFields(), { key: 'timestamp', value: 'true' }]),
+    );
+
+    expect(res.status).toBe(200);
+    expect(vi.mocked(signPdfTimestamped)).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses LTV re-signing while the installed engine would break the first signature', async () => {
     const res = await signPOST(makeRequest([...signFields(), { key: 'ltv', value: 'true' }]));
 
     expect(res.status).toBe(409);
     expect(vi.mocked(signPdfLtv)).not.toHaveBeenCalled();
   });
 
-  it('refuses certify over an existing signature', async () => {
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
-
+  it('certifies over an existing signature', async () => {
     const res = await signPOST(
       makeRequest([
         { key: 'file', value: makeFile('doc.pdf', FAKE_PDF) },
@@ -230,22 +230,18 @@ describe('POST /api/pdf/sign — re-signature guard', () => {
       ]),
     );
 
-    expect(res.status).toBe(409);
-    expect(vi.mocked(certifyPdf)).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(certifyPdf)).toHaveBeenCalledTimes(1);
   });
 
-  it('names the existing signer in the refusal', async () => {
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
+  it('passes the uploaded bytes through to the engine unchanged', async () => {
+    await signPOST(makeRequest(signFields()));
 
-    const res = await signPOST(makeRequest(signFields()));
-    const body = (await res.json()) as { error: string };
-
-    expect(body.error).toContain('Alice');
+    const [passed] = vi.mocked(signPdf).mock.calls[0]!;
+    expect(Array.from(passed as Uint8Array)).toEqual(Array.from(FAKE_PDF));
   });
 
-  it('does not block action=verify on an already-signed document', async () => {
-    vi.mocked(verifyPdfSignatures).mockResolvedValue(existingSignature as never);
-
+  it('action=verify still reads the document without signing', async () => {
     const res = await signPOST(
       makeRequest([
         { key: 'file', value: makeFile('doc.pdf', FAKE_PDF) },
@@ -255,16 +251,5 @@ describe('POST /api/pdf/sign — re-signature guard', () => {
 
     expect(res.status).toBe(200);
     expect(vi.mocked(signPdf)).not.toHaveBeenCalled();
-  });
-
-  it('falls back to signing when the signature probe fails', async () => {
-    // A document the engine cannot re-parse for the probe must not become
-    // un-signable; the signing call reports the real error.
-    vi.mocked(verifyPdfSignatures).mockRejectedValue(new Error('probe failed'));
-
-    const res = await signPOST(makeRequest(signFields()));
-
-    expect(res.status).toBe(200);
-    expect(vi.mocked(signPdf)).toHaveBeenCalledTimes(1);
   });
 });
