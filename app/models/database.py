@@ -53,11 +53,18 @@ EMBEDDING_DIMENSION = 384
 # needs no extension (``unaccent`` would require a superuser to create).
 #
 # Coverage: Latin-1, Latin Extended-A, Latin Extended Additional (Vietnamese),
-# the Greek tonos/dialytika letters and the Cyrillic letters that are a base
-# letter plus a diacritic; ligatures are expanded, not dropped. What stays out:
-# transliteration ACROSS scripts (Greek « αθηνα » is not found by Latin
-# « athina ») and letters that are not diacritic variants (þ, ð, ж/ш…). A full
-# Unicode fold would need the ``unaccent`` extension — see migration
+# the Greek tonos/dialytika letters AND their variant letterforms, the
+# Cyrillic letters that are a base letter plus a diacritic or an archaic
+# variant (ѐ ѝ ѳ), and the Latin letters that have a stable ASCII form without
+# being accents (þ→th, ð→d, ə→e). Ligatures are expanded, not dropped.
+#
+# What stays out: transliteration ACROSS scripts — Latin « athina » does not
+# find Greek « Αθήνα », and a Cyrillic « но » does not answer the query « no ».
+# That is a deliberate refusal, not a gap: folding every script to Latin makes
+# short common words collide across languages (see
+# tests/integration/api/test_ged_search_audit.py::test_cross_script_transliteration_is_not_applied,
+# which pins the collision that makes it unsafe). A full Unicode fold would
+# also need the ``unaccent`` extension — see migration
 # 032_ged_search_index_without_rewrite.
 _FOLD_REPLACEMENTS: tuple[tuple[str, str], ...] = (
     ("œ", "oe"),
@@ -93,7 +100,8 @@ for _base, _accented in {
     "w": "ŵ",
     "y": "ýÿŷ",
     "z": "źżž",
-    # Greek — tonos / dialytika, and the final sigma
+    # Greek — tonos / dialytika, the final sigma, and the variant letterforms
+    # (ϐ ϑ ϕ ϖ ϰ ϱ ϵ are the same letters in another shape, not accents)
     "α": "ά",
     "ε": "έ",
     "η": "ή",
@@ -256,6 +264,30 @@ class StoredDocument(Base):
             postgresql_using="gin",
         ),
     )
+
+
+class RateLimitWindow(Base):
+    """Shared fixed-window counter for the anonymous public rate limits.
+
+    Used only when Redis is unreachable (see ``app.middleware.rate_limiter``):
+    the process-local fallback would give every worker its own budget, so N
+    workers would allow N × limit. PostgreSQL is healthy during a Redis
+    outage, and one atomic ``INSERT … ON CONFLICT DO UPDATE`` per call makes
+    the budget exact whatever the number of workers.
+
+    Rows are tiny and short-lived; expired windows are purged opportunistically
+    by :class:`app.core.rate_limit_db.DatabaseRateLimiter`.
+    """
+
+    __tablename__ = "rate_limit_windows"
+
+    bucket_key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    window_start: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    hits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    __table_args__ = (Index("idx_rate_limit_windows_start", "window_start"),)
 
 
 class DocumentVersion(Base):

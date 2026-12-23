@@ -27,6 +27,7 @@ IP resolution strategy:
 import ipaddress
 import logging
 import os
+import time
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -34,6 +35,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.cache import InMemoryRateLimiter, get_rate_limiter
 from app.core.i18n import get_translation, parse_accept_language
+from app.core.rate_limit_db import DatabaseRateLimiter
 from app.middleware.request_id import get_request_id
 from app.utils.helpers import now_utc
 
@@ -99,13 +101,41 @@ RATE_LIMITS = {
 # abuser would push. They fall back to a process-local counter instead.
 FAIL_CLOSED_CATEGORIES = frozenset({"public_link", "public_link_download"})
 
-# Process-local fallback limiter (one instance per worker).
+# Shared fallback limiter: PostgreSQL is healthy during a Redis outage, so the
+# budget stays exact whatever the number of workers (the process-local limiter
+# below would give each worker its own).
+_DATABASE_LIMITER = DatabaseRateLimiter()
+
+# Process-local fallback limiter (one instance per worker) — the last resort,
+# used when both Redis and PostgreSQL are unreachable.
 _MEMORY_LIMITER = InMemoryRateLimiter()
+
+# Expired windows are purged at most once per window per process.
+_LAST_PURGE: float = 0.0
 
 
 def get_memory_rate_limiter() -> InMemoryRateLimiter:
-    """The process-local limiter used when Redis is unreachable."""
+    """The process-local limiter used when Redis AND PostgreSQL are down."""
     return _MEMORY_LIMITER
+
+
+def get_database_rate_limiter() -> DatabaseRateLimiter:
+    """The shared limiter used when Redis is unreachable."""
+    return _DATABASE_LIMITER
+
+
+async def _purge_expired_windows(window_seconds: int) -> None:
+    """Drop the expired windows, at most once per window per process."""
+    global _LAST_PURGE
+
+    now = time.monotonic()
+    if now - _LAST_PURGE < window_seconds:
+        return
+    _LAST_PURGE = now
+    try:
+        await _DATABASE_LIMITER.purge_expired(window_seconds)
+    except Exception as e:  # noqa: BLE001 — purging is best-effort
+        logger.warning("Rate limit purge failed: %s", e)
 
 
 def _is_trusted_proxy(ip_str: str) -> bool:
@@ -306,13 +336,22 @@ async def check_rate_limit(
     if category in FAIL_CLOSED_CATEGORIES:
         if rate_limiter is not None:
             outcome = await rate_limiter.is_allowed_or_none(full_key, limit, window)
+
         if outcome is None:
-            outcome = await _MEMORY_LIMITER.is_allowed(full_key, limit, window)
-            logger.warning(
-                "Redis unavailable — %s limited from process memory (%s)",
-                category,
-                base_key,
-            )
+            # Redis is down: PostgreSQL is not, so the budget stays shared
+            # across workers instead of being counted per process.
+            try:
+                outcome = await _DATABASE_LIMITER.is_allowed(full_key, limit, window)
+                await _purge_expired_windows(window)
+            except Exception as e:  # noqa: BLE001 — degrade, never fail the request
+                logger.warning(
+                    "Redis and PostgreSQL unavailable (%s) — %s limited from "
+                    "process memory (%s)",
+                    e,
+                    category,
+                    base_key,
+                )
+                outcome = await _MEMORY_LIMITER.is_allowed(full_key, limit, window)
 
     if outcome is None:
         outcome = await rate_limiter.is_allowed(full_key, limit, window)

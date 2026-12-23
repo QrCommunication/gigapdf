@@ -193,6 +193,42 @@ def test_metadata_budget_survives_a_redis_outage(ged, redis_down, token) -> None
     assert ged.client.get(f"{SHARING_PREFIX}/public/{token}").status_code == 429
 
 
+def test_redis_outage_uses_the_shared_database_counter(ged, redis_down, token) -> None:
+    """The fallback must be shared across workers, not counted per process."""
+    for _ in range(DOWNLOAD_BUDGET):
+        assert ged.client.get(f"{SHARING_PREFIX}/public/{token}/download").status_code == 200
+
+    rows = ged.sql("SELECT bucket_key, hits FROM rate_limit_windows")
+    assert rows, "the shared counter table was not used during the Redis outage"
+    assert rows[0][1] == DOWNLOAD_BUDGET
+    assert "public_link_download" in rows[0][0]
+
+    assert ged.client.get(f"{SHARING_PREFIX}/public/{token}/download").status_code == 429
+    # The blocked call was counted too — the budget is enforced on the row.
+    assert ged.sql("SELECT hits FROM rate_limit_windows")[0][0] == DOWNLOAD_BUDGET + 1
+
+
+def test_memory_is_the_last_resort_when_the_database_is_down_too(
+    ged, redis_down, token, monkeypatch
+) -> None:
+    """Redis down AND PostgreSQL down: the endpoint still answers, degraded."""
+    from app.core.rate_limit_db import DatabaseRateLimiter
+
+    async def _boom(*args, **kwargs):
+        raise ConnectionError("database unreachable")
+
+    monkeypatch.setattr(DatabaseRateLimiter, "is_allowed", _boom)
+    monkeypatch.setattr(DatabaseRateLimiter, "purge_expired", _boom)
+
+    for index in range(DOWNLOAD_BUDGET):
+        response = ged.client.get(f"{SHARING_PREFIX}/public/{token}/download")
+        assert response.status_code == 200, f"call {index + 1}: {response.text}"
+
+    assert ged.client.get(f"{SHARING_PREFIX}/public/{token}/download").status_code == 429
+    # Nothing was written to the (unreachable) shared table.
+    assert ged.sql("SELECT count(*) FROM rate_limit_windows") == [(0,)]
+
+
 def test_redis_outage_still_fails_open_for_the_rest_of_the_api(ged, redis_down) -> None:
     """The fallback is scoped: an authenticated session is never throttled."""
     ged.as_user(OWNER, OWNER_EMAIL)
