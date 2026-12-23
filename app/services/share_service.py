@@ -177,7 +177,6 @@ class ShareService:
     async def get_shared_with_me(
         user_id: str,
         user_email: str,
-        user_quota_id=None,
         page: int = 1,
         per_page: int = 20,
         source_filter=None,
@@ -186,7 +185,6 @@ class ShareService:
         return await ShareCrudService.get_shared_with_me(
             user_id=user_id,
             user_email=user_email,
-            user_quota_id=user_quota_id,
             page=page,
             per_page=per_page,
             source_filter=source_filter if source_filter is not None else "all",

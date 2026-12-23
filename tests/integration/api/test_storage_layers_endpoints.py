@@ -219,6 +219,7 @@ class TestGetDocumentLayers:
         fake_db._results = [
             FakeResult(scalar=_make_doc()),  # doc exists…
             FakeResult(scalar=None),         # …but no share for the stranger
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = client.get(f"/api/v1/storage/documents/{DOC_ID}/layers")
@@ -312,6 +313,7 @@ class TestPutDocumentLayers:
         fake_db._results = [
             FakeResult(scalar=_make_doc()),  # doc exists…
             FakeResult(scalar=None),         # …no share for the stranger
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = client.put(

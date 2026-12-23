@@ -10,14 +10,14 @@ Covered:
 * the public link: what it exposes, when it dies, and that it cannot be
   guessed or created by a non-owner;
 * the invitation flow: who may read, accept or decline an invitation;
-* what happens when the document changes or is trashed after being shared.
+* what happens when the document changes or is trashed after being shared;
+* organisation (tenant) shares: listing, reading, editing and every way they
+  must NOT grant access.
 """
 
 from __future__ import annotations
 
 import uuid
-
-import pytest
 
 from tests.integration.api.ged_audit_env import (
     PDF_BYTES,
@@ -546,7 +546,7 @@ def test_invitation_details_are_not_readable_by_another_account(ged) -> None:
     ged.as_user(OWNER, OWNER_EMAIL)
     _register(ged, OWNER, OWNER_EMAIL)
     doc = ged.upload("Document confidentiel.pdf", extracted_text="contenu")
-    _share(ged, doc_id := doc["stored_document_id"], "cible@example.com", permission="view")
+    _share(ged, doc["stored_document_id"], "cible@example.com", permission="view")
 
     ged.as_user(STRANGER, STRANGER_EMAIL)
     response = ged.client.get(f"{SHARING_PREFIX}/invitations/{_last_token(ged)}")
@@ -633,22 +633,44 @@ def _last_token(ged) -> str:
 # ── Organisation shares ──────────────────────────────────────────────────
 
 
-def _seed_org(ged, document_id: str, member_user_id: str, owner_user_id: str) -> None:
-    """Share *document_id* with an organisation *member_user_id* belongs to."""
+def _seed_org(
+    ged,
+    document_id: str,
+    member_user_id: str,
+    owner_user_id: str,
+    *,
+    access_level: str = "read",
+    role: str = "member",
+    membership_active: bool = True,
+    tenant_status: str = "active",
+    owner_role: str | None = "admin",
+) -> str:
+    """Share *document_id* with an organisation *member_user_id* belongs to.
+
+    The document owner is a member too (``owner_role``), which is the real
+    setup: you share with an organisation you belong to, and it is what
+    ``DELETE /tenant-documents/{id}/documents/{doc}`` requires to unshare.
+    """
     from sqlalchemy.orm import Session
 
-    from app.models.tenant import Tenant, TenantDocument, TenantMember, TenantRole, TenantStatus
+    from app.models.tenant import (
+        Tenant,
+        TenantDocument,
+        TenantMember,
+        TenantRole,
+        TenantStatus,
+    )
 
     quota_id = {
-        row[0]: ged.scalar("SELECT id FROM user_quotas WHERE user_id = :u", u=row[0])
-        for row in (member_user_id, owner_user_id)
+        user_id: ged.scalar("SELECT id FROM user_quotas WHERE user_id = :u", u=user_id)
+        for user_id in (member_user_id, owner_user_id)
     }
     with Session(ged.sync_engine) as db:
         tenant = Tenant(
             name="Organisation",
             slug=f"org-{document_id[:8]}",
             email="org@example.com",
-            status=TenantStatus.ACTIVE,
+            status=TenantStatus(tenant_status),
         )
         db.add(tenant)
         db.flush()
@@ -656,40 +678,192 @@ def _seed_org(ged, document_id: str, member_user_id: str, owner_user_id: str) ->
             TenantMember(
                 tenant_id=tenant.id,
                 user_id=quota_id[member_user_id],
-                role=TenantRole.MEMBER,
-                is_active=True,
+                role=TenantRole(role),
+                is_active=membership_active,
             )
         )
+        if owner_role is not None:
+            db.add(
+                TenantMember(
+                    tenant_id=tenant.id,
+                    user_id=quota_id[owner_user_id],
+                    role=TenantRole(owner_role),
+                    is_active=True,
+                )
+            )
         db.add(
             TenantDocument(
                 tenant_id=tenant.id,
                 document_id=document_id,
                 added_by_id=quota_id[owner_user_id],
-                access_level="read",
+                access_level=access_level,
             )
         )
         db.commit()
+        return str(tenant.id)
 
 
-@pytest.mark.xfail(
-    reason=(
-        "Organisation shares are half-wired: /shared-with-me reads "
-        "user.quota_id, which CurrentUser never carries (the organisation "
-        "branch is dead), and authorize_document_access only knows direct "
-        "shares, so a member is listed nothing and opens nothing. Granting "
-        "access in the guard is a product decision, so the gap is recorded "
-        "rather than fixed here."
-    ),
-)
-def test_organisation_share_is_listed_and_openable(ged) -> None:
+def _org_doc(ged, **seed) -> str:
+    """Upload a document owned by OWNER and share it with GRANTEE's org."""
     ged.as_user(OWNER, OWNER_EMAIL)
     _register(ged, OWNER, OWNER_EMAIL)
     _register(ged, GRANTEE, GRANTEE_EMAIL)
     doc = ged.upload("Organisation.pdf", extracted_text="contenu")
     doc_id = doc["stored_document_id"]
-    _seed_org(ged, doc_id, GRANTEE, OWNER)
+    _seed_org(ged, doc_id, GRANTEE, OWNER, **seed)
+    return doc_id
+
+
+def test_organisation_share_is_listed_and_openable(ged) -> None:
+    """A member reaches a document shared with their organisation."""
+    doc_id = _org_doc(ged)
 
     ged.as_user(GRANTEE, GRANTEE_EMAIL)
     listed = ged.client.get(f"{SHARING_PREFIX}/shared-with-me").json()["data"]["documents"]
-    assert doc_id in {item["id"] for item in listed}, "the organisation share is not listed"
+    entry = next((item for item in listed if item["id"] == doc_id), None)
+
+    assert entry is not None, "the organisation share is not listed"
+    assert entry["share_source"] == "organization"
+    assert entry["permission"] == "view"
+    assert entry["owner"]["user_id"] == OWNER
+
     assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}").status_code == 200
+    assert ged.client.post(f"{STORAGE_PREFIX}/documents/{doc_id}/load").status_code == 200
+    assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}/versions").status_code == 200
+    assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}/layers").status_code == 200
+
+
+def test_organisation_read_access_cannot_write(ged) -> None:
+    """``access_level='read'`` grants reading only."""
+    doc_id = _org_doc(ged, access_level="read")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}").status_code == 200
+
+    version = ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    )
+    assert version.status_code == 403, version.text
+    assert ged.client.put(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/layers",
+        json={"layers": [], "membership": {}},
+    ).status_code == 403
+
+
+def test_organisation_write_access_can_publish_a_version(ged) -> None:
+    """``access_level='write'`` + the EDIT_DOCUMENTS permission grants editing."""
+    doc_id = _org_doc(ged, access_level="write", role="member")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    response = ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    )
+    assert response.status_code == 200, response.text
+    # Written under the OWNER's prefix, authored by the member.
+    assert f"documents/{OWNER}/{doc_id}/v2.pdf" in ged.storage.objects
+    assert ged.scalar(
+        "SELECT created_by FROM document_versions WHERE document_id = :id AND version_number = 2",
+        id=doc_id,
+    ) == GRANTEE
+
+
+def test_organisation_viewer_role_cannot_edit(ged) -> None:
+    """The role's permissions cap the access level: a viewer never edits."""
+    doc_id = _org_doc(ged, access_level="write", role="viewer")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert ged.client.get(f"{STORAGE_PREFIX}/documents/{doc_id}").status_code == 200
+    assert ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    ).status_code == 403
+
+
+def test_organisation_share_grants_nothing_to_a_stranger(ged) -> None:
+    doc_id = _org_doc(ged, access_level="write")
+
+    ged.as_user(STRANGER, STRANGER_EMAIL)
+    statuses = _read_paths(ged, doc_id)
+    assert statuses["get"] == 403
+    assert statuses["load"] == 403
+    assert statuses["versions"] == 403
+    assert statuses["layers"] == 403
+
+
+def test_inactive_membership_grants_nothing(ged) -> None:
+    doc_id = _org_doc(ged, access_level="write", membership_active=False)
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert _read_paths(ged, doc_id)["get"] == 403
+    assert ged.client.get(f"{SHARING_PREFIX}/shared-with-me").json()["data"]["documents"] == []
+
+
+def test_suspended_organisation_grants_nothing(ged) -> None:
+    doc_id = _org_doc(ged, access_level="write", tenant_status="suspended")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert _read_paths(ged, doc_id)["get"] == 403
+    assert ged.client.get(f"{SHARING_PREFIX}/shared-with-me").json()["data"]["documents"] == []
+
+
+def test_trashed_document_is_unreachable_through_the_organisation(ged) -> None:
+    doc_id = _org_doc(ged, access_level="write")
+
+    ged.as_user(OWNER, OWNER_EMAIL)
+    ged.client.delete(f"{STORAGE_PREFIX}/documents/{doc_id}")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert _read_paths(ged, doc_id)["get"] == 404
+    assert ged.client.get(f"{SHARING_PREFIX}/shared-with-me").json()["data"]["documents"] == []
+
+
+def test_unsharing_from_the_organisation_removes_access(ged) -> None:
+    doc_id = _org_doc(ged, access_level="write")
+    tenant_id = ged.scalar(
+        "SELECT tenant_id FROM tenant_documents WHERE document_id = :id", id=doc_id
+    )
+
+    ged.as_user(OWNER, OWNER_EMAIL)
+    response = ged.client.delete(
+        f"/api/v1/tenant-documents/{tenant_id}/documents/{doc_id}"
+    )
+    assert response.status_code == 200, response.text
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert _read_paths(ged, doc_id)["get"] == 403
+
+
+def test_direct_share_wins_over_the_organisation_share(ged) -> None:
+    """Precedence stays owner → direct share → organisation."""
+    doc_id = _org_doc(ged, access_level="write")
+    ged.as_user(OWNER, OWNER_EMAIL)
+    share = _share(ged, doc_id, GRANTEE_EMAIL, permission="view")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    # The direct (view) share is what the guard applies.
+    assert ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    ).status_code == 403
+
+    ged.as_user(OWNER, OWNER_EMAIL)
+    ged.client.delete(f"{SHARING_PREFIX}/shares/{share['share_id']}")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    # …and the organisation share takes over once it is gone.
+    assert ged.client.post(
+        f"{STORAGE_PREFIX}/documents/{doc_id}/versions",
+        files={"file": ("v2.pdf", PDF_BYTES_V2, "application/pdf")},
+    ).status_code == 200
+
+
+def test_organisation_share_does_not_leak_into_search_or_listing(ged) -> None:
+    """An organisation share stays out of the personal library and search."""
+    _org_doc(ged, access_level="write")
+
+    ged.as_user(GRANTEE, GRANTEE_EMAIL)
+    assert ged.list_documents()["items"] == []
+    assert ged.search_ids("contenu") == []
+    assert ged.semantic("contenu")["results"] == []

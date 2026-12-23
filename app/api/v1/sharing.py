@@ -398,7 +398,6 @@ async def get_shared_with_me(
     result = await share_service.get_shared_with_me(
         user_id=user.user_id,
         user_email=user.email,
-        user_quota_id=user.quota_id if hasattr(user, 'quota_id') else None,
         page=page,
         per_page=per_page,
         source_filter=source,

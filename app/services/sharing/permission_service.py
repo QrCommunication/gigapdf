@@ -16,10 +16,10 @@ from app.models.database import (
     ShareNotification,
     StoredDocument,
 )
-from app.models.tenant import TenantDocument, TenantMember
 from app.utils.helpers import generate_uuid, now_utc
 
 from .constants import SharePermission, ShareStatus
+from .organization_access import organization_permission
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +48,8 @@ class PermissionService:
             document_id: Target document.
             user_id: Requesting user.
             user_email: User e-mail (reserved for future invitation-based lookup).
-            user_quota_id: Quota ID used to resolve tenant memberships.
+            user_quota_id: Unused — organisation memberships are resolved
+                from *user_id* by :mod:`.organization_access`.
 
         Returns:
             dict: ``{"has_access": bool, "permission"?: str, "source"?: str, ...}``.
@@ -93,36 +94,15 @@ class PermissionService:
                     "share_id": share.id,
                 }
 
-            # Organisation share
-            if user_quota_id:
-                membership_result = await session.execute(
-                    select(TenantMember).where(
-                        TenantMember.user_id == user_quota_id,
-                        TenantMember.is_active,
-                    )
-                )
-                memberships = membership_result.scalars().all()
-
-                for membership in memberships:
-                    tenant_doc_result = await session.execute(
-                        select(TenantDocument).where(
-                            TenantDocument.tenant_id == membership.tenant_id,
-                            TenantDocument.document_id == document_id,
-                        )
-                    )
-                    if tenant_doc_result.scalar_one_or_none():
-                        permission = (
-                            "edit"
-                            if membership.role in ["owner", "admin", "manager"]
-                            else "view"
-                        )
-                        return {
-                            "has_access": True,
-                            "permission": permission,
-                            "source": "organization",
-                            "tenant_id": membership.tenant_id,
-                            "role": membership.role,
-                        }
+            # Organisation share — delegated to the single implementation of the
+            # tenant rule, so this check can never disagree with the access guard.
+            organization = await organization_permission(session, document_id, user_id)
+            if organization is not None:
+                return {
+                    "has_access": True,
+                    "permission": organization,
+                    "source": "organization",
+                }
 
             return {"has_access": False, "reason": "no_access"}
 

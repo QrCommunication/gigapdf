@@ -11,7 +11,8 @@ Routes under test:
 Strategy mirrors test_storage_ged_endpoints.py: ``get_db`` and
 ``get_current_user`` are overridden, and a scripted ``FakeSession`` returns the
 results each handler will consume, in execution order. The access guard issues
-ONE extra ``execute`` (the share lookup) for a non-owner, which the scripts
+TWO extra ``execute`` for a non-owner without a direct share — the share lookup,
+then the organisation lookup (the caller's quota row) — which the scripts
 account for.
 """
 
@@ -247,6 +248,7 @@ class TestGetStoredDocumentRLS:
         fake_db._results = [
             FakeResult(scalar=_make_doc()),  # doc exists…
             FakeResult(scalar=None),         # …but no share for the stranger
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = client.get(f"/api/v1/storage/documents/{DOC_ID}")
@@ -267,6 +269,7 @@ class TestGetStoredDocumentRLS:
         fake_db._results = [
             FakeResult(scalar=_make_doc()),
             FakeResult(scalar=expired),
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = client.get(f"/api/v1/storage/documents/{DOC_ID}")
@@ -304,6 +307,7 @@ class TestListVersionsRLS:
         fake_db._results = [
             FakeResult(scalar=_make_doc()),
             FakeResult(scalar=None),
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = client.get(f"/api/v1/storage/documents/{DOC_ID}/versions")
@@ -348,6 +352,7 @@ class TestFolderStatsRLS:
         fake_db._results = [
             FakeResult(scalar=_make_folder()),   # folder exists…
             FakeResult(first=None),              # …no shared doc inside → forbidden
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = client.get(f"/api/v1/storage/folders/{FOLDER_ID}/stats")
@@ -482,6 +487,7 @@ class TestCreateVersionRLS:
         harness.session._results = [
             FakeResult(scalar=_make_doc()),  # doc exists…
             FakeResult(scalar=None),         # …but no share for the stranger
+            FakeResult(scalar=None),         # …and no organisation share (quota lookup)
         ]
 
         resp = self._post_version(client)

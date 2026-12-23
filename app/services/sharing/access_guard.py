@@ -11,6 +11,9 @@ Design notes
   active direct share → organisation share) but is packaged as a guard that
   loads and returns the row, so endpoints get both the authorisation decision
   and the object in one call (no double query, no IDOR gap).
+- The organisation branch is delegated to :mod:`.organization_access`, which
+  holds the single implementation of the tenant rule (active membership in an
+  active organisation + ``VIEW_DOCUMENTS`` / ``EDIT_DOCUMENTS``).
 - Folders have **no dedicated share table**: a folder is considered shared
   with a user when at least one document the user has an active share on lives
   inside that folder *or any of its descendants* (matched via the materialised
@@ -35,6 +38,10 @@ from app.models.database import DocumentShare, Folder, StoredDocument
 from app.utils.helpers import now_utc
 
 from .constants import ShareStatus
+from .organization_access import (
+    organization_permission,
+    organization_share_in_folder_subtree,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +53,8 @@ class AccessDecision:
     Attributes:
         permission: Effective permission — ``"owner"``, ``"view"`` or
             ``"edit"``.
-        source: Where access comes from — ``"ownership"`` or
-            ``"direct_share"``.
+        source: Where access comes from — ``"ownership"``, ``"direct_share"``
+            or ``"organization"``.
         is_owner: True when the requesting user owns the document.
     """
 
@@ -87,9 +94,15 @@ async def authorize_document_access(
 ) -> AccessDecision:
     """Authorise *user_id* to open *document*; raise 403 if not allowed.
 
-    Access is granted when the user owns the document **or** holds an active
-    (non-expired) share on it. Any other case — including a ``None`` document
-    (already filtered out by the caller's query) — raises ``403 Forbidden``.
+    Access is granted, in this order, when the user:
+
+    1. owns the document;
+    2. holds an active (non-expired) **direct** share on it;
+    3. reaches it through an **organisation** share (active membership in an
+       active organisation — see :mod:`.organization_access`).
+
+    Any other case — including a ``None`` document (already filtered out by the
+    caller's query) — raises ``403 Forbidden``.
 
     Args:
         db: Active async session (used to look up a share grant).
@@ -100,7 +113,7 @@ async def authorize_document_access(
         AccessDecision: ownership/share details for the authorised user.
 
     Raises:
-        HTTPException: ``403`` when the user is neither owner nor a grantee.
+        HTTPException: ``403`` when the user has no access path to the document.
     """
     if document is not None and document.owner_id == user_id:
         return AccessDecision(permission="owner", source="ownership", is_owner=True)
@@ -111,6 +124,14 @@ async def authorize_document_access(
             return AccessDecision(
                 permission=share.permission,
                 source="direct_share",
+                is_owner=False,
+            )
+
+        organization = await organization_permission(db, document.id, user_id)
+        if organization is not None:
+            return AccessDecision(
+                permission=organization,
+                source="organization",
                 is_owner=False,
             )
 
@@ -125,12 +146,13 @@ async def user_has_share_in_folder_subtree(
     folder: Folder,
     user_id: str,
 ) -> bool:
-    """True if the user has an active share on any document in the subtree.
+    """True if the user reaches any document of the subtree through a share.
 
     The subtree is the folder itself plus every descendant folder, matched via
     the materialised path prefix (``{path}{id}/``). A single active, non-expired
-    share owned by *user_id* on a document located anywhere in that subtree is
-    enough to grant folder access.
+    share owned by *user_id* — or one organisation share *user_id* benefits
+    from — on a document located anywhere in that subtree is enough to grant
+    folder access.
     """
     descendant_prefix = f"{folder.path}{folder.id}/"
     subtree_ids = select(Folder.id).where(
@@ -150,7 +172,10 @@ async def user_has_share_in_folder_subtree(
         )
         .limit(1)
     )
-    return result.first() is not None
+    if result.first() is not None:
+        return True
+
+    return await organization_share_in_folder_subtree(db, subtree_ids, user_id)
 
 
 async def authorize_folder_access(

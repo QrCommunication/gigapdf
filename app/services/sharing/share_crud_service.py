@@ -25,10 +25,10 @@ from app.models.database import (
     StoredDocument,
     UserQuota,
 )
-from app.models.tenant import TenantDocument, TenantMember
 from app.utils.helpers import generate_uuid, now_utc
 
 from .constants import InvitationStatus, SharePermission, ShareStatus
+from .organization_access import organization_shares
 
 logger = logging.getLogger(__name__)
 
@@ -312,7 +312,6 @@ class ShareCrudService:
     async def get_shared_with_me(
         user_id: str,
         user_email: str,
-        user_quota_id: str | None = None,
         page: int = 1,
         per_page: int = 20,
         source_filter: Literal["direct", "organization", "all"] | None = "all",
@@ -321,12 +320,14 @@ class ShareCrudService:
         Return a paginated list of documents shared *with* the authenticated user.
 
         Combines direct shares (``DocumentShare``) and organisation shares
-        (``TenantDocument``) depending on *source_filter*.
+        (``TenantDocument``) depending on *source_filter*. The organisation
+        branch resolves the caller's memberships itself, through
+        :mod:`.organization_access`, so the permission it reports is exactly the
+        one the access guard applies when the document is opened.
 
         Args:
             user_id: Authenticated user.
             user_email: User e-mail (currently unused, reserved for future use).
-            user_quota_id: Quota ID required for tenant-based lookups.
             page: 1-indexed page number.
             per_page: Records per page.
             source_filter: ``"direct"``, ``"organization"``, or ``"all"``.
@@ -384,73 +385,41 @@ class ShareCrudService:
                         }
                     )
 
-            if source_filter in ["organization", "all"] and user_quota_id:
-                membership_result = await session.execute(
-                    select(TenantMember).where(
-                        TenantMember.user_id == user_quota_id,
-                        TenantMember.is_active,
+            if source_filter in ["organization", "all"]:
+                for organization in await organization_shares(session, user_id):
+                    doc = organization.document
+                    owner_result = await session.execute(
+                        select(UserQuota).where(UserQuota.user_id == doc.owner_id)
                     )
-                )
-                memberships = membership_result.scalars().all()
+                    owner = owner_result.scalar_one_or_none()
 
-                for membership in memberships:
-                    tenant_docs_query = (
-                        select(TenantDocument, StoredDocument)
-                        .join(
-                            StoredDocument,
-                            TenantDocument.document_id == StoredDocument.id,
-                        )
-                        .where(
-                            TenantDocument.tenant_id == membership.tenant_id,
-                            ~StoredDocument.is_deleted,
-                            StoredDocument.owner_id != user_id,
-                        )
+                    shared_documents.append(
+                        {
+                            "id": doc.id,
+                            "name": doc.name,
+                            "page_count": doc.page_count,
+                            "file_size_bytes": doc.file_size_bytes,
+                            "thumbnail_path": doc.thumbnail_path,
+                            "created_at": (
+                                doc.created_at.isoformat() if doc.created_at else None
+                            ),
+                            "updated_at": (
+                                doc.updated_at.isoformat() if doc.updated_at else None
+                            ),
+                            "share_source": "organization",
+                            "tenant_id": organization.tenant_id,
+                            "permission": organization.permission,
+                            "shared_at": (
+                                organization.shared_at.isoformat()
+                                if organization.shared_at
+                                else None
+                            ),
+                            "owner": {
+                                "user_id": doc.owner_id,
+                                "email": owner.email if owner else None,
+                            },
+                        }
                     )
-
-                    tenant_result = await session.execute(tenant_docs_query)
-                    for tenant_doc, doc in tenant_result.all():
-                        owner_result = await session.execute(
-                            select(UserQuota).where(UserQuota.user_id == doc.owner_id)
-                        )
-                        owner = owner_result.scalar_one_or_none()
-
-                        permission = (
-                            "edit"
-                            if membership.role in ["owner", "admin", "manager"]
-                            else "view"
-                        )
-
-                        shared_documents.append(
-                            {
-                                "id": doc.id,
-                                "name": doc.name,
-                                "page_count": doc.page_count,
-                                "file_size_bytes": doc.file_size_bytes,
-                                "thumbnail_path": doc.thumbnail_path,
-                                "created_at": (
-                                    doc.created_at.isoformat()
-                                    if doc.created_at
-                                    else None
-                                ),
-                                "updated_at": (
-                                    doc.updated_at.isoformat()
-                                    if doc.updated_at
-                                    else None
-                                ),
-                                "share_source": "organization",
-                                "tenant_id": membership.tenant_id,
-                                "permission": permission,
-                                "shared_at": (
-                                    tenant_doc.added_at.isoformat()
-                                    if tenant_doc.added_at
-                                    else None
-                                ),
-                                "owner": {
-                                    "user_id": doc.owner_id,
-                                    "email": owner.email if owner else None,
-                                },
-                            }
-                        )
 
             shared_documents.sort(
                 key=lambda x: x.get("shared_at") or "",

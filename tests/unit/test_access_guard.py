@@ -3,8 +3,13 @@
 Covers ``authorize_document_access`` / ``authorize_folder_access``:
 - owner is allowed,
 - a user with an active (non-expired) share is allowed,
+- a user who reaches the document through an organisation share is allowed,
 - anyone else gets 403 (not 404),
 - expired / revoked shares do not grant access.
+
+The organisation branch adds two queries (the caller's quota id, then its
+active memberships) after the direct-share lookup, so the scripted sessions
+below enqueue them.
 
 A tiny scripted fake AsyncSession returns pre-enqueued results in order, so the
 guards can be exercised without a database.
@@ -33,15 +38,19 @@ FOLDER_ID = "660e8400-e29b-41d4-a716-446655440001"
 
 
 class _FakeResult:
-    def __init__(self, *, scalar=None, first=None):
+    def __init__(self, *, scalar=None, first=None, scalars_list=None):
         self._scalar = scalar
         self._first = first
+        self._scalars_list = scalars_list or []
 
     def scalar_one_or_none(self):
         return self._scalar
 
     def first(self):
         return self._first
+
+    def scalars(self):
+        return SimpleNamespace(all=lambda: list(self._scalars_list))
 
 
 class _FakeSession:
@@ -107,7 +116,10 @@ class TestAuthorizeDocumentAccess:
 
     @pytest.mark.asyncio
     async def test_stranger_is_forbidden_403(self):
-        session = _FakeSession([_FakeResult(scalar=None)])  # no share
+        # no direct share, then no quota row → no organisation membership.
+        session = _FakeSession(
+            [_FakeResult(scalar=None), _FakeResult(scalar=None)]
+        )
         with pytest.raises(HTTPException) as exc:
             await authorize_document_access(session, _doc(), STRANGER_ID)
         assert exc.value.status_code == 403
@@ -115,10 +127,44 @@ class TestAuthorizeDocumentAccess:
     @pytest.mark.asyncio
     async def test_expired_share_is_forbidden_403(self):
         expired = _share(expires_at=datetime.now(UTC) - timedelta(days=1))
-        session = _FakeSession([_FakeResult(scalar=expired)])
+        # expired direct share, then no quota row → no organisation fallback.
+        session = _FakeSession(
+            [_FakeResult(scalar=expired), _FakeResult(scalar=None)]
+        )
         with pytest.raises(HTTPException) as exc:
             await authorize_document_access(session, _doc(), SHARED_ID)
         assert exc.value.status_code == 403
+
+    @pytest.mark.asyncio
+    async def test_organisation_member_is_allowed(self):
+        """No direct share, but the document is shared with the caller's org."""
+        from app.models.tenant import TenantPermission
+
+        tenant_id = "11111111-1111-1111-1111-111111111111"
+        membership = SimpleNamespace(
+            tenant_id=tenant_id,
+            has_permission=lambda permission: permission
+            in (TenantPermission.VIEW_DOCUMENTS,),
+        )
+        session = _FakeSession(
+            [
+                _FakeResult(scalar=None),  # no direct share
+                _FakeResult(scalar="quota-1"),  # the caller's quota row
+                _FakeResult(scalars_list=[membership]),  # active memberships
+                _FakeResult(
+                    scalars_list=[
+                        SimpleNamespace(tenant_id=tenant_id, access_level="read")
+                    ]
+                ),  # document shared with that organisation
+            ]
+        )
+
+        decision = await authorize_document_access(session, _doc(), STRANGER_ID)
+
+        assert decision.is_owner is False
+        assert decision.source == "organization"
+        assert decision.permission == "view"
+        assert decision.can_edit is False
 
     @pytest.mark.asyncio
     async def test_none_document_is_forbidden_403(self):
@@ -148,7 +194,10 @@ class TestAuthorizeFolderAccess:
 
     @pytest.mark.asyncio
     async def test_stranger_is_forbidden_403(self):
-        session = _FakeSession([_FakeResult(first=None)])  # no shared doc inside
+        # no direct share in the subtree, then no quota row → no organisation.
+        session = _FakeSession(
+            [_FakeResult(first=None), _FakeResult(scalar=None)]
+        )
         with pytest.raises(HTTPException) as exc:
             await authorize_folder_access(session, _folder(), STRANGER_ID)
         assert exc.value.status_code == 403
