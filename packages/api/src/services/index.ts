@@ -13,7 +13,7 @@ export type { DocumentLayersData } from "./document-layers";
 export { billingService } from "./billing";
 export { webhookService } from "./webhooks";
 export type { WebhookEvent, WebhookEndpoint, WebhookDelivery } from "./webhooks";
-export { pdfService } from "./pdf";
+export { pdfService, parseUncoveredGlyphsHeader } from "./pdf";
 export type {
   OpenPdfOptions,
   OpenPdfResult,
@@ -30,6 +30,7 @@ export type {
   FormFieldsResult,
   ElementOperationOptions,
   ConvertOptions,
+  ConvertToPdfResult,
   MetadataResult,
   FlattenOptions,
   ApplyElementsOperation,

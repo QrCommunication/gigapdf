@@ -12,6 +12,7 @@ import {
   useToast,
 } from "@giga-pdf/ui";
 import { Loader2, Play } from "lucide-react";
+import { parseUncoveredGlyphsHeader } from "@giga-pdf/api";
 import { triggerBlobDownload } from "./blob-download";
 import { clientLogger } from "@/lib/client-logger";
 import { ToolFieldControl } from "./tool-field-control";
@@ -109,7 +110,19 @@ export function ToolTextRunner({ config }: ToolTextRunnerProps) {
 
       const blob = await response.blob();
       triggerBlobDownload(blob, finalName);
-      toast({ title: t("toastSuccess"), description: finalName });
+      const uncoveredGlyphs = parseUncoveredGlyphsHeader(
+        response.headers.get("X-GigaPDF-Uncovered-Glyphs"),
+      );
+      if (uncoveredGlyphs.length > 0) {
+        toast({
+          title: t("glyphWarningTitle"),
+          description: t("glyphWarningDescription", {
+            glyphs: uncoveredGlyphs.join(" "),
+          }),
+        });
+      } else {
+        toast({ title: t("toastSuccess"), description: finalName });
+      }
     } catch (err) {
       clientLogger.error(`tool.${config.id}.failed`, err);
       toast({ variant: "destructive", title: t("toastError") });

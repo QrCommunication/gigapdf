@@ -1801,6 +1801,10 @@
       "exportCsv": "CSV (.csv)",
       "exportEpub": "EPUB (.epub)",
       "exportPdf": "PDF (.pdf)",
+      "exportLayoutFixed": "Mise en page fixe (recommandé)",
+      "exportLayoutFlow": "Texte fluide (positions non garanties)",
+      "exportFixedLimitation": "En mode fixe, certains textes pivotés ou effets restent non éditables dans l’image de fond.",
+      "exportOtherGroup": "Autres formats (sans mise en page fixe)",
       "exportSuccess": "Export réussi",
       "exportError": "Échec de l'export"
     },
@@ -2802,6 +2806,8 @@
       },
       "cancel": "Annuler",
       "converting": "Conversion…",
+      "glyphWarningTitle": "Caractères non rendus",
+      "glyphWarningDescription": "Aucune police disponible ne couvre : {glyphs}. Le PDF téléchargé peut contenir du texte manquant.",
       "errors": {
         "htmlRequired": "Veuillez coller du contenu HTML à convertir.",
         "urlRequired": "Veuillez saisir une URL à convertir.",
@@ -4684,6 +4690,8 @@
       "actionButton": "Convertir en PDF",
       "toastSuccess": "PDF généré",
       "toastError": "Échec de la conversion",
+      "glyphWarningTitle": "Caractères non rendus",
+      "glyphWarningDescription": "Aucune police disponible ne couvre : {glyphs}. Le PDF téléchargé peut contenir du texte manquant.",
       "inputLabel": "Code HTML",
       "inputPlaceholder": "<!DOCTYPE html>\n<html>\n  <body>\n    <h1>Bonjour</h1>\n  </body>\n</html>",
       "inputDescription": "Grilles et flex CSS, RTL, dégradés et bordures pointillées sont pris en charge.",
@@ -4707,7 +4715,7 @@
       "toastSuccess": "Document converti",
       "toastError": "Échec de la conversion",
       "layoutLabel": "Mise en page",
-      "layoutDescription": "« Fidèle » reproduit la page à l'identique. « Texte fluide » reconstruit un document réécrivable, sans garantir les positions.",
+      "layoutDescription": "« Fidèle » conserve les dimensions et positions, une page par page source ; certains textes pivotés ou effets restent non éditables dans l’image de fond. « Texte fluide » privilégie la réécriture, sans garantir les positions.",
       "layoutFixed": "Fidèle à la page (recommandé)",
       "layoutFlow": "Texte fluide, réécrivable"
     },
@@ -4727,7 +4735,7 @@
       "toastSuccess": "Document converti",
       "toastError": "Échec de la conversion",
       "layoutLabel": "Mise en page",
-      "layoutDescription": "« Fidèle » reproduit chaque diapositive à l'identique. « Texte fluide » reconstruit une présentation réécrivable, sans garantir les positions.",
+      "layoutDescription": "« Fidèle » conserve dimensions et positions, une diapositive par page source ; certains contenus restent dans l’image de fond. « Texte fluide » privilégie la réécriture, sans garantir les positions.",
       "layoutFixed": "Fidèle à la diapositive (recommandé)",
       "layoutFlow": "Texte fluide, réécrivable"
     },
@@ -4739,7 +4747,7 @@
       "toastSuccess": "Document converti",
       "toastError": "Échec de la conversion",
       "layoutLabel": "Mise en page",
-      "layoutDescription": "« Fidèle » reproduit la page à l'identique. « Texte fluide » reconstruit un document réécrivable, sans garantir les positions.",
+      "layoutDescription": "« Fidèle » conserve les dimensions et positions, une page par page source ; certains textes pivotés ou effets restent non éditables dans l’image de fond. « Texte fluide » privilégie la réécriture, sans garantir les positions.",
       "layoutFixed": "Fidèle à la page (recommandé)",
       "layoutFlow": "Texte fluide, réécrivable"
     },
@@ -4759,7 +4767,7 @@
       "toastSuccess": "Présentation convertie",
       "toastError": "Échec de la conversion",
       "layoutLabel": "Mise en page",
-      "layoutDescription": "« Fidèle » reproduit chaque diapositive à l'identique. « Texte fluide » reconstruit une présentation réécrivable, sans garantir les positions.",
+      "layoutDescription": "« Fidèle » conserve dimensions et positions, une diapositive par page source ; certains contenus restent dans l’image de fond. « Texte fluide » privilégie la réécriture, sans garantir les positions.",
       "layoutFixed": "Fidèle à la diapositive (recommandé)",
       "layoutFlow": "Texte fluide, réécrivable"
     },

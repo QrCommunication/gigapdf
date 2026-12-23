@@ -1,11 +1,9 @@
 /**
- * `convertPdfToOfficeWithLayout` — the layout choice and its fallback.
+ * `convertPdfToOfficeWithLayout` — the explicit layout choice.
  *
- * A PDF is a fixed-layout document, so the default export must keep the page
- * geometry (measured on real files, the flowing export keeps 1.5 % to 36 % of
- * the words in place). The fixed exporter is a newer engine capability: when the
- * engine does not expose it for the requested format, the call must fall back to
- * the flowing export and SAY so, rather than fail or silently lie.
+ * A PDF is a fixed-layout document, so the fixed export must keep the page
+ * geometry. If the engine cannot provide that exporter, the call refuses the
+ * request rather than silently returning a flowing document.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -84,6 +82,20 @@ describe('convertPdfToOfficeWithLayout', () => {
       convertPdfToOfficeWithLayout(new Uint8Array([1, 2, 3, 4]), 'docx', 'fixed'),
     ).rejects.toBeInstanceOf(OfficeConversionError);
   });
+
+  it.each(['docx', 'pptx', 'odt', 'odp'] as const)(
+    'produces a real fixed-layout %s package with the installed SDK',
+    async (target) => {
+      const result = await convertPdfToOfficeWithLayout(
+        fixture('simple-text.pdf'),
+        target,
+        'fixed',
+      );
+      expect(isZip(result.bytes), target).toBe(true);
+      expect(result.bytes.length, target).toBeGreaterThan(0);
+      expect(result.layout).toBe('fixed');
+    },
+  );
 
   it('produces a package for every document target', async () => {
     for (const target of ['docx', 'pptx', 'odt', 'odp'] as const) {

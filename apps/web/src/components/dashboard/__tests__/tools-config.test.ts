@@ -191,6 +191,23 @@ describe("choix de mise en page des exports PDF → Office", () => {
     }
   });
 
+  it("décrit la limite du mode fixe sans promettre une édition parfaitement identique", () => {
+    for (const tool of TOOLS) {
+      const namespace = getToolConfig(tool).namespace;
+      for (const locale of ["fr", "en"] as const) {
+        const messages = namespace
+          .split(".")
+          .reduce<unknown>(
+            (node, part) => (node as Record<string, unknown>)?.[part],
+            loadMessages(locale),
+          ) as Record<string, string>;
+        const description = messages.layoutDescription ?? "";
+        expect(description, `${tool}/${locale}`).not.toMatch(/à l'identique|exactly/i);
+        expect(description, `${tool}/${locale}`).toMatch(/image de fond|background (picture|image)/i);
+      }
+    }
+  });
+
   it("chaque libellé existe en français et en anglais", () => {
     const fr = loadMessages("fr");
     const en = loadMessages("en");

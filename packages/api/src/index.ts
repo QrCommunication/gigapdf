@@ -31,6 +31,7 @@ export {
   billingService,
   webhookService,
   pdfService,
+  parseUncoveredGlyphsHeader,
 } from "./services";
 export type {
   DocumentLayersData,
@@ -54,6 +55,7 @@ export type {
   FormFieldsResult,
   ElementOperationOptions,
   ConvertOptions,
+  ConvertToPdfResult,
   MetadataResult,
   FlattenOptions,
   ApplyElementsOperation,

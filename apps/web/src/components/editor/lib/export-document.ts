@@ -69,10 +69,9 @@ interface ExportableDoc {
   toOds(): Uint8Array;
   toOdp(): Uint8Array;
   /**
-   * Exact-layout exporters. A PDF is a fixed-layout document and the flowing
-   * export drops its geometry (measured on real files: 1.5 % to 36 % of the
-   * words stay in place), so these are preferred when the engine provides them.
-   * Absent on an older engine — the call then falls back to the flowing export.
+   * Fixed-layout exporters. A PDF is a fixed-layout document and the flowing
+   * export drops its geometry, so a fixed request fails when the corresponding
+   * method is unavailable instead of silently returning a flowing document.
    */
   toDocxFixed?(): Uint8Array;
   toPptxFixed?(): Uint8Array;
@@ -105,25 +104,41 @@ function serialise(
 ): BlobPart {
   switch (format) {
     case "docx":
-      return freshCopy(
-        layout === "fixed" && doc.toDocxFixed ? doc.toDocxFixed() : doc.toDocx(),
-      );
+      if (layout === "fixed") {
+        if (!doc.toDocxFixed) {
+          throw new Error("Fixed layout export for docx is not available in this engine");
+        }
+        return freshCopy(doc.toDocxFixed());
+      }
+      return freshCopy(doc.toDocx());
     case "xlsx":
       return freshCopy(doc.toXlsx());
     case "pptx":
-      return freshCopy(
-        layout === "fixed" && doc.toPptxFixed ? doc.toPptxFixed() : doc.toPptx(),
-      );
+      if (layout === "fixed") {
+        if (!doc.toPptxFixed) {
+          throw new Error("Fixed layout export for pptx is not available in this engine");
+        }
+        return freshCopy(doc.toPptxFixed());
+      }
+      return freshCopy(doc.toPptx());
     case "odt":
-      return freshCopy(
-        layout === "fixed" && doc.toOdtFixed ? doc.toOdtFixed() : doc.toOdt(),
-      );
+      if (layout === "fixed") {
+        if (!doc.toOdtFixed) {
+          throw new Error("Fixed layout export for odt is not available in this engine");
+        }
+        return freshCopy(doc.toOdtFixed());
+      }
+      return freshCopy(doc.toOdt());
     case "ods":
       return freshCopy(doc.toOds());
     case "odp":
-      return freshCopy(
-        layout === "fixed" && doc.toOdpFixed ? doc.toOdpFixed() : doc.toOdp(),
-      );
+      if (layout === "fixed") {
+        if (!doc.toOdpFixed) {
+          throw new Error("Fixed layout export for odp is not available in this engine");
+        }
+        return freshCopy(doc.toOdpFixed());
+      }
+      return freshCopy(doc.toOdp());
     case "html":
       return doc.toHtml();
     case "rtf":

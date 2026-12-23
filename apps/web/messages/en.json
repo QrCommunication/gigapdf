@@ -1801,6 +1801,10 @@
       "exportCsv": "CSV (.csv)",
       "exportEpub": "EPUB (.epub)",
       "exportPdf": "PDF (.pdf)",
+      "exportLayoutFixed": "Fixed layout (recommended)",
+      "exportLayoutFlow": "Flowing text (positions not guaranteed)",
+      "exportFixedLimitation": "In fixed mode, some rotated text or effects remain non-editable in the background image.",
+      "exportOtherGroup": "Other formats (no fixed layout)",
       "exportSuccess": "Export successful",
       "exportError": "Export failed"
     },
@@ -2802,6 +2806,8 @@
       },
       "cancel": "Cancel",
       "converting": "Converting…",
+      "glyphWarningTitle": "Characters not rendered",
+      "glyphWarningDescription": "No available font covers: {glyphs}. The downloaded PDF may contain missing text.",
       "errors": {
         "htmlRequired": "Please paste some HTML content to convert.",
         "urlRequired": "Please enter a URL to convert.",
@@ -4684,6 +4690,8 @@
       "actionButton": "Convert to PDF",
       "toastSuccess": "PDF generated",
       "toastError": "Conversion failed",
+      "glyphWarningTitle": "Characters not rendered",
+      "glyphWarningDescription": "No available font covers: {glyphs}. The downloaded PDF may contain missing text.",
       "inputLabel": "HTML code",
       "inputPlaceholder": "<!DOCTYPE html>\n<html>\n  <body>\n    <h1>Hello</h1>\n  </body>\n</html>",
       "inputDescription": "CSS grid and flexbox, RTL, gradients and dashed borders are supported.",
@@ -4707,7 +4715,7 @@
       "toastSuccess": "Document converted",
       "toastError": "Conversion failed",
       "layoutLabel": "Layout",
-      "layoutDescription": "“Faithful” reproduces the page exactly. “Flowing text” rebuilds a re-writable document without guaranteeing positions.",
+      "layoutDescription": "“Faithful” preserves dimensions and positions, one page per source page; some rotated text or effects remain non-editable in the background picture. “Flowing text” favours rewriting without guaranteeing positions.",
       "layoutFixed": "Faithful to the page (recommended)",
       "layoutFlow": "Flowing text, re-writable"
     },
@@ -4727,7 +4735,7 @@
       "toastSuccess": "Document converted",
       "toastError": "Conversion failed",
       "layoutLabel": "Layout",
-      "layoutDescription": "“Faithful” reproduces every slide exactly. “Flowing text” rebuilds a re-writable presentation without guaranteeing positions.",
+      "layoutDescription": "“Faithful” preserves dimensions and positions, one slide per source page; some content remains in the background picture. “Flowing text” favours rewriting without guaranteeing positions.",
       "layoutFixed": "Faithful to the slide (recommended)",
       "layoutFlow": "Flowing text, re-writable"
     },
@@ -4739,7 +4747,7 @@
       "toastSuccess": "Document converted",
       "toastError": "Conversion failed",
       "layoutLabel": "Layout",
-      "layoutDescription": "“Faithful” reproduces the page exactly. “Flowing text” rebuilds a re-writable document without guaranteeing positions.",
+      "layoutDescription": "“Faithful” preserves dimensions and positions, one page per source page; some rotated text or effects remain non-editable in the background picture. “Flowing text” favours rewriting without guaranteeing positions.",
       "layoutFixed": "Faithful to the page (recommended)",
       "layoutFlow": "Flowing text, re-writable"
     },
@@ -4759,7 +4767,7 @@
       "toastSuccess": "Presentation converted",
       "toastError": "Conversion failed",
       "layoutLabel": "Layout",
-      "layoutDescription": "“Faithful” reproduces every slide exactly. “Flowing text” rebuilds a re-writable presentation without guaranteeing positions.",
+      "layoutDescription": "“Faithful” preserves dimensions and positions, one slide per source page; some content remains in the background picture. “Flowing text” favours rewriting without guaranteeing positions.",
       "layoutFixed": "Faithful to the slide (recommended)",
       "layoutFlow": "Flowing text, re-writable"
     },

@@ -315,6 +315,17 @@ async function renderHtml(
 
 // ── public API ────────────────────────────────────────────────────────────────
 
+/** Read the engine's uncovered-code-point diagnostic from the produced PDF /Info. */
+export async function readHtmlUncoveredGlyphs(pdf: Uint8Array): Promise<string> {
+  const giga = await getEngine();
+  const doc = giga.open(pdf);
+  try {
+    return doc.getMetadata('GigaPDFUncoveredGlyphs').trim();
+  } finally {
+    doc.close();
+  }
+}
+
 /**
  * Renders an HTML string to a PDF buffer using the in-house engine. External
  * `<img>`/font references are fetched host-side through the SSRF baseline guard.

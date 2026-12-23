@@ -163,7 +163,7 @@ describe("exportDocumentAs", () => {
   for (const { format, method } of cases) {
     it(`dispatches ${format} to doc.${method}() and returns a Blob with the right MIME`, async () => {
       const { doc, calls } = makeFakeDoc();
-      const blob = await exportDocumentAs(BYTES, format, fakeLoader(doc));
+      const blob = await exportDocumentAs(BYTES, format, fakeLoader(doc), "flow");
       expect(calls.method).toBe(method);
       expect(blob).toBeInstanceOf(Blob);
       expect(blob.type).toBe(EXPORT_FORMATS[format].contentType);
@@ -176,7 +176,7 @@ describe("exportDocumentAs", () => {
     doc.toDocx = () => {
       throw new Error("boom");
     };
-    await expect(exportDocumentAs(BYTES, "docx", fakeLoader(doc))).rejects.toThrow(
+    await expect(exportDocumentAs(BYTES, "docx", fakeLoader(doc), "flow")).rejects.toThrow(
       /boom/,
     );
     expect(calls.closed).toBe(1);
@@ -194,7 +194,7 @@ describe("exportDocumentAs", () => {
 /**
  * Un PDF est un document à mise en page fixe : l'export « fidèle » est le
  * défaut, et l'export fluide reste accessible explicitement. Un moteur
- * antérieur n'expose pas les exports fixes — le repli doit être silencieux.
+ * antérieur n'expose pas les exports fixes — la demande fixe échoue explicitement.
  */
 describe("exportDocumentAs — mise en page", () => {
   it("préfère l'export fidèle quand le moteur l'expose", async () => {
@@ -211,10 +211,13 @@ describe("exportDocumentAs — mise en page", () => {
     expect(blob.type).toBe(EXPORT_FORMATS.docx.contentType);
   });
 
-  it("retombe sur l'export fluide quand le moteur n'a pas d'export fixe", async () => {
+  it("refuse l'export fixe indisponible au lieu de servir silencieusement du texte fluide", async () => {
     const { doc, calls } = makeFakeDoc();
-    await exportDocumentAs(BYTES, "docx", fakeLoader(doc));
-    expect(calls.method).toBe("toDocx");
+    await expect(exportDocumentAs(BYTES, "docx", fakeLoader(doc))).rejects.toThrow(
+      /fixed layout.*docx.*not available/i,
+    );
+    expect(calls.method).toBe("");
+    expect(calls.closed).toBe(1);
   });
 
   it("respecte une demande explicite de mise en page fluide", async () => {
@@ -249,7 +252,7 @@ describe("exportDocumentAs — mise en page", () => {
       expect(calls.method, format).toBe(fixed);
 
       const flowingDoc = makeFakeDoc();
-      await exportDocumentAs(BYTES, format, fakeLoader(flowingDoc.doc));
+      await exportDocumentAs(BYTES, format, fakeLoader(flowingDoc.doc), "flow");
       expect(flowingDoc.calls.method, format).toBe(flowing);
     }
   });

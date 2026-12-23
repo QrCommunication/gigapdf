@@ -61,6 +61,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   // Aliased: the lucide `Sheet` icon above already owns the bare name.
   Sheet as UiSheet,
@@ -192,7 +195,11 @@ import {
   type AddPagePosition,
   type PageFormatPoints,
 } from "@/components/editor/lib/page-formats";
-import { exportDocumentAs, exportFilename } from "@/components/editor/lib/export-document";
+import {
+  exportDocumentAs,
+  exportFilename,
+  type ExportLayout,
+} from "@/components/editor/lib/export-document";
 import { exportPagesAsImages } from "@/components/editor/lib/export-pages-as-images";
 import { extractDocumentBlocks } from "@/components/editor/lib/extract-text";
 import { extractDocumentText } from "@/components/editor/lib/extract-text";
@@ -297,17 +304,22 @@ const OCR_INDEX_WINDOW_SIZE = 20;
 
 // Universal export menu (#84): the editable formats the GigaPDF SDK lowers the
 // current document into, with their menu icon + i18n key (under `editor.office`).
-const SDK_EXPORT_ITEMS: ReadonlyArray<{
+interface SdkExportItem {
   format: ExportFormat;
   icon: LucideIcon;
   labelKey: string;
-}> = [
+}
+
+const SDK_LAYOUT_EXPORT_ITEMS: ReadonlyArray<SdkExportItem> = [
   { format: "docx", icon: FileText, labelKey: "office.exportWordEditable" },
   { format: "odt", icon: FileText, labelKey: "office.exportOdt" },
-  { format: "xlsx", icon: Sheet, labelKey: "office.exportExcelEditable" },
-  { format: "ods", icon: Sheet, labelKey: "office.exportOds" },
   { format: "pptx", icon: Presentation, labelKey: "office.exportPowerPointEditable" },
   { format: "odp", icon: Presentation, labelKey: "office.exportOdp" },
+];
+
+const SDK_REFLOW_EXPORT_ITEMS: ReadonlyArray<SdkExportItem> = [
+  { format: "xlsx", icon: Sheet, labelKey: "office.exportExcelEditable" },
+  { format: "ods", icon: Sheet, labelKey: "office.exportOds" },
   { format: "html", icon: FileCode, labelKey: "office.exportHtmlEditable" },
   { format: "rtf", icon: FileType, labelKey: "office.exportRtf" },
   { format: "markdown", icon: Hash, labelKey: "office.exportMarkdown" },
@@ -2680,13 +2692,13 @@ export default function EditorPage() {
   // of truth (cf. pdf-libraries rule) — so the result reflects unsaved edits
   // without a server round-trip. Read-only: never touches the scene graph.
   const handleExportModel = useCallback(
-    async (format: ExportFormat) => {
+    async (format: ExportFormat, layout: ExportLayout) => {
       const file = currentPdfFileRef.current;
       if (!file || exportingModelFormat) return;
       setExportingModelFormat(format);
       try {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const blob = await exportDocumentAs(bytes, format);
+        const blob = await exportDocumentAs(bytes, format, undefined, layout);
         downloadBlob(blob, exportFilename(name || file.name, format));
         toast({
           title: t("office.exportSuccess"),
@@ -5945,11 +5957,46 @@ export default function EditorPage() {
               {/* Universal export (#84): lower the current document into any
                   editable format via the GigaPDF SDK, entirely client-side. */}
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>{t("office.exportEditableGroup")}</DropdownMenuLabel>
-              {SDK_EXPORT_ITEMS.map(({ format, icon: Icon, labelKey }) => (
+              <DropdownMenuLabel className="max-w-72 whitespace-normal">
+                <span className="block">{t("office.exportEditableGroup")}</span>
+                <span className="text-muted-foreground mt-1 block text-xs font-normal">
+                  {t("office.exportFixedLimitation")}
+                </span>
+              </DropdownMenuLabel>
+              {SDK_LAYOUT_EXPORT_ITEMS.map(({ format, icon: Icon, labelKey }) => (
+                <DropdownMenuSub key={format}>
+                  <DropdownMenuSubTrigger
+                    disabled={!currentPdfFile || exportingModelFormat !== null}
+                  >
+                    {exportingModelFormat === format ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Icon className="mr-2 h-4 w-4" />
+                    )}
+                    <span>{t(labelKey)}</span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem
+                      onClick={() => handleExportModel(format, "fixed")}
+                      disabled={!currentPdfFile || exportingModelFormat !== null}
+                    >
+                      {t("office.exportLayoutFixed")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => handleExportModel(format, "flow")}
+                      disabled={!currentPdfFile || exportingModelFormat !== null}
+                    >
+                      {t("office.exportLayoutFlow")}
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("office.exportOtherGroup")}</DropdownMenuLabel>
+              {SDK_REFLOW_EXPORT_ITEMS.map(({ format, icon: Icon, labelKey }) => (
                 <DropdownMenuItem
                   key={format}
-                  onClick={() => handleExportModel(format)}
+                  onClick={() => handleExportModel(format, "flow")}
                   disabled={!currentPdfFile || exportingModelFormat !== null}
                 >
                   {exportingModelFormat === format ? (

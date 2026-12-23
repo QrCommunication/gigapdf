@@ -1,4 +1,4 @@
-export { htmlToPDF, urlToPDF, urlToPDFSafe, type ConvertOptions, type UrlToPDFSafeOptions } from './html-to-pdf';
+export { htmlToPDF, urlToPDF, urlToPDFSafe, readHtmlUncoveredGlyphs, type ConvertOptions, type UrlToPDFSafeOptions } from './html-to-pdf';
 export * from './office-headless';
 export * from './pdf-to-xlsx';
 export { imageToPdf } from './image-to-pdf';

@@ -400,8 +400,7 @@ export async function POST(request: NextRequest): Promise<Response> {
       'Content-Length': String(outputBytes.byteLength),
       // Prevent caches from storing the binary — each export is on-demand
       'Cache-Control': 'no-store',
-      // Which layout was really applied — `flow` when a fixed export was asked
-      // for but the engine does not provide one for this format.
+      // The layout actually applied; fixed requests fail earlier when unavailable.
       'X-Office-Layout': appliedLayout,
     },
   });

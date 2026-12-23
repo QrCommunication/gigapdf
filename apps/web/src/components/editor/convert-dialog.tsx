@@ -89,6 +89,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     left: "10",
   });
   const [error, setError] = useState<string | null>(null);
+  const [uncoveredGlyphs, setUncoveredGlyphs] = useState<string[]>([]);
 
   const { mutateAsync: convertToPdf, isPending } = useConvertToPdf();
 
@@ -104,8 +105,23 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     []
   );
 
+  const handleClose = useCallback(() => {
+    if (isPending) return;
+    setMode("html");
+    setHtmlContent("");
+    setUrlInput("");
+    setOutputName("converted.pdf");
+    setPageFormat("A4");
+    setOrientation("portrait");
+    setMargins({ top: "10", right: "10", bottom: "10", left: "10" });
+    setError(null);
+    setUncoveredGlyphs([]);
+    onClose();
+  }, [isPending, onClose]);
+
   const handleConvert = useCallback(async () => {
     setError(null);
+    setUncoveredGlyphs([]);
 
     if (mode === "html" && !htmlContent.trim()) {
       setError(t("errors.htmlRequired"));
@@ -127,7 +143,7 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     }
 
     try {
-      const blob = await convertToPdf({
+      const { blob, uncoveredGlyphs: missing } = await convertToPdf({
         ...(mode === "html" ? { html: htmlContent } : { url: urlInput.trim() }),
         format: pageFormat,
         landscape: orientation === "landscape",
@@ -136,25 +152,27 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
       });
 
       downloadBlob(blob, outputName.trim() || "converted.pdf");
-      handleClose();
+      if (missing.length > 0) {
+        setUncoveredGlyphs(missing);
+      } else {
+        handleClose();
+      }
     } catch (err) {
       clientLogger.error("[ConvertDialog] conversion failed:", err);
       setError(err instanceof Error ? err.message : t("errors.conversionFailed"));
     }
-  }, [mode, htmlContent, urlInput, outputName, pageFormat, orientation, margins, convertToPdf, t]);
-
-  const handleClose = useCallback(() => {
-    if (isPending) return;
-    setMode("html");
-    setHtmlContent("");
-    setUrlInput("");
-    setOutputName("converted.pdf");
-    setPageFormat("A4");
-    setOrientation("portrait");
-    setMargins({ top: "10", right: "10", bottom: "10", left: "10" });
-    setError(null);
-    onClose();
-  }, [isPending, onClose]);
+  }, [
+    mode,
+    htmlContent,
+    urlInput,
+    outputName,
+    pageFormat,
+    orientation,
+    margins,
+    convertToPdf,
+    t,
+    handleClose,
+  ]);
 
   const dialogRef = useModalDialog(isOpen, handleClose);
 
@@ -384,6 +402,25 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                 </div>
               </div>
             </div>
+
+            {uncoveredGlyphs.length > 0 && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5"
+              >
+                <AlertCircle size={16} className="mt-0.5 shrink-0 text-amber-600" />
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                    {t("glyphWarningTitle")}
+                  </p>
+                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                    {t("glyphWarningDescription", {
+                      glyphs: uncoveredGlyphs.join(" "),
+                    })}
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Error message */}
             {error && (

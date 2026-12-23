@@ -28,6 +28,7 @@ const h = vi.hoisted(() => {
   const emptyArray: never[] = [];
   return {
     toastMock: vi.fn(),
+    exportDocumentMock: vi.fn(),
     indexOcrBlocksMock: vi.fn(),
     retryPageHydrationMock: vi.fn(),
     // Mocks auto-OCR contrôlables : par défaut service indisponible (pas
@@ -271,6 +272,9 @@ vi.mock("@giga-pdf/ui", () => ({
   DropdownMenuItem: ({ children, ...rest }: any) => <div {...rest}>{children}</div>,
   DropdownMenuLabel: ({ children }: any) => <div>{children}</div>,
   DropdownMenuSeparator: () => <hr />,
+  DropdownMenuSub: ({ children }: any) => <>{children}</>,
+  DropdownMenuSubContent: ({ children }: any) => <div>{children}</div>,
+  DropdownMenuSubTrigger: ({ children, ...rest }: any) => <div {...rest}>{children}</div>,
   Sheet: ({ children }: any) => <>{children}</>,
   SheetContent: () => null,
   SheetTitle: ({ children }: any) => <>{children}</>,
@@ -338,7 +342,7 @@ vi.mock("@/components/editor/signature-capture-dialog", () => ({
 // Libs aux imports lourds (moteur WASM via @giga-pdf/canvas, pdfjs…) ou sans
 // rapport avec le flux OCR — remplacées par des stubs inertes.
 vi.mock("@/components/editor/lib/export-document", () => ({
-  exportDocumentAs: vi.fn(),
+  exportDocumentAs: h.exportDocumentMock,
   exportFilename: () => "doc.pdf",
 }));
 vi.mock("@/components/editor/lib/export-pages-as-images", () => ({
@@ -437,6 +441,8 @@ const progressText =
 
 beforeEach(() => {
   h.toastMock.mockReset();
+  h.exportDocumentMock.mockReset();
+  h.exportDocumentMock.mockResolvedValue(new Blob(["office"]));
   h.indexOcrBlocksMock.mockReset();
   h.retryPageHydrationMock.mockReset();
   h.ocrAvailable.mockReset();
@@ -454,6 +460,39 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+});
+
+describe("EditorPage — choix de mise en page des exports éditables", () => {
+  it("expose le fixe et le fluide pour DOCX/ODT/PPTX/ODP et transmet le choix au SDK", async () => {
+    setPages(1);
+    render(<EditorPage />);
+
+    const fixedChoices = screen.getAllByText("office.exportLayoutFixed");
+    const flowingChoices = screen.getAllByText("office.exportLayoutFlow");
+    expect(fixedChoices).toHaveLength(4);
+    expect(flowingChoices).toHaveLength(4);
+    expect(screen.getByText("office.exportFixedLimitation")).toBeInTheDocument();
+
+    fireEvent.click(fixedChoices[0]!);
+    await waitFor(() => {
+      expect(h.exportDocumentMock).toHaveBeenCalledWith(
+        expect.any(Uint8Array),
+        "docx",
+        undefined,
+        "fixed",
+      );
+    });
+
+    fireEvent.click(flowingChoices[2]!);
+    await waitFor(() => {
+      expect(h.exportDocumentMock).toHaveBeenCalledWith(
+        expect.any(Uint8Array),
+        "pptx",
+        undefined,
+        "flow",
+      );
+    });
+  });
 });
 
 describe("EditorPage — récupération de l'hydratation paresseuse", () => {

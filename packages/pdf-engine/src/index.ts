@@ -230,7 +230,7 @@ export { renderPage, renderThumbnail, renderAllThumbnails } from './preview';
 export type { RenderOptions, ThumbnailOptions, PreviewFormat } from './preview';
 
 // Convert
-export { htmlToPDF, urlToPDFSafe } from './convert';
+export { htmlToPDF, urlToPDFSafe, readHtmlUncoveredGlyphs } from './convert';
 export type { ConvertOptions, UrlToPDFSafeOptions } from './convert';
 
 // Image / text / RTF → PDF + universal merge (heterogeneous files → one PDF)

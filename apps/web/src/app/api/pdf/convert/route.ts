@@ -21,7 +21,8 @@
  *   outputFilename?:     string          (default: "converted.pdf")
  * }
  *
- * Returns the generated PDF as application/pdf binary.
+ * Returns the generated PDF as application/pdf binary. When the engine reports
+ * uncovered characters, `X-GigaPDF-Uncovered-Glyphs` carries their U+ code points.
  *
  * Security:
  *   - SSRF prevention: DNS pre-flight + per-fetch request guard (page, redirect
@@ -32,7 +33,7 @@
  */
 
 import { NextResponse } from "next/server";
-import { htmlToPDF, urlToPDFSafe } from "@giga-pdf/pdf-engine";
+import { htmlToPDF, readHtmlUncoveredGlyphs, urlToPDFSafe } from "@giga-pdf/pdf-engine";
 import type { ConvertOptions } from "@giga-pdf/pdf-engine";
 import {
   validateUrlForPdfConversion,
@@ -163,12 +164,17 @@ export async function POST(request: Request): Promise<Response> {
       pdfBuffer = await urlToPDFSafe(url, safeOptions);
     }
 
+    const uncoveredGlyphs = await readHtmlUncoveredGlyphs(pdfBuffer);
+
     return new Response(new Uint8Array(pdfBuffer), {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": sanitizeContentDisposition(outputFilename),
         "Content-Length": String(pdfBuffer.byteLength),
+        ...(uncoveredGlyphs
+          ? { "X-GigaPDF-Uncovered-Glyphs": uncoveredGlyphs }
+          : {}),
       },
     });
   } catch (error: unknown) {

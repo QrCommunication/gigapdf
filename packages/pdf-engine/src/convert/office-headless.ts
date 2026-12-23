@@ -108,9 +108,8 @@ export interface OfficeExportResult {
 }
 
 /**
- * Les exports à mise en page fixe du moteur (`toDocxFixed`, …). Absents d'un
- * moteur antérieur : l'appelant retombe alors sur l'export fluide plutôt que
- * d'échouer.
+ * Les exports à mise en page fixe du moteur (`toDocxFixed`, …). Leur absence sur
+ * un moteur antérieur fait échouer une demande fixe, sans repli sur du fluide.
  */
 interface FixedCapableDoc {
   toDocxFixed?: () => Uint8Array;

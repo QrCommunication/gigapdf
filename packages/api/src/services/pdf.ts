@@ -208,6 +208,23 @@ interface ConvertOptions {
   margin?: string;
 }
 
+export interface ConvertToPdfResult {
+  blob: Blob;
+  uncoveredGlyphs: string[];
+}
+
+export function parseUncoveredGlyphsHeader(header: string | null): string[] {
+  if (!header) return [];
+  const glyphs = new Set<string>();
+  for (const token of header.trim().split(/\s+/)) {
+    const match = /^U\+([\dA-F]{4,6})$/i.exec(token);
+    if (!match) continue;
+    const codePoint = Number.parseInt(match[1]!, 16);
+    if (codePoint <= 0x10ffff) glyphs.add(String.fromCodePoint(codePoint));
+  }
+  return [...glyphs];
+}
+
 /**
  * Metadata result
  */
@@ -910,7 +927,7 @@ export const pdfService = {
   /**
    * Convert HTML to PDF
    */
-  convertToPdf: async (options: ConvertOptions): Promise<Blob> => {
+  convertToPdf: async (options: ConvertOptions): Promise<ConvertToPdfResult> => {
     const form = new FormData();
 
     if (options.html) form.append('html', options.html);
@@ -926,7 +943,12 @@ export const pdfService = {
       body: form,
     });
 
-    return handleBlobResponse(response);
+    return {
+      blob: await handleBlobResponse(response),
+      uncoveredGlyphs: parseUncoveredGlyphsHeader(
+        response.headers.get('X-GigaPDF-Uncovered-Glyphs'),
+      ),
+    };
   },
 
   /**
