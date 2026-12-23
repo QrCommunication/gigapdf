@@ -4,8 +4,8 @@
  * Mirrors the text {@link addWatermark} flow but stamps a raster image instead
  * of Helvetica text. The engine (`engine.addImageWatermark`) decodes the image
  * once — PNG, JPEG, WebP, GIF or AVIF — embeds it a single time and references
- * it on every target page, then the result is optimised through
- * `optimizeAndSave` like every other flow.
+ * it on every target page, then the stamped document is serialised once with
+ * `saveCompressed()`.
  *
  * Anchors cover the 90% case (centre + four corners); `tile` repeats the image
  * across the whole page (using `offsetX`/`offsetY` as the gaps). No font
@@ -13,7 +13,6 @@
  */
 
 import { getEngine } from '../wasm';
-import { optimizeAndSave } from './optimize-save';
 import { engineLogger } from '../utils/logger';
 
 export type ImageWatermarkAnchor =
@@ -90,18 +89,20 @@ export async function addImageWatermark(
       throw new Error('addImageWatermark: the image could not be decoded.');
     }
 
-    const stampedBytes = doc.save();
-    const optimised = await optimizeAndSave(stampedBytes);
+    // Single serialization pass — see `addWatermark`: `saveCompressed()` on the
+    // stamped document is byte-identical to the old `save()` + `optimizeAndSave()`
+    // round-trip, without the extra parse and without swallowing a failure.
+    const bytes = doc.saveCompressed();
 
     engineLogger.info('imageWatermark: applied', {
       anchor: options.anchor ?? 'center',
       tile: options.tile ?? false,
-      optimisedBytes: optimised.bytes.byteLength,
+      outputBytes: bytes.byteLength,
     });
 
     return {
-      bytes: optimised.bytes,
-      outputBytes: optimised.bytes.byteLength,
+      bytes,
+      outputBytes: bytes.byteLength,
     };
   } finally {
     doc.close();

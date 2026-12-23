@@ -14,6 +14,10 @@
  *
  * Linearization (fast web view) is not performed by the engine; the
  * `linearize` option is kept for signature compatibility but ignored.
+ *
+ * No internal caller since the watermark flows serialise their stamped document
+ * in a single pass (`doc.saveCompressed()`); it stays exported for hosts that
+ * need to re-compress bytes they did not produce themselves.
  */
 
 import { getEngine } from '../wasm';

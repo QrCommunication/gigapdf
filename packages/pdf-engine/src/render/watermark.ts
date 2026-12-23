@@ -1,15 +1,14 @@
 /**
  * Watermark stamping on every page (or a selected subset), via the
  * zero-dependency WASM engine. `engine` draws rotated standard-Helvetica text
- * with opacity (`addWatermark`) — no font embedding, no third-party libraries — and the
- * output is then optimised through `optimizeAndSave` like every other flow.
+ * with opacity (`addWatermark`) — no font embedding, no third-party libraries —
+ * and the stamped document is serialised once with `saveCompressed()`.
  *
  * Position presets cover the 90% case (centre diagonal, corners, horizontal
  * banner). A fully-custom position (x, y, rotation) is also available.
  */
 
 import { getEngine } from '../wasm';
-import { optimizeAndSave } from './optimize-save';
 import { engineLogger } from '../utils/logger';
 
 export type WatermarkPosition =
@@ -153,19 +152,23 @@ export async function addWatermark(
       stamped++;
     }
 
-    const stampedBytes = doc.save();
-    const optimised = await optimizeAndSave(stampedBytes);
+    // Single serialization pass: `saveCompressed()` Flate-compresses every
+    // uncompressed stream of the stamped document. This used to be
+    // `doc.save()` + `optimizeAndSave()`, which re-opened the plain bytes only
+    // to call `saveCompressed()` — byte-identical output for one extra parse,
+    // and a swallowed failure (the helper returned the uncompressed input).
+    const bytes = doc.saveCompressed();
 
     engineLogger.info('watermark: applied', {
       pagesStamped: stamped,
       position,
-      optimisedBytes: optimised.bytes.byteLength,
+      outputBytes: bytes.byteLength,
     });
 
     return {
-      bytes: optimised.bytes,
+      bytes,
       pagesStamped: stamped,
-      outputBytes: optimised.bytes.byteLength,
+      outputBytes: bytes.byteLength,
     };
   } finally {
     doc.close();
