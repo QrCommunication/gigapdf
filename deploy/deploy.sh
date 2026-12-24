@@ -15,7 +15,7 @@
 #   5. Prisma generate
 #   6. Build Next.js apps (web + admin)
 #   7. Copy static → standalone
-#   8. Snapshot build artefacts (rollback support)
+#   8. Snapshot build artefacts to S3 (rollback support)
 #   9. Alembic migrations
 #  10. Install/update systemd units
 #  11. Fetch OCR engine (idempotent)
@@ -37,7 +37,7 @@ set -euo pipefail
 APP_DIR="${GIGAPDF_APP_DIR:-$HOME/giga-pdf.com}"
 ENV_FILE="$APP_DIR/.env"
 LOG_DIR="/var/log/gigapdf"
-SNAPSHOT_BASE="$APP_DIR/.deploy-snapshots"
+SNAPSHOT_BASE="${SNAPSHOT_TEMP_DIR:-$APP_DIR/.deploy-snapshots}"
 DEPLOY_TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 SNAPSHOT_DIR="$SNAPSHOT_BASE/$DEPLOY_TIMESTAMP"
 DEPLOY_USER="$(whoami)"
@@ -168,7 +168,7 @@ sync_standalone web 3000
 sync_standalone admin 3001
 
 # ===========================================================================
-# STEP 8 — Snapshot build artefacts (rollback support)
+# STEP 8 — Snapshot build artefacts to S3 (rollback support)
 # ===========================================================================
 log_step "8/14 Snapshotting build artefacts..."
 mkdir -p "$SNAPSHOT_DIR/apps/web" "$SNAPSHOT_DIR/apps/admin"
@@ -185,11 +185,8 @@ if [ -d "$APP_DIR/packages" ]; then
   done
 fi
 
-ln -sfn "$SNAPSHOT_DIR" "$SNAPSHOT_BASE/latest"
-log_info "Snapshot created. Total: $(ls -1d "$SNAPSHOT_BASE"/[0-9]* 2>/dev/null | wc -l)"
-
-# Prune old snapshots (keep last 5)
-ls -1dt "$SNAPSHOT_BASE"/[0-9]* 2>/dev/null | tail -n +6 | xargs -r rm -rf
+ENV_FILE="$ENV_FILE" "$APP_DIR/scripts/deploy-snapshot.sh" upload "$SNAPSHOT_DIR"
+log_info "Snapshot uploaded to S3 and verified. Local copy removed."
 
 # ===========================================================================
 # STEP 9 — Database migrations (Alembic only — NEVER prisma db push)

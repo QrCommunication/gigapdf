@@ -1,7 +1,7 @@
 #!/bin/bash
 # =============================================================================
 # GigaPDF Rollback Script
-# Reverts to the last known-good build snapshot stored in /opt/gigapdf-backup
+# Reverts to the last known-good build snapshot stored on S3
 #
 # Usage:
 #   sudo bash /opt/gigapdf/scripts/rollback.sh
@@ -14,9 +14,12 @@ set -euo pipefail
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-APP_DIR="/opt/gigapdf"
-SNAPSHOT_BASE="/opt/gigapdf-snapshots"
-LOG_FILE="/var/log/gigapdf/rollback.log"
+APP_DIR="${GIGAPDF_APP_DIR:-/opt/gigapdf}"
+SNAPSHOT_BASE="${SNAPSHOT_TEMP_DIR:-$APP_DIR/.deploy-snapshots}"
+LOG_FILE="${LOG_FILE:-/var/log/gigapdf/rollback.log}"
+ENV_FILE="${ENV_FILE:-$APP_DIR/.env}"
+SNAPSHOT_TOOL="${SNAPSHOT_TOOL:-$APP_DIR/scripts/deploy-snapshot.sh}"
+export ENV_FILE
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -36,11 +39,18 @@ mkdir -p "$(dirname "$LOG_FILE")"
 # ---------------------------------------------------------------------------
 
 list_snapshots() {
+    if [ -x "$SNAPSHOT_TOOL" ]; then
+        log_info "Available snapshots on S3:"
+        "$SNAPSHOT_TOOL" list | while IFS= read -r snap; do
+            echo "  $snap"
+        done
+        return 0
+    fi
     if [ ! -d "$SNAPSHOT_BASE" ] || [ -z "$(ls -A "$SNAPSHOT_BASE" 2>/dev/null)" ]; then
         log_warn "No snapshots found in $SNAPSHOT_BASE"
         exit 0
     fi
-    log_info "Available snapshots:"
+    log_info "Available local snapshots:"
     ls -1t "$SNAPSHOT_BASE" | while read -r snap; do
         local marker=""
         if [ -L "$SNAPSHOT_BASE/latest" ] && [ "$(readlink "$SNAPSHOT_BASE/latest")" = "$SNAPSHOT_BASE/$snap" ]; then
@@ -51,10 +61,17 @@ list_snapshots() {
 }
 
 get_latest_snapshot() {
+    if [ -x "$SNAPSHOT_TOOL" ]; then
+        local timestamp
+        timestamp=$("$SNAPSHOT_TOOL" latest)
+        [ -n "$timestamp" ] || return 0
+        mkdir -p "$SNAPSHOT_BASE"
+        "$SNAPSHOT_TOOL" download "$timestamp" "$SNAPSHOT_BASE"
+        return 0
+    fi
     if [ -L "$SNAPSHOT_BASE/latest" ] && [ -d "$SNAPSHOT_BASE/latest" ]; then
         readlink "$SNAPSHOT_BASE/latest"
     else
-        # Fallback: pick most recent directory by name (sorted)
         ls -1dt "$SNAPSHOT_BASE"/[0-9]* 2>/dev/null | head -1 || true
     fi
 }
@@ -161,6 +178,10 @@ done
 
 if [ -n "$POSITIONAL_ARG" ]; then
     TARGET_SNAPSHOT="$SNAPSHOT_BASE/$POSITIONAL_ARG"
+    if [ ! -d "$TARGET_SNAPSHOT" ] && [ -x "$SNAPSHOT_TOOL" ]; then
+        mkdir -p "$SNAPSHOT_BASE"
+        TARGET_SNAPSHOT=$("$SNAPSHOT_TOOL" download "$POSITIONAL_ARG" "$SNAPSHOT_BASE")
+    fi
     if [ ! -d "$TARGET_SNAPSHOT" ]; then
         log_error "Snapshot not found: $TARGET_SNAPSHOT"
         list_snapshots

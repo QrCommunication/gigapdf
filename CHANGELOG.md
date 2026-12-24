@@ -430,6 +430,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   measurer and the painter walk the same per-character candidate chain, and the
   characters no available face carries are listed instead of silently dropped.
 
+### Added
+
+- **A converted document now warns when characters are lost.** When no available
+  font covers a character, the conversion answers with the affected code points
+  and the UI says which characters are missing, instead of silently producing a
+  PDF with holes.
+- **The editor's export menu offers a layout choice.** DOCX, ODT, PPTX and ODP
+  each offer « Mise en page fixe » or « Texte fluide », and a missing fixed-layout
+  path now fails explicitly instead of silently falling back to the flowing one.
+- **HTML conversion can shrink overflowing content to fit the page.** Off by
+  default (the browser's behaviour); when enabled, the scale floor can be lowered
+  from 67 % to 50 % to favour complete content. Measured: text that ended at
+  1006 pt on a 595,28 pt page now fits inside it.
+- **An already-signed PDF can be signed again**, including in PAdES-B-T and LTV:
+  the second signature is an incremental update, and both signatures verify
+  cryptographically (byte range, digest, signature), each covering its own
+  revision.
+
+### Changed
+
+- **Library 0.127.44.** The dossier d'inscription goes from 96,7 % to 98,76 % of
+  matched words; `pitch-deck` DOCX goes from 88,1 % to 100 % of its words;
+  `pitch.xlsx` goes from 102/257 to 254/257 words with a median error of 434 →
+  6,72 pt and now produces 28/28 pages; a Japanese, Chinese, Korean or Arabic
+  document no longer loses its words to missing glyphs; malformed JBIG2, LZW and
+  Office input returns an error instead of aborting the engine; a tagged PDF keeps
+  its structure through page operations; and right-to-left text keeps its visual
+  order.
+
+### Fixed
+
+- **The OCR result types declare `linesSkipped`**, which the OCR services already
+  assigned from the response header — the package's type-check failed without it.
+
 ## [1.28.196] - 2026-12-22
 
 ### Fixed

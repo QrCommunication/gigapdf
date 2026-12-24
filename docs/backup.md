@@ -17,7 +17,11 @@ l'application et un préfixe isolé des documents utilisateurs :
 ```
 s3://gigapdf/backups/postgres/daily/gigapdf_daily_YYYYMMDD_HHMMSS.sql.gz
 s3://gigapdf/backups/postgres/weekly/gigapdf_weekly_YYYYMMDD_HHMMSS.sql.gz
+s3://gigapdf/backups/postgres/manual/<archive-manuelle>
 ```
+
+Les dumps ponctuels réalisés avant une migration sont placés dans `postgres/manual`.
+Ils ne sont pas comptés dans la rétention quotidienne et hebdomadaire.
 
 Le bucket `gigapdf` a son chiffrement par défaut activé. Les dumps SQL ne sont
 pas chiffrés par le script : le chiffrement au repos est assuré par le bucket.

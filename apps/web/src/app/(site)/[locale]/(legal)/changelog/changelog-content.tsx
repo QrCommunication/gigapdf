@@ -15,6 +15,33 @@ interface ChangelogEntry {
 
 const changelog: ChangelogEntry[] = [
   {
+    version: "1.28.231",
+    date: "2026-12-24",
+    type: "patch",
+    changes: [
+      {
+        type: "feature",
+        description:
+          "A converted document now tells you which characters were lost because no font covers them, instead of producing a PDF with holes.",
+      },
+      {
+        type: "feature",
+        description:
+          "The export menu now lets you choose between a fixed layout and flowing text for Word, OpenDocument and PowerPoint exports, and HTML conversion can shrink content that is too wide to fit the page.",
+      },
+      {
+        type: "fix",
+        description:
+          "An already-signed PDF can be signed again, including with a timestamp (PAdES-B-T/LTV): the second signature is an incremental update and both stay valid.",
+      },
+      {
+        type: "improvement",
+        description:
+          "Library 0.127.44: much better fidelity for Office and right-to-left documents, Japanese, Chinese, Korean and Arabic text is no longer lost to missing glyphs, and a tagged PDF keeps its structure through page operations.",
+      },
+    ],
+  },
+  {
     version: "1.28.230",
     date: "2026-12-23",
     type: "patch",

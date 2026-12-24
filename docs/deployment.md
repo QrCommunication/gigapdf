@@ -161,6 +161,29 @@ sleep 5
 systemctl is-active gigapdf-api gigapdf-web gigapdf-admin gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat gigapdf-ocr
 ```
 
+### Snapshots de déploiement
+
+Chaque déploiement archive les artefacts Next.js et les paquets compilés dans
+`s3://gigapdf/backups/deploy-snapshots/<timestamp>.tar.gz`. L'intégrité de
+l'archive est vérifiée avant envoi, puis sa taille est comparée à celle de
+l'objet S3 avant la suppression de la copie locale temporaire. La restauration
+récupère et extrait l'archive complète. La rétention conserve les cinq snapshots
+les plus récents.
+
+```bash
+# Lister les snapshots disponibles
+ENV_FILE=/home/ploi/giga-pdf.com/.env \
+  /home/ploi/giga-pdf.com/scripts/deploy-snapshot.sh list
+
+# Restaurer le dernier snapshot et redémarrer les services
+sudo ENV_FILE=/home/ploi/giga-pdf.com/.env \
+  GIGAPDF_APP_DIR=/home/ploi/giga-pdf.com \
+  /home/ploi/giga-pdf.com/scripts/rollback.sh --non-interactive
+```
+
+`SNAPSHOT_TEMP_DIR` permet de déplacer le répertoire de travail temporaire sur
+un autre volume. `SNAPSHOT_RETENTION` modifie la rétention S3.
+
 ### Mise à jour du moteur OCR natif
 
 Les scripts `deploy/deploy.sh`, `deploy/server-deploy.sh` et
