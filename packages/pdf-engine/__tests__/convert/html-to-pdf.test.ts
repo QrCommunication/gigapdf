@@ -27,6 +27,16 @@ async function firstPageSize(pdf: Buffer): Promise<{ width: number; height: numb
   }
 }
 
+async function firstTextRun(pdf: Buffer) {
+  const giga = await getEngine();
+  const doc = giga.open(new Uint8Array(pdf));
+  try {
+    return doc.textElements(1)[0]!;
+  } finally {
+    doc.close();
+  }
+}
+
 /** A 1×1 transparent PNG — a real, decodable image payload. */
 const PNG_1x1 = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -73,6 +83,23 @@ describe('htmlToPDF — in-house engine', () => {
       customCSS: '.big { font-size: 40px; color: #c00; }',
     });
     expect(isPdf(pdf)).toBe(true);
+  });
+
+  it('keeps browser sizing by default and shrinks overflowing HTML with the selected floor', async () => {
+    const html =
+      '<div style="width:2400px;font-size:32px;white-space:nowrap">' +
+      'OVERFLOW-MARKER-ABCDEFGHIJKLMNOPQRSTUVWXYZ-EXTRA-CONTENT-END</div>';
+    const browser = await firstTextRun(await htmlToPDF(html));
+    const fitted = await firstTextRun(await htmlToPDF(html, { fitToPage: true }));
+    const complete = await firstTextRun(
+      await htmlToPDF(html, { fitToPage: true, fitMinScale: 0.5 }),
+    );
+
+    expect(browser.fontSize).toBeCloseTo(24, 3);
+    expect(fitted.fontSize).toBeCloseTo(16.008, 3);
+    expect(complete.fontSize).toBeCloseTo(12.192, 3);
+    expect(fitted.x + fitted.width).toBeGreaterThan(595.28);
+    expect(complete.x + complete.width).toBeLessThan(595.28);
   });
 
   it('fetches an external image referenced by the document', async () => {

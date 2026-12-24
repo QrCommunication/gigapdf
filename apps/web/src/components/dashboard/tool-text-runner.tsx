@@ -185,18 +185,24 @@ export function ToolTextRunner({ config }: ToolTextRunnerProps) {
           {/* Option fields */}
           {config.fields.length > 0 && (
             <div className="space-y-4">
-              {config.fields.map((field) => (
-                <ToolFieldControl
-                  key={field.name}
-                  field={field}
-                  disabled={running}
-                  value={fieldValues[field.name] ?? ""}
-                  file={null}
-                  onValueChange={setFieldValue}
-                  onFileChange={() => undefined}
-                  t={t}
-                />
-              ))}
+              {config.fields
+                .filter(
+                  (field) =>
+                    !field.visibleWhen ||
+                    fieldValues[field.visibleWhen.field] === field.visibleWhen.value,
+                )
+                .map((field) => (
+                  <ToolFieldControl
+                    key={field.name}
+                    field={field}
+                    disabled={running}
+                    value={fieldValues[field.name] ?? ""}
+                    file={null}
+                    onValueChange={setFieldValue}
+                    onFileChange={() => undefined}
+                    t={t}
+                  />
+                ))}
             </div>
           )}
 

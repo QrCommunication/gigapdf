@@ -2804,6 +2804,11 @@
         "bottom": "Bas",
         "left": "Gauche"
       },
+      "fitToPageLabel": "Réduire le contenu trop large",
+      "fitToPageDescription": "Ajuste le contenu à la largeur de la page. Désactivé par défaut, comme dans le navigateur.",
+      "fitMinScaleLabel": "Niveau de réduction",
+      "fitMinScaleDefault": "Réduction modérée (taille minimale : 67 %)",
+      "fitMinScaleComplete": "Afficher plus de contenu (taille minimale : 50 %)",
       "cancel": "Annuler",
       "converting": "Conversion…",
       "glyphWarningTitle": "Caractères non rendus",
@@ -4705,7 +4710,12 @@
       "marginNone": "Aucune",
       "marginNarrow": "Étroites",
       "marginNormal": "Normales",
-      "marginWide": "Larges"
+      "marginWide": "Larges",
+      "fitToPageLabel": "Réduire le contenu trop large",
+      "fitToPageDescription": "Ajuste le contenu à la largeur de la page. Désactivé par défaut, comme dans le navigateur.",
+      "fitMinScaleLabel": "Niveau de réduction",
+      "fitMinScaleDefault": "Réduction modérée (taille minimale : 67 %)",
+      "fitMinScaleComplete": "Afficher plus de contenu (taille minimale : 50 %)"
     },
     "pdfToWord": {
       "title": "PDF vers Word",

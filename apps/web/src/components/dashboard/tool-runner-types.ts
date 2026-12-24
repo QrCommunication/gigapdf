@@ -133,6 +133,10 @@ export interface ToolField {
   defaultValue?: string;
   /** Options for `select`. */
   options?: ToolSelectOption[];
+  /** JSON coercion for non-string values. */
+  jsonType?: "number";
+  /** Show this field only when another field has the given value. */
+  visibleWhen?: { field: string; value: string };
   /** `slider` bounds (inclusive). */
   min?: number;
   max?: number;

@@ -16,6 +16,19 @@ vi.mock("@giga-pdf/ui", () => ({
   Input: (props: any) => <input {...props} />,
   Label: ({ children, ...props }: any) => <label {...props}>{children}</label>,
   Textarea: (props: any) => <textarea {...props} />,
+  Switch: ({ checked, onCheckedChange, ...props }: any) => (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(event) => onCheckedChange(event.target.checked)}
+      {...props}
+    />
+  ),
+  Select: ({ children }: any) => <div>{children}</div>,
+  SelectTrigger: ({ children, ...props }: any) => <button {...props}>{children}</button>,
+  SelectValue: () => null,
+  SelectContent: ({ children }: any) => <div>{children}</div>,
+  SelectItem: ({ children }: any) => <div>{children}</div>,
   useToast: () => ({ toast: h.toast }),
 }));
 
@@ -23,6 +36,7 @@ vi.mock("../blob-download", () => ({ triggerBlobDownload: h.download }));
 vi.mock("@/lib/client-logger", () => ({ clientLogger: { error: vi.fn() } }));
 
 import { ToolTextRunner } from "../tool-text-runner";
+import { getToolConfig } from "../tools-config";
 
 const config: ToolConfig & { input: ToolTextInput } = {
   id: "html-to-pdf",
@@ -71,5 +85,16 @@ describe("ToolTextRunner — uncovered glyph warning", () => {
       );
     });
     expect(h.download).toHaveBeenCalledOnce();
+  });
+});
+
+describe("ToolTextRunner — options de contenu trop large", () => {
+  it("n’affiche le choix du plancher que lorsque l’ajustement est actif", () => {
+    const fitConfig = getToolConfig("html-to-pdf");
+    render(<ToolTextRunner config={fitConfig as ToolConfig & { input: ToolTextInput }} />);
+
+    expect(screen.queryByLabelText("tools.htmlToPdf.fitMinScaleLabel")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("tools.htmlToPdf.fitToPageLabel"));
+    expect(screen.getByLabelText("tools.htmlToPdf.fitMinScaleLabel")).toBeInTheDocument();
   });
 });

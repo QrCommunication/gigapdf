@@ -60,6 +60,10 @@ export interface ConvertOptions {
   waitForNetworkIdle?: boolean;
   /** Per-resource fetch timeout in milliseconds (default 30 000). */
   timeout?: number;
+  /** Shrink content wider than the page. Defaults to the browser-like `false`. */
+  fitToPage?: boolean;
+  /** Minimum scale when fitting content. Defaults to `2 / 3`; use `0.5` to show more. */
+  fitMinScale?: number;
   /** Extra CSS appended to the document before layout (overrides earlier rules). */
   customCSS?: string;
   /** Extra HTTP headers sent with the URL fetch (URL mode). */
@@ -286,6 +290,8 @@ function buildRenderOptions(
     pageWidth,
     pageHeight,
     margin: resolveMargins(options.margin),
+    fitToPage: options.fitToPage ?? false,
+    fitMinScale: options.fitMinScale ?? 2 / 3,
     resources,
   };
 }

@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SCRIPT_CHOICES, SCRIPTS_FOR_CHOICE } from "@/lib/ocr-scripts";
 import { getToolConfig } from "../tools-config";
+import { buildRequestPayload } from "../tool-runner-shared";
 import type { ToolConfig } from "../tool-runner-types";
 
 /** Messages d'une locale, lus depuis le disque (pattern loading-screen.test). */
@@ -226,4 +227,60 @@ describe("choix de mise en page des exports PDF → Office", () => {
       }
     }
   });
+});
+
+
+describe("TOOL_CONFIGS.html-to-pdf — ajustement du contenu trop large", () => {
+  const config = getToolConfig("html-to-pdf");
+  const fit = config.fields.find((field) => field.name === "fitToPage");
+  const floor = config.fields.find((field) => field.name === "fitMinScale");
+
+  it("garde le rendu navigateur par défaut et propose le plancher 0,5", () => {
+    expect(fit).toMatchObject({ type: "switch", defaultValue: "false" });
+    expect(floor).toMatchObject({
+      type: "select",
+      defaultValue: String(2 / 3),
+      jsonType: "number",
+      visibleWhen: { field: "fitToPage", value: "true" },
+    });
+    expect(floor?.options?.map((option) => option.value)).toEqual([
+      String(2 / 3),
+      "0.5",
+    ]);
+  });
+
+  it("sérialise les deux réglages dans le JSON réellement envoyé", () => {
+    const payload = buildRequestPayload({
+      config,
+      fieldValues: { fitToPage: "true", fitMinScale: "0.5" },
+      outputName: "page.pdf",
+      textValue: "<p>Wide</p>",
+    });
+    expect(JSON.parse(payload.body as string)).toMatchObject({
+      source: "html",
+      html: "<p>Wide</p>",
+      fitToPage: true,
+      fitMinScale: 0.5,
+    });
+  });
+
+  it.each(["fr", "en"] as const)(
+    "fournit des libellés compréhensibles en %s",
+    (locale) => {
+      const messages = loadMessages(locale);
+      const ns = (messages.tools as Record<string, unknown>).htmlToPdf as Record<
+        string,
+        unknown
+      >;
+      for (const key of [
+        "fitToPageLabel",
+        "fitToPageDescription",
+        "fitMinScaleLabel",
+        "fitMinScaleDefault",
+        "fitMinScaleComplete",
+      ]) {
+        expect(typeof ns[key], `tools.htmlToPdf.${key}`).toBe("string");
+      }
+    },
+  );
 });

@@ -22,8 +22,7 @@ const ACCEPT_PDF = ".pdf,application/pdf";
 /** Accept hint for raster images (image-to-pdf). */
 const ACCEPT_IMAGES = ".png,.jpg,.jpeg,.gif,.webp,.avif,.tif,.tiff,image/*";
 /** Accept hint for office documents (office-to-pdf). */
-const ACCEPT_OFFICE =
-  ".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp";
+const ACCEPT_OFFICE = ".doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp";
 /** Accept hint for Rich Text Format files (rtf-to-pdf). */
 const ACCEPT_RTF = ".rtf,application/rtf,text/rtf";
 
@@ -92,6 +91,27 @@ const MARGIN_FIELD = {
   ],
 };
 
+const FIT_TO_PAGE_FIELD = {
+  type: "switch" as const,
+  name: "fitToPage",
+  labelKey: "fitToPageLabel",
+  descriptionKey: "fitToPageDescription",
+  defaultValue: "false",
+};
+
+const FIT_MIN_SCALE_FIELD = {
+  type: "select" as const,
+  name: "fitMinScale",
+  labelKey: "fitMinScaleLabel",
+  defaultValue: String(2 / 3),
+  jsonType: "number" as const,
+  visibleWhen: { field: "fitToPage", value: "true" },
+  options: [
+    { value: String(2 / 3), labelKey: "fitMinScaleDefault" },
+    { value: "0.5", labelKey: "fitMinScaleComplete" },
+  ],
+};
+
 /**
  * Turn a human page-range expression ("1-5, 8, 10-12") into the JSON array
  * string the split endpoint expects (`["1-5","8","10-12"]`). Whitespace and
@@ -152,8 +172,7 @@ function scriptLabelKey(value: string): string {
  * existed (lang "fra+eng" mapped to ["alpha"] server-side).
  */
 function serializeScripts(raw: string): string {
-  const scripts =
-    SCRIPTS_FOR_CHOICE[raw as ScriptChoice] ?? SCRIPTS_FOR_CHOICE.latin;
+  const scripts = SCRIPTS_FOR_CHOICE[raw as ScriptChoice] ?? SCRIPTS_FOR_CHOICE.latin;
   return JSON.stringify(scripts);
 }
 
@@ -750,7 +769,13 @@ export const TOOL_CONFIGS = {
     defaultOutputName: "page.pdf",
     allowOutputName: true,
     constants: [{ name: "source", value: "html" }],
-    fields: [PAGE_SIZE_FIELD, ORIENTATION_FIELD, MARGIN_FIELD],
+    fields: [
+      PAGE_SIZE_FIELD,
+      ORIENTATION_FIELD,
+      MARGIN_FIELD,
+      FIT_TO_PAGE_FIELD,
+      FIT_MIN_SCALE_FIELD,
+    ],
   },
 
   // ── PDF → Office (upload session document, then export — two-step chain) ──

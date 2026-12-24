@@ -2804,6 +2804,11 @@
         "bottom": "Bottom",
         "left": "Left"
       },
+      "fitToPageLabel": "Shrink content that is too wide",
+      "fitToPageDescription": "Fits content to the page width. Off by default, like in a browser.",
+      "fitMinScaleLabel": "Reduction level",
+      "fitMinScaleDefault": "Moderate reduction (minimum size: 67%)",
+      "fitMinScaleComplete": "Show more content (minimum size: 50%)",
       "cancel": "Cancel",
       "converting": "Converting…",
       "glyphWarningTitle": "Characters not rendered",
@@ -4705,7 +4710,12 @@
       "marginNone": "None",
       "marginNarrow": "Narrow",
       "marginNormal": "Normal",
-      "marginWide": "Wide"
+      "marginWide": "Wide",
+      "fitToPageLabel": "Shrink content that is too wide",
+      "fitToPageDescription": "Fits content to the page width. Off by default, like in a browser.",
+      "fitMinScaleLabel": "Reduction level",
+      "fitMinScaleDefault": "Moderate reduction (minimum size: 67%)",
+      "fitMinScaleComplete": "Show more content (minimum size: 50%)"
     },
     "pdfToWord": {
       "title": "PDF to Word",

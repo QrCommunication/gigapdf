@@ -206,6 +206,8 @@ interface ConvertOptions {
   landscape?: boolean;
   pageSize?: string;
   margin?: string;
+  fitToPage?: boolean;
+  fitMinScale?: number;
 }
 
 export interface ConvertToPdfResult {
@@ -928,19 +930,20 @@ export const pdfService = {
    * Convert HTML to PDF
    */
   convertToPdf: async (options: ConvertOptions): Promise<ConvertToPdfResult> => {
-    const form = new FormData();
-
-    if (options.html) form.append('html', options.html);
-    if (options.url) form.append('url', options.url);
-    if (options.format) form.append('format', options.format);
-    if (options.landscape !== undefined) form.append('landscape', String(options.landscape));
-    if (options.pageSize) form.append('pageSize', options.pageSize);
-    if (options.margin) form.append('margin', options.margin);
-
     const response = await fetch('/api/pdf/convert', {
       method: 'POST',
-      headers: getAuthHeaders(),
-      body: form,
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source: options.html !== undefined ? 'html' : 'url',
+        html: options.html,
+        url: options.url,
+        format: options.format,
+        landscape: options.landscape,
+        pageSize: options.pageSize,
+        margin: options.margin,
+        fitToPage: options.fitToPage,
+        fitMinScale: options.fitMinScale,
+      }),
     });
 
     return {

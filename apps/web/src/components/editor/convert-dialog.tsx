@@ -88,6 +88,8 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     bottom: "10",
     left: "10",
   });
+  const [fitToPage, setFitToPage] = useState(false);
+  const [fitMinScale, setFitMinScale] = useState(String(2 / 3));
   const [error, setError] = useState<string | null>(null);
   const [uncoveredGlyphs, setUncoveredGlyphs] = useState<string[]>([]);
 
@@ -114,6 +116,8 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     setPageFormat("A4");
     setOrientation("portrait");
     setMargins({ top: "10", right: "10", bottom: "10", left: "10" });
+    setFitToPage(false);
+    setFitMinScale(String(2 / 3));
     setError(null);
     setUncoveredGlyphs([]);
     onClose();
@@ -149,6 +153,8 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
         landscape: orientation === "landscape",
         pageSize: pageFormat,
         margin: buildMarginString(margins),
+        fitToPage,
+        fitMinScale: Number(fitMinScale),
       });
 
       downloadBlob(blob, outputName.trim() || "converted.pdf");
@@ -169,6 +175,8 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
     pageFormat,
     orientation,
     margins,
+    fitToPage,
+    fitMinScale,
     convertToPdf,
     t,
     handleClose,
@@ -400,6 +408,42 @@ export function ConvertDialog({ isOpen, onClose }: ConvertDialogProps) {
                     disabled={isPending}
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label
+                  htmlFor="convert-fit-to-page"
+                  className="flex cursor-pointer items-center gap-2 text-sm font-medium"
+                >
+                  <input
+                    id="convert-fit-to-page"
+                    type="checkbox"
+                    checked={fitToPage}
+                    onChange={(event) => setFitToPage(event.target.checked)}
+                    disabled={isPending}
+                    className="accent-primary"
+                  />
+                  {t("fitToPageLabel")}
+                </label>
+                <p className="text-muted-foreground text-xs">{t("fitToPageDescription")}</p>
+
+                {fitToPage && (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="convert-fit-min-scale" className="text-sm font-medium">
+                      {t("fitMinScaleLabel")}
+                    </label>
+                    <select
+                      id="convert-fit-min-scale"
+                      value={fitMinScale}
+                      onChange={(event) => setFitMinScale(event.target.value)}
+                      disabled={isPending}
+                      className="border-input bg-background text-foreground focus:ring-primary/50 focus:border-primary w-full rounded-lg border px-3 py-2 text-sm transition-colors focus:ring-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <option value={String(2 / 3)}>{t("fitMinScaleDefault")}</option>
+                      <option value="0.5">{t("fitMinScaleComplete")}</option>
+                    </select>
+                  </div>
+                )}
               </div>
             </div>
 

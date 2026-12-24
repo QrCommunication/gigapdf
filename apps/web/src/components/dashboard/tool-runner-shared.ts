@@ -55,6 +55,7 @@ function serializeFieldValue(
  */
 function jsonFieldValue(field: ToolField, value: string): unknown {
   if (field.type === "switch") return value === "true";
+  if (field.jsonType === "number") return Number(value);
   return value;
 }
 

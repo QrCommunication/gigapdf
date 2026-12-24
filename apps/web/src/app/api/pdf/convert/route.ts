@@ -16,6 +16,8 @@
  *   scale?:              number          (default: 1)
  *   waitForNetworkIdle?: boolean         (default: true)
  *   timeout?:            number          (ms, default: 15000, max enforced: 15000)
+ *   fitToPage?:          boolean         (default: false, browser-like sizing)
+ *   fitMinScale?:        number          (default: 2/3; 0.5 favours complete content)
  *   customCSS?:          string
  *   headers?:            Record<string, string>
  *   outputFilename?:     string          (default: "converted.pdf")
@@ -48,6 +50,13 @@ import { sanitizeContentDisposition } from "@/lib/content-disposition";
 // A generous per-user timeout is fine for HTML (no external fetch), but for
 // URL mode we cap tightly to limit the attack surface and resource usage.
 const URL_TO_PDF_TIMEOUT_MS = 15_000;
+
+function readFitMinScale(value: unknown): number | undefined {
+  const parsed = typeof value === "string" && value.trim() ? Number(value) : value;
+  return typeof parsed === "number" && Number.isFinite(parsed) && parsed > 0 && parsed <= 1
+    ? parsed
+    : undefined;
+}
 
 export async function POST(request: Request): Promise<Response> {
   const authResult = await requireSession();
@@ -82,6 +91,8 @@ export async function POST(request: Request): Promise<Response> {
       scale: typeof body.scale === "number" ? body.scale : 1,
       waitForNetworkIdle: body.waitForNetworkIdle !== false,
       timeout: typeof body.timeout === "number" ? body.timeout : 30000,
+      fitToPage: body.fitToPage === true || body.fitToPage === "true",
+      fitMinScale: readFitMinScale(body.fitMinScale),
       customCSS: body.customCSS as string | undefined,
       headers: body.headers as Record<string, string> | undefined,
     };
