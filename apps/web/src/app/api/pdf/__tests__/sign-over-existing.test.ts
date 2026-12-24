@@ -7,9 +7,8 @@
  * second signature as an incremental update (ISO 32000-1 §7.5.6), so the bytes
  * the first signature's /ByteRange covers do not move.
  *
- * This requires an engine that takes that incremental path. On an older engine
- * a re-signed document comes back with its first signature broken — which is
- * why the route used to refuse with 409.
+ * The B-T case additionally exercises two real RFC 3161 timestamp round trips
+ * through the route, then verifies both revisions offline.
  */
 
 import { describe, it, expect, vi, beforeAll } from 'vitest';
@@ -86,7 +85,11 @@ function makeRequest(fields: { key: string; value: File | string }[]): Request {
 }
 
 /** Sign `pdf` through the route and return the resulting bytes. */
-async function signThroughRoute(pdf: Uint8Array, reason: string): Promise<Uint8Array> {
+async function signThroughRoute(
+  pdf: Uint8Array,
+  reason: string,
+  timestamp = false,
+): Promise<Uint8Array> {
   const res = await signPOST(
     makeRequest([
       { key: 'file', value: makeFile('doc.pdf', pdf) },
@@ -94,6 +97,7 @@ async function signThroughRoute(pdf: Uint8Array, reason: string): Promise<Uint8A
       { key: 'passphrase', value: PASSPHRASE },
       { key: 'reason', value: reason },
       { key: 'signerName', value: 'Route Tester' },
+      ...(timestamp ? [{ key: 'timestamp', value: 'true' }] : []),
     ]),
   );
   expect(res.status).toBe(200);
@@ -157,4 +161,24 @@ describe('POST /api/pdf/sign — signing over an existing signature', () => {
     expect(names).toHaveLength(2);
     expect(new Set(names).size).toBe(2);
   });
+
+  it('keeps both PAdES-B-T signatures valid after timestamped re-signing', async () => {
+    const once = await signThroughRoute(basePdf, 'first B-T', true);
+    const twice = await signThroughRoute(once, 'second B-T', true);
+
+    expect(Array.from(twice.subarray(0, once.byteLength))).toEqual(Array.from(once));
+
+    const { signatures, reports } = await verifyPdfSignatures(twice);
+    expect(signatures).toHaveLength(2);
+    expect(new Set(signatures.map((s) => s.fieldName)).size).toBe(2);
+    expect(reports).toHaveLength(2);
+    for (const report of reports) {
+      expect(report).toMatchObject({
+        byteRangeOk: true,
+        digestOk: true,
+        signatureOk: true,
+      });
+    }
+    expect(reports.map((report) => report.coversWholeDocument)).toEqual([false, true]);
+  }, 60_000);
 });

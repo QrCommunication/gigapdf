@@ -35,11 +35,9 @@
  *   signerName  — /Name (optional, ≤ 255 chars)
  *
  * Signing an already-signed document (action=sign and action=certify):
- *   Plain signatures and certification are appended as incremental updates
- *   (ISO 32000-1 §7.5.6), leaving the earlier /ByteRange untouched. The installed
- *   engine does not yet include that incremental path for PAdES-B-T/LTV, so those
- *   two variants still refuse an already-signed document with 409 instead of
- *   returning a file whose first signature no longer verifies.
+ *   Signatures and certification are appended as incremental updates
+ *   (ISO 32000-1 §7.5.6), leaving the earlier /ByteRange untouched. This also
+ *   applies to PAdES-B-T/LTV with the installed engine.
  *
  * SECURITY (non-negotiable):
  *   - The P12 bytes and the passphrase are NEVER persisted (memory only,
@@ -132,15 +130,6 @@ function pdfBinaryResponse(bytes: Uint8Array, fileName: string): Response {
   });
 }
 
-async function hasExistingSignature(pdfBytes: Uint8Array): Promise<boolean> {
-  try {
-    const { signatures } = await verifyPdfSignatures(pdfBytes);
-    return Array.isArray(signatures) && signatures.length > 0;
-  } catch {
-    return false;
-  }
-}
-
 /**
  * action=verify — list every signature and verify each one. Returns JSON; the
  * engine call is read-only and makes no network request.
@@ -230,17 +219,6 @@ async function handleSign(file: File, formData: FormData): Promise<Response> {
   ]);
 
   const pdfBytes = new Uint8Array(pdfBuffer);
-  if ((ltvRequested || timestampRequested) && (await hasExistingSignature(pdfBytes))) {
-    return NextResponse.json(
-      {
-        success: false,
-        code: 'ALREADY_SIGNED',
-        error:
-          "Le moteur installé ne peut pas encore horodater ce document sans invalider sa signature existante. Utilisez une signature simple ou partez d'une copie non signée.",
-      },
-      { status: 409 },
-    );
-  }
 
   const signOptions = {
     p12: new Uint8Array(p12Buffer),

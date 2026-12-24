@@ -1,10 +1,9 @@
 /**
  * Tests for POST /api/pdf/sign — route contract with the engine mocked.
  *
- * Plain re-signature and certification are allowed: the engine appends an
- * incremental update, so the earlier signature survives. Timestamped/LTV
- * re-signature stays guarded until the installed engine supports that path.
- * The plain-signature cryptographic outcome is proven against the real engine in
+ * Re-signature and certification are allowed: the engine appends an incremental
+ * update, so the earlier signature survives, including for timestamped/LTV modes.
+ * The plain and B-T cryptographic outcomes are proven against the real engine in
  * sign-over-existing.test.ts, which does not mock @giga-pdf/pdf-engine.
  *
  * Strategy mirrors compress.test.ts: mock @giga-pdf/pdf-engine so the WASM
@@ -194,13 +193,13 @@ describe('POST /api/pdf/sign — signing over an existing signature', () => {
     expect(vi.mocked(signPdf)).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses timestamped re-signing while the installed engine would break the first signature', async () => {
+  it('allows timestamped re-signing through the incremental engine path', async () => {
     const res = await signPOST(
       makeRequest([...signFields(), { key: 'timestamp', value: 'true' }]),
     );
 
-    expect(res.status).toBe(409);
-    expect(vi.mocked(signPdfTimestamped)).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(signPdfTimestamped)).toHaveBeenCalledTimes(1);
   });
 
   it('allows timestamping a document that carries no signature', async () => {
@@ -214,11 +213,11 @@ describe('POST /api/pdf/sign — signing over an existing signature', () => {
     expect(vi.mocked(signPdfTimestamped)).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses LTV re-signing while the installed engine would break the first signature', async () => {
+  it('allows LTV re-signing through the incremental engine path', async () => {
     const res = await signPOST(makeRequest([...signFields(), { key: 'ltv', value: 'true' }]));
 
-    expect(res.status).toBe(409);
-    expect(vi.mocked(signPdfLtv)).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(vi.mocked(signPdfLtv)).toHaveBeenCalledTimes(1);
   });
 
   it('certifies over an existing signature', async () => {
