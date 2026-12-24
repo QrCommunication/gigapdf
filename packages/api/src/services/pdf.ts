@@ -1519,6 +1519,8 @@ export interface SearchablePdfResult {
   blob: Blob;
   pagesProcessed: number;
   wordsAdded: number;
+  /** Lines the OCR service could not replace, from the `X-Ocr-Lines-Skipped` header. */
+  linesSkipped: number;
 }
 
 /**
@@ -1531,6 +1533,8 @@ export interface EditableOcrPdfResult {
   wordsAdded: number;
   /** Number of reconstructed background patches (legacy header/field name retained). */
   masksAdded: number;
+  /** Lines the OCR service could not replace, from the `X-Ocr-Lines-Skipped` header. */
+  linesSkipped: number;
 }
 
 /**
