@@ -26,8 +26,8 @@
   "dependencies": {
     "@giga-pdf/logger": "workspace:*",
     "@giga-pdf/types": "workspace:*",
-    "immer": "^11.2.9",
-    "zustand": "^5.0.16"
+    "immer": "^11.2.26",
+    "zustand": "^5.1.1"
   },
   "peerDependencies": {
     "react": "^19.3.0",

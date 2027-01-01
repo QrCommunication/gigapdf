@@ -28,8 +28,8 @@
     "@giga-pdf/api": "workspace:*",
     "@giga-pdf/types": "workspace:*",
     "@giga-pdf/ui": "workspace:*",
-    "@stripe/react-stripe-js": "^7.0.1",
-    "@stripe/stripe-js": "^10.2.0",
+    "@stripe/react-stripe-js": "^7.1.0",
+    "@stripe/stripe-js": "^10.5.1",
     "lucide-react": "^1.98.0"
   },
   "devDependencies": {

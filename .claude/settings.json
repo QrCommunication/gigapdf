@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "nohup bash \"$CLAUDE_PROJECT_DIR/scripts/update-deps.sh\" >> \"$CLAUDE_PROJECT_DIR/.claude/deps-update.log\" 2>&1 &",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -173,3 +173,8 @@ deploy/backup-vps-config/
 # apps/web postinstall (regenerated on every install/deploy; the 4.6 MB binary
 # is never tracked).
 apps/web/public/gigapdf.wasm
+
+# Hook SessionStart : mise à jour des dépendances (scripts/update-deps.sh)
+.claude/deps-update.log
+.claude/.deps-update-stamp
+.claude/.deps-update.lock
