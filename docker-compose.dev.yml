@@ -6,10 +6,12 @@
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg18
     container_name: gigapdf-postgres-dev
     restart: unless-stopped
     environment:
+      # PG 18 : PGDATA par défaut = /var/lib/postgresql/18/docker.
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_USER: gigapdf
       POSTGRES_PASSWORD: gigapdf_dev
       POSTGRES_DB: gigapdf
@@ -25,7 +27,7 @@ services:
       retries: 5
 
   redis:
-    image: redis:7-alpine
+    image: redis:8.8.6-alpine
     container_name: gigapdf-redis-dev
     restart: unless-stopped
     command: redis-server --appendonly yes
@@ -41,7 +43,7 @@ services:
 
   # Optional: pgAdmin for database management
   pgadmin:
-    image: dpage/pgadmin4:latest
+    image: dpage/pgadmin4:9.20.0
     container_name: gigapdf-pgadmin
     restart: unless-stopped
     environment:

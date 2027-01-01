@@ -3,7 +3,7 @@
 # moteur PDF (gigapdf-lib, WebAssembly). Aucun binaire tiers (poppler, Tesseract,
 # LibreOffice…) n'est requis côté API.
 
-FROM python:3.12-slim-bookworm AS base
+FROM python:3.14.11-slim-bookworm AS base
 
 # System dependencies — réduites au strict nécessaire :
 #   - libmagic1 : détection de type de fichier par magic bytes (python-magic)
@@ -58,12 +58,16 @@ COPY --chown=gigapdf:gigapdf app/ ./app/
 COPY --chown=gigapdf:gigapdf alembic.ini ./
 COPY --chown=gigapdf:gigapdf migrations/ ./migrations/
 
+# Dossier de stockage inscriptible (défaut app/config.py) — sinon le
+# lifespan (mkdir parents=True) échoue en PermissionError sous USER gigapdf.
+RUN mkdir -p /var/lib/gigapdf/documents && chown gigapdf:gigapdf /var/lib/gigapdf/documents
+
 # Switch to non-root user
 USER gigapdf
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import httpx; httpx.get('http://localhost:8000/api/v1/health')" || exit 1
+    CMD python -c "import httpx; httpx.get('http://localhost:8000/health')" || exit 1
 
 # Expose port
 EXPOSE 8000

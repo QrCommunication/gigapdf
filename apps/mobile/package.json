@@ -21,7 +21,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@tanstack/react-query": "^5.105.0",
     "axios": "^1.21.0",
-    "better-auth": "~1.7.14",
+    "better-auth": "~1.7.32",
     "expo": "~58.0.26",
     "expo-auth-session": "~58.0.19",
     "expo-blur": "~58.0.6",
@@ -59,8 +59,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@react-native/metro-config": "0.88.1",
-    "@types/react": "~19.3.0",
-    "eslint": "^10.13.0",
+    "@types/react": "~19.3.4",
+    "eslint": "^10.17.0",
     "typescript": "^6.0.3"
   },
   "private": true

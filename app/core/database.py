@@ -10,7 +10,7 @@ from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
 
 from sqlalchemy import create_engine as create_sync_engine
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -147,6 +147,9 @@ async def init_database() -> None:
     """
     engine = get_engine()
     async with engine.begin() as conn:
+        # ocr_blocks.embedding est de type vector (pgvector) : l'extension doit
+        # exister avant create_all, sinon "type vector does not exist".
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.create_all)
     logger.info("Database tables initialized")
 

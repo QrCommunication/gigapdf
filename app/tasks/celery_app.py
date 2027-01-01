@@ -55,6 +55,10 @@ celery_app.conf.update(
     # Result settings
     result_expires=3600,  # 1 hour
 
+    # Beat schedule file : /app est root-owned dans l'image ; écrire dans le
+    # dossier de stockage (inscriptible par l'utilisateur gigapdf).
+    beat_schedule_filename="/var/lib/gigapdf/documents/celerybeat-schedule",
+
     # Queues
     task_routes={
         # Only cleanup_expired_exports remains in export_tasks; route it here.

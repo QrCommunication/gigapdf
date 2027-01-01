@@ -9,12 +9,18 @@ services:
   # ============================================
 
   postgres:
-    # MIGRATION REQUIRED: si postgres_data volume contient des data files PG16,
-    # exécuter scripts/migrate-postgres-17.sh avant de démarrer ce service.
-    image: postgres:17-alpine
+    # MIGRATION REQUIRED: si postgres_data volume contient des data files
+    # d'une version majeure antérieure (PG 17 ou moins), faire un dump/restore
+    # avant de démarrer ce service (les data files ne sont pas compatibles
+    # entre versions majeures).
+    image: pgvector/pgvector:pg18
     container_name: gigapdf-postgres
+    hostname: gigapdf-postgres
     restart: unless-stopped
     environment:
+      # PG 18 : PGDATA par défaut = /var/lib/postgresql/18/docker ; on le
+      # fixe explicitement pour garder le volume postgres_data monté ici.
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_USER: ${POSTGRES_USER:-gigapdf}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gigapdf_secret}
       POSTGRES_DB: ${POSTGRES_DB:-gigapdf}
@@ -30,8 +36,9 @@ services:
       retries: 5
 
   redis:
-    image: redis:8-alpine
+    image: redis:8.8.6-alpine
     container_name: gigapdf-redis
+    hostname: gigapdf-redis
     restart: unless-stopped
     # AOF avec fsync toutes les secondes : bon compromis durabilité/performance.
     # maxmemory-policy = noeviction : les queues Celery ne doivent JAMAIS être
@@ -61,8 +68,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      network: host
       target: production
     container_name: gigapdf-api
+    hostname: gigapdf-api
     restart: unless-stopped
     # Toutes les variables du .env (S3, Stripe, SMTP…) sont transmises ;
     # les overrides `environment:` ci-dessous pointent vers le réseau interne.
@@ -72,19 +81,22 @@ services:
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-gigapdf}:${POSTGRES_PASSWORD:-gigapdf_secret}@postgres:5432/${POSTGRES_DB:-gigapdf}
       - REDIS_URL=redis://redis:6379/0
+      - STORAGE_PATH=/var/lib/gigapdf/documents
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
       - AUTH_JWT_PUBLIC_KEY=${AUTH_JWT_PUBLIC_KEY}
       - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:3000,http://localhost:3001}
     ports:
       - "${API_PORT:-8000}:8000"
+    volumes:
+      - storage_data:/var/lib/gigapdf/documents
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/api/v1/health')"]
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health')"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -93,8 +105,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      network: host
       target: celery-worker
     container_name: gigapdf-celery-worker
+    hostname: gigapdf-celery-worker
     restart: unless-stopped
     env_file:
       - path: .env
@@ -102,7 +116,18 @@ services:
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-gigapdf}:${POSTGRES_PASSWORD:-gigapdf_secret}@postgres:5432/${POSTGRES_DB:-gigapdf}
       - REDIS_URL=redis://redis:6379/0
+      - STORAGE_PATH=/var/lib/gigapdf/documents
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=db+postgresql://gigapdf:gigapdf_secret@postgres:5432/gigapdf
+    volumes:
+      - storage_data:/var/lib/gigapdf/documents
+    healthcheck:
+      test: ["CMD", "celery", "-A", "app.tasks", "inspect", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,8 +138,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
+      network: host
       target: celery-beat
     container_name: gigapdf-celery-beat
+    hostname: gigapdf-celery-beat
     restart: unless-stopped
     env_file:
       - path: .env
@@ -122,6 +149,13 @@ services:
     environment:
       - DATABASE_URL=postgresql://${POSTGRES_USER:-gigapdf}:${POSTGRES_PASSWORD:-gigapdf_secret}@postgres:5432/${POSTGRES_DB:-gigapdf}
       - REDIS_URL=redis://redis:6379/0
+      - STORAGE_PATH=/var/lib/gigapdf/documents
+      - CELERY_BROKER_URL=redis://redis:6379/1
+      - CELERY_RESULT_BACKEND=db+postgresql://gigapdf:gigapdf_secret@postgres:5432/gigapdf
+    volumes:
+      - storage_data:/var/lib/gigapdf/documents
+    healthcheck:
+      disable: true
     depends_on:
       postgres:
         condition: service_healthy
@@ -136,8 +170,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.web
+      network: host
       target: production
     container_name: gigapdf-web
+    hostname: gigapdf-web
     restart: unless-stopped
     # web parle directement à S3 (parse-from-s3, sauvegardes) et envoie les
     # emails d'auth : il a besoin de l'ensemble du .env, pas seulement des
@@ -161,8 +197,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.admin
+      network: host
       target: production
     container_name: gigapdf-admin
+    hostname: gigapdf-admin
     restart: unless-stopped
     env_file:
       - path: .env
@@ -185,6 +223,8 @@ volumes:
   postgres_data:
     driver: local
   redis_data:
+    driver: local
+  storage_data:
     driver: local
 
 # ============================================

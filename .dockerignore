@@ -35,10 +35,12 @@ htmlcov
 # Build outputs (will be built in container)
 # ============================================
 .next
+**/.next
 **/dist
 **/build
 *.tsbuildinfo
 .turbo
+venv/
 
 # ============================================
 # Environment & Secrets

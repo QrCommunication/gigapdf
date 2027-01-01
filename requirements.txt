@@ -1,13 +1,13 @@
 # FastAPI and web
-fastapi>=0.162.0
-uvicorn[standard]>=0.54.0
-python-multipart>=0.0.32
-pydantic[email]>=2.14.1
-pydantic-settings>=2.16.2  # GHSA-4xgf-cpjx-pc3j (NestedSecrets symlink path traversal / size-cap bypass)
+fastapi>=0.170.9
+uvicorn[standard]>=0.58.0
+python-multipart>=0.0.37
+pydantic[email]>=2.14.4
+pydantic-settings>=2.16.4  # GHSA-4xgf-cpjx-pc3j (NestedSecrets symlink path traversal / size-cap bypass)
 
 # PDF manipulation
-pypdf>=6.21.4  # GHSA-jm82-fx9c-mx94 (memory exhaustion DoS on streams without /Length)
-pikepdf>=10.17.0
+pypdf>=7.4.2  # GHSA-jm82-fx9c-mx94 (memory exhaustion DoS on streams without /Length)
+pikepdf>=10.21.0
 Pillow>=13.0.0  # 39 advisories fixed in 13.0.0 (PYSEC-2026-4326…4343, CVE-2026-112895); pulled by pikepdf, fastembed
 # fontTools: repair subset TTFs extracted from PDFs before serving them to
 # the browser FontFace API. PDF subset fonts (Type0/CIDFontType2) often have
@@ -15,19 +15,20 @@ Pillow>=13.0.0  # 39 advisories fixed in 13.0.0 (PYSEC-2026-4326…4343, CVE-202
 # Chrome's OTS rejects ("hmtx: Failed to read side bearing"). Re-saving
 # through fontTools rebuilds the missing tables and produces a TTF that
 # every browser accepts.
-fonttools>=4.68.0
+fonttools>=4.69.1
 
 # WebSocket
-python-socketio>=5.17.0
+python-socketio>=5.20.0
 
 # Task queue
-celery>=5.6.3
-redis>=8.1.0
+celery>=5.7.0
+redis>=8.2.1
 
 # Database
 psycopg2-binary>=2.9.13
+psycopg[binary]>=3.3.11  # backend Celery db+postgresql (dialecte psycopg3)
 asyncpg>=0.32.0
-SQLAlchemy[asyncio]>=2.1.6
+SQLAlchemy[asyncio]>=2.1.10
 alembic>=1.20.1
 # pgvector: `vector` SQLAlchemy type + asyncpg/psycopg2 codecs for the
 # ocr_blocks.embedding column (semantic search, #85). Requires the `vector`
@@ -52,10 +53,10 @@ fastembed>=0.9.1,<0.10
 
 # Authentication
 PyJWT[crypto]>=2.15.1
-httpx>=0.28.1
+httpx>=0.29.0
 
 # Encryption
-cryptography>=50.0.2
+cryptography>=51.0.1
 
 # Export formats
 python-docx>=1.2.0
@@ -67,13 +68,13 @@ aiofiles>=25.1.0
 psutil>=7.2.2
 
 # S3 Storage (Scaleway)
-boto3>=1.43.121
+boto3>=1.45.11
 
 # Payments
-stripe>=16.0.1
+stripe>=17.2.0
 
 # Error tracking & performance monitoring
-sentry-sdk[fastapi]>=2.73.0,<3.0
+sentry-sdk[fastapi]>=3.1.0,<4.0
 
 # Transitive security pins (CVE fixes — 2026-06-13). Forced above the version
 # their parents would otherwise resolve, to clear `pip-audit --strict`.

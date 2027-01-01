@@ -106,16 +106,19 @@ git clone https://github.com/QrCommunication/gigapdf.git
 cd gigapdf
 cp .env.example .env             # edit values, especially LEGAL_*
 cp apps/web/.env.example apps/web/.env.local
-docker compose up -d
+docker compose up -d --build
 # App at http://localhost:3000
 ```
 
-The compose stack starts six services:
+Full Docker guide (services, ports, environment variables, troubleshooting):
+[`docs/docker.md`](docs/docker.md).
+
+The compose stack starts seven services:
 
 | Service | Image / build | Port |
 |---|---|---|
-| `postgres` | `postgres:17-alpine` | 5432 |
-| `redis` | `redis:8-alpine` | 6379 |
+| `postgres` | `pgvector/pgvector:pg18` | 5432 |
+| `redis` | `redis:8.8.6-alpine` | 6379 |
 | `api` | FastAPI backend (`Dockerfile.api`) | 8000 |
 | `celery-worker` + `celery-beat` | Background jobs (`Dockerfile.api`) | — |
 | `web` | Next.js frontend (`Dockerfile.web`) | 3000 |
