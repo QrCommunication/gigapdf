@@ -5,8 +5,9 @@
 # Lancé par .github/workflows/deploy.yml à chaque push sur main, ou
 # manuellement :  ssh ploi@giga-pdf.com 'cd /home/ploi/giga-pdf.com && bash deploy.sh'
 #
-# Étapes : git pull → pnpm install → build packages/web/admin → sync
-# standalone → pip (.venv) → alembic → restart systemd → health checks.
+# Étapes : git pull → pnpm update (commit+push du lockfile) → pnpm install
+# → build packages/web/admin → sync standalone → pip (.venv) → alembic →
+# restart systemd → health checks.
 # Idempotent : un second lancement sans nouveau commit ne casse rien.
 # =============================================================================
 set -euo pipefail
@@ -14,11 +15,26 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 # 1. Pull d'abord : si deploy.sh a changé, relancer avec la nouvelle version.
+#    (package.json/lockfile éventuellement sales d'un run précédent : on les
+#    réinitialise, la mise à jour ci-dessous les régénère de toute façon.)
+git checkout -- package.json pnpm-lock.yaml 2>/dev/null || true
 BEFORE="$(git rev-parse HEAD)"
 git pull --ff-only origin main
 if [ "${DEPLOY_REEXEC:-}" != "1" ] && ! git diff --quiet "$BEFORE" HEAD -- deploy.sh; then
   echo "deploy.sh modifié par le pull — relance avec la nouvelle version…"
   DEPLOY_REEXEC=1 exec bash deploy.sh
+fi
+
+# 1bis. Mise à jour des dépendances (ranges déclarés, overrides respectés).
+#      Le lockfile mis à jour est commité et poussé pour que le prochain
+#      pull parte d'une base propre ; [skip ci] évite une boucle de déploys.
+echo "==> pnpm update"
+pnpm update --recursive
+if ! git diff --quiet -- package.json pnpm-lock.yaml apps/*/package.json packages/*/package.json; then
+  git add package.json pnpm-lock.yaml apps/*/package.json packages/*/package.json
+  git -c user.name="deploy" -c user.email="deploy@giga-pdf.com" \
+    commit -m "chore(deps): auto-update on deploy [skip ci]" -q
+  git push origin main || echo "WARN: push du lockfile mis à jour échoué (déploiement continué)"
 fi
 
 echo "==> Build $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
