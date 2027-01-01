@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.10.0
+        uses: appleboy/ssh-action@v1.2.5
         with:
           host: giga-pdf.com
           username: ploi
