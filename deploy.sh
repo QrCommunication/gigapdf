@@ -43,14 +43,18 @@ done
 sudo -n systemctl restart gigapdf-web gigapdf-admin gigapdf-api \
   gigapdf-celery gigapdf-celery-billing gigapdf-celery-beat
 
-# 5. Health checks locaux (retry 60 s).
-for url in http://localhost:3000/ http://localhost:3001/ http://localhost:8000/health; do
-  ok=""
+# 5. Health checks locaux (retry 60 s). Codes attendus : web 200, admin 307
+#    (basePath /admin → redirect /admin/dashboard), api 200.
+check() { # url codes_attendus
   for _ in $(seq 1 30); do
-    if curl -sf -o /dev/null --max-time 5 "$url"; then ok=1; break; fi
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$1" || true)"
+    case " $2 " in *" $code "*) echo "OK  $1 ($code)"; return 0 ;; esac
     sleep 2
   done
-  [ -n "$ok" ] && echo "OK  $url" || { echo "FAIL $url" >&2; exit 1; }
-done
+  echo "FAIL $1 (dernier code : ${code:-aucun})" >&2; return 1
+}
+check http://localhost:3000/ 200
+check http://localhost:3001/admin 307
+check http://localhost:8000/health 200
 
 echo "==> Déployé : $(git log -1 --format='%h %s')"
