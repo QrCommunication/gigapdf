@@ -1,0 +1,33 @@
+name: Deploy prod
+
+# Déploie sur l'hôte Ploi à chaque push sur main, via deploy.sh.
+# Secret requis : DEPLOY_SSH_KEY (clé privée ed25519, publique dans
+# ~/.ssh/authorized_keys du user ploi sur le serveur).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.10.0
+        with:
+          host: giga-pdf.com
+          username: ploi
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          command_timeout: 20m
+          script: |
+            set -e
+            cd /home/ploi/giga-pdf.com
+            git pull --ff-only origin main
+            bash deploy.sh
